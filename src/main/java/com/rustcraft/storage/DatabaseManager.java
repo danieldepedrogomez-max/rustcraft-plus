@@ -117,6 +117,20 @@ public class DatabaseManager {
                 );
             """);
 
+            // Wars table (Clan Wars history and active wars)
+            stmt.execute("""
+                CREATE TABLE IF NOT EXISTS rc_wars (
+                    id VARCHAR(36) PRIMARY KEY,
+                    attacker_clan_id VARCHAR(36) NOT NULL,
+                    defender_clan_id VARCHAR(36) NOT NULL,
+                    started_at BIGINT NOT NULL,
+                    duration_millis BIGINT NOT NULL,
+                    attacker_kills INT NOT NULL DEFAULT 0,
+                    defender_kills INT NOT NULL DEFAULT 0,
+                    active BOOLEAN NOT NULL DEFAULT 1
+                );
+            """);
+
         } catch (SQLException e) {
             logger.log(Level.SEVERE, "Failed to initialize RustCraft SQLite schema", e);
             throw new RuntimeException("Database initialization failure", e);

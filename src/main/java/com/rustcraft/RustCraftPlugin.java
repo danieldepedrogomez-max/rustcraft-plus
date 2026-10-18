@@ -11,6 +11,7 @@ import com.rustcraft.service.ConfigService;
 import com.rustcraft.service.LocalizationService;
 import com.rustcraft.service.ProtectionService;
 import com.rustcraft.service.ResupplyService;
+import com.rustcraft.service.WarService;
 import com.rustcraft.storage.DatabaseManager;
 import com.rustcraft.storage.SqliteClanRepository;
 import org.bukkit.Bukkit;
@@ -28,6 +29,7 @@ public final class RustCraftPlugin extends JavaPlugin {
     private ClanService clanService;
     private ProtectionService protectionService;
     private ResupplyService resupplyService;
+    private WarService warService;
 
     private boolean vaultHooked = false;
     private boolean worldEditHooked = false;
@@ -59,6 +61,9 @@ public final class RustCraftPlugin extends JavaPlugin {
         this.resupplyService = new ResupplyService(this, configService, localizationService, clanService, clanRepository);
         this.resupplyService.start();
 
+        this.warService = new WarService(this, configService, localizationService, clanService, clanRepository);
+        this.warService.initialize();
+
         // 4. Soft-Dependencies Checking
         checkSoftDependencies();
 
@@ -68,10 +73,11 @@ public final class RustCraftPlugin extends JavaPlugin {
         pm.registerEvents(new BlockProtectionListener(protectionService), this);
         pm.registerEvents(new ContainerProtectionListener(protectionService), this);
         pm.registerEvents(new PlayerConnectionListener(clanService), this);
+        pm.registerEvents(new com.rustcraft.listener.WarCombatListener(warService), this);
         pm.registerEvents(chatListener, this);
 
         // 6. Commands Registration
-        ClanCommand clanCommand = new ClanCommand(clanService, configService, localizationService, chatListener, resupplyService);
+        ClanCommand clanCommand = new ClanCommand(clanService, configService, localizationService, chatListener, resupplyService, warService);
         PluginCommand clanCmd = getCommand("clan");
         if (clanCmd != null) {
             clanCmd.setExecutor(clanCommand);
@@ -95,6 +101,10 @@ public final class RustCraftPlugin extends JavaPlugin {
 
         if (resupplyService != null) {
             resupplyService.stop();
+        }
+
+        if (warService != null) {
+            warService.stop();
         }
 
         if (databaseManager != null) {
@@ -143,6 +153,10 @@ public final class RustCraftPlugin extends JavaPlugin {
 
     public ResupplyService getResupplyService() {
         return resupplyService;
+    }
+
+    public WarService getWarService() {
+        return warService;
     }
 
     public ConfigService getConfigService() {

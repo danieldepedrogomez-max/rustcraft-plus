@@ -242,4 +242,75 @@ public class SqliteClanRepository {
             }
         });
     }
+
+    public CompletableFuture<Map<UUID, com.rustcraft.domain.model.ClanWar>> loadAllWars() {
+        return databaseManager.supplyAsync(() -> {
+            Map<UUID, com.rustcraft.domain.model.ClanWar> wars = new HashMap<>();
+            String sql = "SELECT id, attacker_clan_id, defender_clan_id, started_at, duration_millis, attacker_kills, defender_kills, active FROM rc_wars;";
+            try (Connection conn = databaseManager.getConnection();
+                 PreparedStatement ps = conn.prepareStatement(sql);
+                 ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    UUID id = UUID.fromString(rs.getString("id"));
+                    UUID attackerId = UUID.fromString(rs.getString("attacker_clan_id"));
+                    UUID defenderId = UUID.fromString(rs.getString("defender_clan_id"));
+                    long startedAt = rs.getLong("started_at");
+                    long durationMillis = rs.getLong("duration_millis");
+                    int atkKills = rs.getInt("attacker_kills");
+                    int defKills = rs.getInt("defender_kills");
+                    boolean active = rs.getBoolean("active");
+
+                    com.rustcraft.domain.model.ClanWar war = new com.rustcraft.domain.model.ClanWar(id, attackerId, defenderId, startedAt, durationMillis);
+                    war.setAttackerKills(atkKills);
+                    war.setDefenderKills(defKills);
+                    war.setActive(active);
+                    wars.put(id, war);
+                }
+            } catch (SQLException e) {
+                logger.log(Level.SEVERE, "Failed to load wars from SQLite", e);
+            }
+            return wars;
+        });
+    }
+
+    public CompletableFuture<Void> saveWar(com.rustcraft.domain.model.ClanWar war) {
+        return databaseManager.runAsync(() -> {
+            String sql = """
+                INSERT INTO rc_wars (id, attacker_clan_id, defender_clan_id, started_at, duration_millis, attacker_kills, defender_kills, active)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET
+                    attacker_kills = excluded.attacker_kills,
+                    defender_kills = excluded.defender_kills,
+                    active = excluded.active;
+            """;
+            try (Connection conn = databaseManager.getConnection();
+                 PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setString(1, war.getId().toString());
+                ps.setString(2, war.getAttackerClanId().toString());
+                ps.setString(3, war.getDefenderClanId().toString());
+                ps.setLong(4, war.getStartedAt());
+                ps.setLong(5, war.getDurationMillis());
+                ps.setInt(6, war.getAttackerKills());
+                ps.setInt(7, war.getDefenderKills());
+                ps.setBoolean(8, war.isActive());
+                ps.executeUpdate();
+            } catch (SQLException e) {
+                logger.log(Level.SEVERE, "Failed to save war " + war.getId(), e);
+            }
+        });
+    }
+
+    public CompletableFuture<Void> deleteWar(UUID warId) {
+        return databaseManager.runAsync(() -> {
+            String sql = "DELETE FROM rc_wars WHERE id = ?;";
+            try (Connection conn = databaseManager.getConnection();
+                 PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setString(1, warId.toString());
+                ps.executeUpdate();
+            } catch (SQLException e) {
+                logger.log(Level.SEVERE, "Failed to delete war " + warId, e);
+            }
+        });
+    }
 }
+

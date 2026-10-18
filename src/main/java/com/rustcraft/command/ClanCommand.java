@@ -9,6 +9,7 @@ import com.rustcraft.service.ClanService;
 import com.rustcraft.service.ConfigService;
 import com.rustcraft.service.LocalizationService;
 import com.rustcraft.service.ResupplyService;
+import com.rustcraft.service.WarService;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Location;
@@ -29,13 +30,15 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
     private final LocalizationService localizationService;
     private final ClanChatListener clanChatListener;
     private final ResupplyService resupplyService;
+    private final WarService warService;
 
-    public ClanCommand(ClanService clanService, ConfigService configService, LocalizationService localizationService, ClanChatListener clanChatListener, ResupplyService resupplyService) {
+    public ClanCommand(ClanService clanService, ConfigService configService, LocalizationService localizationService, ClanChatListener clanChatListener, ResupplyService resupplyService, WarService warService) {
         this.clanService = clanService;
         this.configService = configService;
         this.localizationService = localizationService;
         this.clanChatListener = clanChatListener;
         this.resupplyService = resupplyService;
+        this.warService = warService;
     }
 
     @Override
@@ -65,6 +68,7 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
             case "members" -> handleMembers(player);
             case "info" -> handleInfo(player, args);
             case "needs" -> handleNeeds(player);
+            case "war" -> handleWar(player, args);
             case "chat", "c" -> handleChat(player, args);
             default -> sendHelp(player);
         }
@@ -281,6 +285,14 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
         }
     }
 
+    private void handleWar(Player player, String[] args) {
+        if (args.length < 2) {
+            player.sendMessage(ChatColor.RED + "Uso: /clan war <clan>");
+            return;
+        }
+        warService.declareWar(player, args[1]);
+    }
+
     private void sendHelp(Player player) {
         player.sendMessage(ChatColor.GOLD + "=== Comandos de RustCraft+ (/clan) ===");
         player.sendMessage(ChatColor.YELLOW + "/clan create <nombre> [tag] " + ChatColor.GRAY + "- Crea tu clan mirando a un cofre.");
@@ -295,6 +307,7 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
         player.sendMessage(ChatColor.YELLOW + "/clan members " + ChatColor.GRAY + "- Lista miembros del clan.");
         player.sendMessage(ChatColor.YELLOW + "/clan info [clan] " + ChatColor.GRAY + "- Información detallada de un clan.");
         player.sendMessage(ChatColor.YELLOW + "/clan needs " + ChatColor.GRAY + "- Muestra suministros de mantenimiento requeridos.");
+        player.sendMessage(ChatColor.YELLOW + "/clan war <clan> " + ChatColor.GRAY + "- Declara la guerra a otro clan (solo líder).");
         player.sendMessage(ChatColor.YELLOW + "/clan chat [mensaje] " + ChatColor.GRAY + "- Alterna o envía chat privado de clan.");
         player.sendMessage(ChatColor.YELLOW + "/clan disband " + ChatColor.GRAY + "- Disuelve tu clan (solo líder).");
     }
@@ -304,7 +317,7 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
         if (!(sender instanceof Player player)) return Collections.emptyList();
 
         if (args.length == 1) {
-            List<String> subcommands = Arrays.asList("create", "invite", "accept", "deny", "leave", "kick", "lead", "movechest", "tp", "members", "info", "needs", "chat", "disband");
+            List<String> subcommands = Arrays.asList("create", "invite", "accept", "deny", "leave", "kick", "lead", "movechest", "tp", "members", "info", "needs", "war", "chat", "disband");
             return subcommands.stream().filter(s -> s.startsWith(args[0].toLowerCase())).toList();
         }
 
@@ -326,8 +339,9 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
                         .filter(n -> !n.equalsIgnoreCase(player.getName()))
                         .filter(n -> n.toLowerCase().startsWith(args[1].toLowerCase()))
                         .toList();
-            } else if (sub.equals("info")) {
+            } else if (sub.equals("info") || sub.equals("war")) {
                 return clanService.getAllClans().stream()
+                        .filter(c -> clan == null || !c.getId().equals(clan.getId()))
                         .map(Clan::getName)
                         .filter(n -> n.toLowerCase().startsWith(args[1].toLowerCase()))
                         .toList();
