@@ -57,6 +57,13 @@ es:
   war-invalid-difference: "&cNo puedes declarar la guerra: la diferencia de miembros no puede ser mayor a {DIFF}."
   war-already-active: "&cUno de los clanes ya se encuentra en guerra activa."
 
+  economy-deposit-success: "&aHas depositado &6${AMOUNT}&a en la tesorería del clan."
+  economy-withdraw-success: "&aHas retirado &6${AMOUNT}&a de la tesorería del clan."
+  economy-insufficient-funds: "&cNo tienes fondos suficientes para esta transacción."
+  economy-bounty-set: "&4[Recompensa] &e{PLAYER}&c ha puesto un precio de &6${AMOUNT}&c sobre la cabeza de &e{TARGET}&c!"
+  special-item-cooldown: "&cDebes esperar {SECONDS} segundos antes de volver a usar este objeto especial."
+  special-item-not-owner: "&cEste objeto especial solo puede ser utilizado por su propietario legítimo."
+
 en:
   prefix: "&8[&6RustCraft+&8] "
   no-permission: "&cYou do not have permission to execute this action."
@@ -115,3 +122,11 @@ en:
   war-ended: "&6The war between &e{CLAN1}&6 and &e{CLAN2}&6 has ended! Winner: &a{WINNER}&6."
   war-invalid-difference: "&cCannot declare war: member difference exceeds {DIFF}."
   war-already-active: "&cOne of the clans is already in an active war."
+
+  economy-deposit-success: "&aDeposited &6${AMOUNT}&a into the clan treasury."
+  economy-withdraw-success: "&aWithdrew &6${AMOUNT}&a from the clan treasury."
+  economy-insufficient-funds: "&cInsufficient funds for this transaction."
+  economy-bounty-set: "&4[Bounty] &e{PLAYER}&c placed a bounty of &6${AMOUNT}&c on &e{TARGET}&c!"
+  special-item-cooldown: "&cYou must wait {SECONDS} seconds before using this special item again."
+  special-item-not-owner: "&cThis special item can only be used by its legitimate owner."
+

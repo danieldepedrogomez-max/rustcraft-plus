@@ -8,6 +8,7 @@ softdepend:
   - Vault
   - WorldEdit
   - PlaceholderAPI
+  - dynmap
 
 commands:
   clan:

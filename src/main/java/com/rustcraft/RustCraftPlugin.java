@@ -22,6 +22,10 @@ import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import com.rustcraft.hook.DynmapHook;
+import com.rustcraft.hook.RustCraftExpansion;
+import com.rustcraft.service.MetricsService;
+
 public final class RustCraftPlugin extends JavaPlugin {
     private static RustCraftPlugin instance;
 
@@ -36,6 +40,8 @@ public final class RustCraftPlugin extends JavaPlugin {
     private StructureService structureService;
     private EconomyService economyService;
     private SpecialItemService specialItemService;
+    private DynmapHook dynmapHook;
+    private MetricsService metricsService;
 
     private boolean vaultHooked = false;
     private boolean worldEditHooked = false;
@@ -113,6 +119,10 @@ public final class RustCraftPlugin extends JavaPlugin {
     public void onDisable() {
         getLogger().info("Disabling RustCraft+...");
 
+        if (dynmapHook != null) {
+            dynmapHook.cleanup();
+        }
+
         if (resupplyService != null) {
             resupplyService.stop();
         }
@@ -147,10 +157,17 @@ public final class RustCraftPlugin extends JavaPlugin {
 
         if (pm.isPluginEnabled("PlaceholderAPI")) {
             placeholderApiHooked = true;
-            getLogger().info("[Hooks] PlaceholderAPI detected! Expansion ready to register.");
+            new RustCraftExpansion(this).register();
+            getLogger().info("[Hooks] PlaceholderAPI detected! Expansion registered (%rustcraft_clan%, %rustcraft_level%, %rustcraft_war_status%, %rustcraft_clan_value%).");
         } else {
             getLogger().warning("[Hooks] PlaceholderAPI not found. Placeholders will not be registered.");
         }
+
+        this.dynmapHook = new DynmapHook(this);
+        this.dynmapHook.initialize();
+
+        this.metricsService = new MetricsService(this, configService);
+        this.metricsService.start();
     }
 
     public static RustCraftPlugin getInstance() {
@@ -203,5 +220,13 @@ public final class RustCraftPlugin extends JavaPlugin {
 
     public SpecialItemService getSpecialItemService() {
         return specialItemService;
+    }
+
+    public DynmapHook getDynmapHook() {
+        return dynmapHook;
+    }
+
+    public MetricsService getMetricsService() {
+        return metricsService;
     }
 }

@@ -33,6 +33,9 @@ public class RustCraftCommand implements CommandExecutor, TabCompleter {
         if (args.length > 0 && args[0].equalsIgnoreCase("reload")) {
             configService.loadConfig();
             localizationService.loadMessages();
+            if (plugin instanceof com.rustcraft.RustCraftPlugin rcp && rcp.getDynmapHook() != null) {
+                rcp.getDynmapHook().refreshAll();
+            }
             localizationService.sendMessage(sender, "config-reloaded");
             return true;
         }

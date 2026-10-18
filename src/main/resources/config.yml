@@ -89,3 +89,16 @@ structures:
   common-chest-respawn-seconds: 300
   # Advanced chest respawn cooldown in seconds
   advanced-chest-respawn-seconds: 900
+
+# Dynmap Live Map Integration
+dynmap:
+  # Enable clan territory rendering on the web map
+  enabled: true
+  layer-name: "Territorios de Clanes"
+  fill-opacity: 0.35
+
+# Anonymous Metrics (bStats)
+metrics:
+  # Opt-in to anonymous performance and version metrics
+  enabled: false
+
