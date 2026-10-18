@@ -5,12 +5,10 @@ import com.rustcraft.domain.model.ClanMember;
 import com.rustcraft.domain.model.ClanRole;
 import com.rustcraft.domain.service.DynamicMarketCalculator;
 import com.rustcraft.domain.service.TerritoryValuationService;
+import com.rustcraft.hook.VaultHook;
 import com.rustcraft.storage.SqliteClanRepository;
-import net.milkbowl.vault.economy.Economy;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.entity.Player;
-import org.bukkit.plugin.RegisteredServiceProvider;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.math.BigDecimal;
@@ -27,7 +25,7 @@ public class EconomyService {
     private final SqliteClanRepository repository;
     private final Logger logger;
 
-    private Economy vaultEconomy;
+    private VaultHook vaultHook;
     private DynamicMarketCalculator marketCalculator;
     private final Map<UUID, Double> bounties = new ConcurrentHashMap<>();
 
@@ -44,11 +42,17 @@ public class EconomyService {
     }
 
     private void setupVault() {
-        if (Bukkit.getPluginManager().getPlugin("Vault") != null) {
-            RegisteredServiceProvider<Economy> rsp = Bukkit.getServicesManager().getRegistration(Economy.class);
-            if (rsp != null) {
-                this.vaultEconomy = rsp.getProvider();
-                logger.info("[Vault] Economy provider linked: " + vaultEconomy.getName());
+        if (Bukkit.getPluginManager().isPluginEnabled("Vault")) {
+            try {
+                VaultHook hook = new VaultHook();
+                if (hook.setup()) {
+                    this.vaultHook = hook;
+                    logger.info("[Vault] Economy provider linked: " + hook.getProviderName());
+                } else {
+                    logger.warning("[Vault] Vault is installed, but no Economy provider (e.g. EssentialsX/CMI) was registered.");
+                }
+            } catch (Throwable t) {
+                logger.warning("[Vault] Failed to link Vault economy: " + t.getMessage());
             }
         }
     }
@@ -63,9 +67,13 @@ public class EconomyService {
         marketCalculator.registerItem("BREAD", 2.0, 0.5);
     }
 
+    public boolean isVaultAvailable() {
+        return vaultHook != null && vaultHook.isAvailable();
+    }
+
     public boolean depositToClan(Player player, double amount) {
-        if (amount <= 0) {
-            player.sendMessage(ChatColor.RED + "La cantidad debe ser mayor que 0.");
+        if (!Double.isFinite(amount) || amount <= 0) {
+            localizationService.sendMessage(player, "economy-invalid-amount");
             return false;
         }
 
@@ -75,25 +83,37 @@ public class EconomyService {
             return false;
         }
 
-        if (vaultEconomy != null) {
-            if (!vaultEconomy.has(player, amount)) {
-                player.sendMessage(ChatColor.RED + "No tienes suficiente dinero personal ($" + String.format("%.2f", amount) + ") en tu cuenta.");
-                return false;
-            }
-            vaultEconomy.withdrawPlayer(player, amount);
+        if (!isVaultAvailable()) {
+            localizationService.sendMessage(player, "economy-vault-required");
+            return false;
+        }
+
+        if (!vaultHook.has(player, amount)) {
+            localizationService.sendMessage(player, "economy-insufficient-funds");
+            return false;
+        }
+
+        if (!vaultHook.withdraw(player, amount)) {
+            localizationService.sendMessage(player, "economy-insufficient-funds");
+            return false;
         }
 
         clan.deposit(amount);
         repository.saveClan(clan);
 
-        player.sendMessage(ChatColor.GREEN + "Has depositado " + ChatColor.GOLD + "$" + String.format("%.2f", amount) + ChatColor.GREEN + " en la tesorería del clan.");
-        clanService.broadcastToClan(clan, ChatColor.GRAY + "[Tesorería] " + ChatColor.YELLOW + player.getName() + " depositó $" + String.format("%.2f", amount) + " (Saldo: $" + String.format("%.2f", clan.getBalance()) + ")");
+        String formattedAmount = String.format("%.2f", amount);
+        String formattedBalance = String.format("%.2f", clan.getBalance());
+        localizationService.sendMessage(player, "economy-deposit-success", "{AMOUNT}", formattedAmount);
+        clanService.broadcastToClan(clan, "economy-treasury-deposit-broadcast",
+                "{PLAYER}", player.getName(),
+                "{AMOUNT}", formattedAmount,
+                "{BALANCE}", formattedBalance);
         return true;
     }
 
     public boolean withdrawFromClan(Player player, double amount) {
-        if (amount <= 0) {
-            player.sendMessage(ChatColor.RED + "La cantidad debe ser mayor que 0.");
+        if (!Double.isFinite(amount) || amount <= 0) {
+            localizationService.sendMessage(player, "economy-invalid-amount");
             return false;
         }
 
@@ -104,100 +124,139 @@ public class EconomyService {
         }
 
         ClanMember member = clan.getMember(player.getUniqueId());
-        if (!member.getRole().isAtLeast(ClanRole.OFFICER)) {
+        if (member == null || !member.getRole().isAtLeast(ClanRole.OFFICER)) {
             localizationService.sendMessage(player, "no-permission");
             return false;
         }
 
-        if (clan.getBalance() < amount) {
-            player.sendMessage(ChatColor.RED + "El clan no tiene suficiente saldo disponible ($" + String.format("%.2f", clan.getBalance()) + ").");
+        if (!isVaultAvailable()) {
+            localizationService.sendMessage(player, "economy-vault-required");
             return false;
         }
 
-        clan.withdraw(amount);
-        repository.saveClan(clan);
-
-        if (vaultEconomy != null) {
-            vaultEconomy.depositPlayer(player, amount);
+        // Atomic synchronized withdrawal on Clan
+        if (!clan.withdraw(amount)) {
+            localizationService.sendMessage(player, "economy-clan-insufficient-funds",
+                    "{BALANCE}", String.format("%.2f", clan.getBalance()));
+            return false;
         }
 
-        player.sendMessage(ChatColor.GREEN + "Has retirado " + ChatColor.GOLD + "$" + String.format("%.2f", amount) + ChatColor.GREEN + " de la tesorería.");
-        clanService.broadcastToClan(clan, ChatColor.GRAY + "[Tesorería] " + ChatColor.YELLOW + player.getName() + " retiró $" + String.format("%.2f", amount) + " (Saldo: $" + String.format("%.2f", clan.getBalance()) + ")");
+        if (!vaultHook.deposit(player, amount)) {
+            // Rollback clan withdrawal if Vault transaction failed
+            clan.deposit(amount);
+            localizationService.sendMessage(player, "economy-insufficient-funds");
+            return false;
+        }
+
+        repository.saveClan(clan);
+
+        String formattedAmount = String.format("%.2f", amount);
+        String formattedBalance = String.format("%.2f", clan.getBalance());
+        localizationService.sendMessage(player, "economy-withdraw-success", "{AMOUNT}", formattedAmount);
+        clanService.broadcastToClan(clan, "economy-treasury-withdraw-broadcast",
+                "{PLAYER}", player.getName(),
+                "{AMOUNT}", formattedAmount,
+                "{BALANCE}", formattedBalance);
         return true;
     }
 
-    public void processTerritoryTax(Clan clan, BigDecimal territoryValue) {
+    public void processTerritoryTax(Clan clan, BigDecimal territoryValue, TerritoryValuationService valuationService) {
         double taxRate = plugin.getConfig().getDouble("economy.territory-tax-rate", 0.05);
-        TerritoryValuationService.TaxCalculationResult tax = new TerritoryValuationService(null).calculateTax(territoryValue, taxRate);
+        if (taxRate <= 0) return;
+
+        TerritoryValuationService.TaxCalculationResult tax = valuationService.calculateTax(territoryValue, taxRate);
 
         double amountDue = tax.payableTax().doubleValue();
         if (amountDue > 0) {
-            if (clan.getBalance() >= amountDue) {
-                clan.withdraw(amountDue);
+            if (clan.withdraw(amountDue)) {
                 repository.saveClan(clan);
-                clanService.broadcastToClan(clan, ChatColor.YELLOW + "[Impuesto Territorial] Se han cobrado $" + String.format("%.2f", amountDue) + " de la tesorería (Valor base: $" + territoryValue + ").");
+                clanService.broadcastToClan(clan, "economy-tax-paid",
+                        "{AMOUNT}", String.format("%.2f", amountDue),
+                        "{VALUE}", territoryValue.toPlainString());
             } else {
                 clan.setBalance(0.0);
                 repository.saveClan(clan);
-                clanService.broadcastToClan(clan, ChatColor.RED + "[Impuesto Territorial] Fondos insuficientes para pagar el impuesto. El saldo ha quedado a cero.");
+                clanService.broadcastToClan(clan, "economy-tax-unpaid");
             }
+        }
+    }
+
+    public void rewardWarKill(Clan killerClan) {
+        double reward = plugin.getConfig().getDouble("economy.kill-reward", 100.0);
+        if (reward > 0) {
+            killerClan.deposit(reward);
+            repository.saveClan(killerClan);
         }
     }
 
     public void transferWarPlunder(Clan winner, Clan loser) {
-        double plunderRate = plugin.getConfig().getDouble("economy.war-plunder-percentage", 0.25);
+        double plunderRate = Math.max(0.0, Math.min(1.0, plugin.getConfig().getDouble("economy.war-plunder-percentage", 0.25)));
         double stolen = loser.getBalance() * plunderRate;
-        if (stolen > 0) {
-            loser.withdraw(stolen);
+        if (stolen > 0 && loser.withdraw(stolen)) {
             winner.deposit(stolen);
             repository.saveClan(winner);
             repository.saveClan(loser);
 
-            clanService.broadcastToClan(winner, ChatColor.GOLD + "¡Botín de guerra obtenido! Has saqueado $" + String.format("%.2f", stolen) + " de " + loser.getName() + ".");
-            clanService.broadcastToClan(loser, ChatColor.RED + "¡Botín perdido! El clan " + winner.getName() + " ha saqueado $" + String.format("%.2f", stolen) + " de tu tesorería.");
+            String formattedStolen = String.format("%.2f", stolen);
+            clanService.broadcastToClan(winner, "economy-war-plunder-won",
+                    "{AMOUNT}", formattedStolen,
+                    "{CLAN}", loser.getName());
+            clanService.broadcastToClan(loser, "economy-war-plunder-lost",
+                    "{AMOUNT}", formattedStolen,
+                    "{CLAN}", winner.getName());
         }
     }
 
     public boolean addBounty(Player setter, Player target, double amount) {
-        if (amount <= 0) return false;
-
-        if (vaultEconomy != null) {
-            if (!vaultEconomy.has(setter, amount)) {
-                setter.sendMessage(ChatColor.RED + "No tienes suficiente dinero personal ($" + amount + ") para fijar esta recompensa.");
-                return false;
-            }
-            vaultEconomy.withdrawPlayer(setter, amount);
+        if (!Double.isFinite(amount) || amount <= 0) {
+            localizationService.sendMessage(setter, "economy-invalid-amount");
+            return false;
+        }
+        if (setter.getUniqueId().equals(target.getUniqueId())) {
+            localizationService.sendMessage(setter, "economy-invalid-amount");
+            return false;
         }
 
-        bounties.put(target.getUniqueId(), bounties.getOrDefault(target.getUniqueId(), 0.0) + amount);
+        if (!isVaultAvailable()) {
+            localizationService.sendMessage(setter, "economy-vault-required");
+            return false;
+        }
 
+        if (!vaultHook.has(setter, amount) || !vaultHook.withdraw(setter, amount)) {
+            localizationService.sendMessage(setter, "economy-insufficient-funds");
+            return false;
+        }
+
+        bounties.merge(target.getUniqueId(), amount, Double::sum);
+
+        String formattedAmount = String.format("%.2f", amount);
         for (Player p : Bukkit.getOnlinePlayers()) {
-            p.sendMessage(ChatColor.DARK_RED + "[Recompensa] " + ChatColor.YELLOW + setter.getName() +
-                    ChatColor.RED + " ha puesto un precio de " + ChatColor.GOLD + "$" + String.format("%.2f", amount) +
-                    ChatColor.RED + " sobre la cabeza de " + ChatColor.YELLOW + target.getName() + "!");
+            localizationService.sendMessage(p, "economy-bounty-set",
+                    "{PLAYER}", setter.getName(),
+                    "{AMOUNT}", formattedAmount,
+                    "{TARGET}", target.getName());
         }
         return true;
     }
 
     public void claimBounty(Player killer, Player victim) {
+        if (killer.getUniqueId().equals(victim.getUniqueId())) return;
         Double bounty = bounties.remove(victim.getUniqueId());
         if (bounty != null && bounty > 0) {
-            if (vaultEconomy != null) {
-                vaultEconomy.depositPlayer(killer, bounty);
+            if (isVaultAvailable()) {
+                vaultHook.deposit(killer, bounty);
             }
+            String formattedBounty = String.format("%.2f", bounty);
             for (Player p : Bukkit.getOnlinePlayers()) {
-                p.sendMessage(ChatColor.GOLD + "[Recompensa Cobrada] " + ChatColor.YELLOW + killer.getName() +
-                        ChatColor.GREEN + " cobró la recompensa de " + ChatColor.GOLD + "$" + String.format("%.2f", bounty) +
-                        ChatColor.GREEN + " por abatir a " + ChatColor.YELLOW + victim.getName() + "!");
+                localizationService.sendMessage(p, "economy-bounty-claimed",
+                        "{KILLER}", killer.getName(),
+                        "{AMOUNT}", formattedBounty,
+                        "{VICTIM}", victim.getName());
             }
         }
     }
 
     public DynamicMarketCalculator getMarketCalculator() {
         return marketCalculator;
-    }
-
-    public Economy getVaultEconomy() {
-        return vaultEconomy;
     }
 }

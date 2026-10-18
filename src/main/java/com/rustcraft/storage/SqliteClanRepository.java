@@ -312,5 +312,44 @@ public class SqliteClanRepository {
             }
         });
     }
+
+    public CompletableFuture<Map<String, List<long[]>>> loadGeneratedStructures() {
+        return databaseManager.supplyAsync(() -> {
+            Map<String, List<long[]>> byWorld = new HashMap<>();
+            String sql = "SELECT world, chunk_x, chunk_z FROM rc_structures;";
+            try (Connection conn = databaseManager.getConnection();
+                 PreparedStatement ps = conn.prepareStatement(sql);
+                 ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    String world = rs.getString("world");
+                    int cx = rs.getInt("chunk_x");
+                    int cz = rs.getInt("chunk_z");
+                    byWorld.computeIfAbsent(world, k -> new ArrayList<>()).add(new long[]{cx, cz});
+                }
+            } catch (SQLException e) {
+                logger.log(Level.SEVERE, "Failed to load generated structures from SQLite", e);
+            }
+            return byWorld;
+        });
+    }
+
+    public CompletableFuture<Void> saveGeneratedStructure(String world, int chunkX, int chunkZ, String type) {
+        return databaseManager.runAsync(() -> {
+            String sql = """
+                INSERT OR IGNORE INTO rc_structures (world, chunk_x, chunk_z, type)
+                VALUES (?, ?, ?, ?);
+            """;
+            try (Connection conn = databaseManager.getConnection();
+                 PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setString(1, world);
+                ps.setInt(2, chunkX);
+                ps.setInt(3, chunkZ);
+                ps.setString(4, type);
+                ps.executeUpdate();
+            } catch (SQLException e) {
+                logger.log(Level.SEVERE, "Failed to save structure at " + world + " (" + chunkX + ", " + chunkZ + ")", e);
+            }
+        });
+    }
 }
 

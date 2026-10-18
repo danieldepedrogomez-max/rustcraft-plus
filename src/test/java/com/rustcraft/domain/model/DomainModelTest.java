@@ -89,4 +89,57 @@ class DomainModelTest {
         assertThat(invite.isExpired(now + 30000L)).isTrue();
         assertThat(invite.isExpired(now + 35000L)).isTrue();
     }
+
+    @Test
+    @DisplayName("Clan protection active state checks both resupply expiration and Dragon Egg")
+    void testClanProtectionActiveState() {
+        Clan clan = new Clan(UUID.randomUUID(), "Guardians", "GRD", 1, 1000L);
+        long now = 50_000L;
+
+        // Expired resupply and no Dragon Egg -> vulnerable
+        clan.setResupplyExpiresAt(40_000L);
+        clan.setDragonEggProtected(false);
+        assertThat(clan.isProtectionActive(now)).isFalse();
+
+        // Active resupply -> protected
+        clan.setResupplyExpiresAt(60_000L);
+        assertThat(clan.isProtectionActive(now)).isTrue();
+
+        // Expired resupply but Dragon Egg active -> protected indefinitely
+        clan.setResupplyExpiresAt(10_000L);
+        clan.setDragonEggProtected(true);
+        assertThat(clan.isProtectionActive(now)).isTrue();
+    }
+
+    @Test
+    @DisplayName("Clan treasury deposit and withdraw guard against NaN, Infinity, negative values, and overdrafts")
+    void testClanTreasuryConcurrencyAndEdgeCases() {
+        Clan clan = new Clan(UUID.randomUUID(), "Bankers", "BNK", 1, 1000L);
+
+        clan.deposit(Double.NaN);
+        clan.deposit(Double.POSITIVE_INFINITY);
+        clan.deposit(-50.0);
+        assertThat(clan.getBalance()).isEqualTo(0.0);
+
+        clan.deposit(100.555);
+        assertThat(clan.getBalance()).isEqualTo(100.56);
+
+        assertThat(clan.withdraw(Double.NaN)).isFalse();
+        assertThat(clan.withdraw(Double.POSITIVE_INFINITY)).isFalse();
+        assertThat(clan.withdraw(-10.0)).isFalse();
+        assertThat(clan.withdraw(150.0)).isFalse();
+
+        assertThat(clan.withdraw(50.56)).isTrue();
+        assertThat(clan.getBalance()).isEqualTo(50.00);
+    }
+
+    @Test
+    @DisplayName("Territory boundary check works accurately in negative coordinates")
+    void testNegativeCoordinateTerritory() {
+        Territory neg = new Territory(UUID.randomUUID(), "world", -200, 64, -300, 25);
+        assertThat(neg.contains("world", -225, 64, -325)).isTrue();
+        assertThat(neg.contains("world", -175, 64, -275)).isTrue();
+        assertThat(neg.contains("world", -226, 64, -300)).isFalse();
+        assertThat(neg.contains("world", -200, 64, -274)).isFalse();
+    }
 }

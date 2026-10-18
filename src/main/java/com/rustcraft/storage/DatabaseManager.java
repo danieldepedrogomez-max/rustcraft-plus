@@ -31,8 +31,9 @@ public class DatabaseManager {
         config.setPoolName("RustCraft-SQLite-Pool");
         config.setDriverClassName("org.sqlite.JDBC");
         config.setJdbcUrl("jdbc:sqlite:" + dbFile.getAbsolutePath());
-        // SQLite supports 1 concurrent writer; Hikari pool size of 3-5 with busy timeout avoids locking
-        config.setMaximumPoolSize(5);
+        config.setConnectionInitSql("PRAGMA foreign_keys = ON;");
+        // SQLite has a single writer lock; a small pool with serialized async executor prevents SQLITE_BUSY on Raspberry Pi SD cards
+        config.setMaximumPoolSize(2);
         config.setMinimumIdle(1);
         config.setConnectionTimeout(10000);
         config.setIdleTimeout(60000);
@@ -40,9 +41,9 @@ public class DatabaseManager {
         config.addDataSourceProperty("busy_timeout", "10000");
 
         this.dataSource = new HikariDataSource(config);
-        this.asyncExecutor = Executors.newFixedThreadPool(2, runnable -> {
+        this.asyncExecutor = Executors.newSingleThreadExecutor(runnable -> {
             Thread thread = new Thread(runnable, "RustCraft-DB-Worker");
-            thread.setDaemon(true);
+            thread.setDaemon(false);
             return thread;
         });
 
@@ -56,11 +57,12 @@ public class DatabaseManager {
         config.setPoolName("RustCraft-Test-Pool");
         config.setDriverClassName("org.sqlite.JDBC");
         config.setJdbcUrl(jdbcUrl);
-        config.setMaximumPoolSize(3);
+        config.setConnectionInitSql("PRAGMA foreign_keys = ON;");
+        config.setMaximumPoolSize(2);
         config.setMinimumIdle(1);
         config.setConnectionTimeout(5000);
         this.dataSource = new HikariDataSource(config);
-        this.asyncExecutor = Executors.newFixedThreadPool(2);
+        this.asyncExecutor = Executors.newSingleThreadExecutor();
 
         initDatabase();
     }
@@ -72,6 +74,7 @@ public class DatabaseManager {
             // WAL mode for high concurrency read/write on SQLite
             stmt.execute("PRAGMA journal_mode = WAL;");
             stmt.execute("PRAGMA synchronous = NORMAL;");
+            stmt.execute("PRAGMA foreign_keys = ON;");
 
             // Clans table
             stmt.execute("""
@@ -131,6 +134,17 @@ public class DatabaseManager {
                 );
             """);
 
+            // Generated structures tracking table (survives restarts)
+            stmt.execute("""
+                CREATE TABLE IF NOT EXISTS rc_structures (
+                    world VARCHAR(64) NOT NULL,
+                    chunk_x INT NOT NULL,
+                    chunk_z INT NOT NULL,
+                    type VARCHAR(32) NOT NULL,
+                    PRIMARY KEY (world, chunk_x, chunk_z)
+                );
+            """);
+
         } catch (SQLException e) {
             logger.log(Level.SEVERE, "Failed to initialize RustCraft SQLite schema", e);
             throw new RuntimeException("Database initialization failure", e);
@@ -142,6 +156,15 @@ public class DatabaseManager {
     }
 
     public CompletableFuture<Void> runAsync(Runnable runnable) {
+        if (asyncExecutor.isShutdown()) {
+            // Fallback to synchronous execution during server shutdown if a final save is triggered
+            try {
+                runnable.run();
+            } catch (Exception ex) {
+                logger.log(Level.SEVERE, "Synchronous fallback database write error", ex);
+            }
+            return CompletableFuture.completedFuture(null);
+        }
         return CompletableFuture.runAsync(runnable, asyncExecutor)
                 .exceptionally(ex -> {
                     logger.log(Level.SEVERE, "Asynchronous database write error", ex);
@@ -160,7 +183,8 @@ public class DatabaseManager {
     public void close() {
         asyncExecutor.shutdown();
         try {
-            if (!asyncExecutor.awaitTermination(3, TimeUnit.SECONDS)) {
+            if (!asyncExecutor.awaitTermination(10, TimeUnit.SECONDS)) {
+                logger.warning("Database worker did not finish all queued writes within 10s, forcing shutdown.");
                 asyncExecutor.shutdownNow();
             }
         } catch (InterruptedException e) {

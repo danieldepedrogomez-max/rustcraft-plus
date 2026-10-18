@@ -8,10 +8,10 @@ import com.rustcraft.storage.SqliteClanRepository;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.World;
 import org.bukkit.block.Block;
-import org.bukkit.block.Chest;
+import org.bukkit.block.Container;
 import org.bukkit.configuration.ConfigurationSection;
-import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -31,6 +31,7 @@ public class ResupplyService {
     private final SqliteClanRepository repository;
     private final Logger logger;
 
+    private EconomyService economyService;
     private ResupplyManager resupplyManager;
     private TerritoryValuationService valuationService;
     private BukkitTask scheduledTask;
@@ -45,12 +46,19 @@ public class ResupplyService {
         reload();
     }
 
+    public void setEconomyService(EconomyService economyService) {
+        this.economyService = economyService;
+    }
+
     public void reload() {
         Map<String, Integer> requiredItems = new HashMap<>();
         ConfigurationSection sec = plugin.getConfig().getConfigurationSection("resupply.required-items");
         if (sec != null) {
             for (String key : sec.getKeys(false)) {
-                requiredItems.put(key.toUpperCase(), sec.getInt(key));
+                int val = sec.getInt(key);
+                if (val > 0) {
+                    requiredItems.put(key.toUpperCase(), val);
+                }
             }
         }
         if (requiredItems.isEmpty()) {
@@ -65,14 +73,24 @@ public class ResupplyService {
                 configService.isResupplyRequireActivity()
         );
 
-        this.valuationService = new TerritoryValuationService(null);
+        Map<String, Double> itemValuesConfig = new HashMap<>();
+        ConfigurationSection valSec = plugin.getConfig().getConfigurationSection("economy.item-values");
+        if (valSec != null) {
+            for (String key : valSec.getKeys(false)) {
+                double val = valSec.getDouble(key);
+                if (val > 0) {
+                    itemValuesConfig.put(key.toUpperCase(), val);
+                }
+            }
+        }
+        this.valuationService = new TerritoryValuationService(itemValuesConfig);
     }
 
     public void start() {
         if (scheduledTask != null) {
             scheduledTask.cancel();
         }
-        // Run check every 60 seconds (1200 ticks) - super lightweight, does not run per-tick
+        // Run check every 60 seconds (1200 ticks) on main thread
         scheduledTask = Bukkit.getScheduler().runTaskTimer(plugin, this::checkAllClansResupply, 1200L, 1200L);
     }
 
@@ -90,6 +108,10 @@ public class ResupplyService {
             Territory territory = clan.getTerritory();
             if (territory == null) continue;
 
+            // Update cached territory valuation
+            BigDecimal territoryVal = calculateTerritoryValue(clan);
+            clan.setCachedTerritoryValue(territoryVal);
+
             // If clan has dragon egg protection, resupply is waived
             if (clan.isDragonEggProtected()) continue;
 
@@ -100,6 +122,9 @@ public class ResupplyService {
 
                 if (result.status() == ResupplyManager.ResupplyStatus.EXTENDED) {
                     consumeItemsFromChest(territory, resupplyManager.getRequiredItems());
+                    if (economyService != null) {
+                        economyService.processTerritoryTax(clan, territoryVal, valuationService);
+                    }
                     repository.saveClan(clan);
                     clanService.broadcastToClan(clan, "resupply-status-active", "{TIME}", formatRemainingTime(clan.getResupplyExpiresAt() - now));
                 } else if (result.status() == ResupplyManager.ResupplyStatus.EXPIRED) {
@@ -110,22 +135,22 @@ public class ResupplyService {
         }
     }
 
+    /**
+     * Reads contents of the Clan Chest (supports Chest, TrappedChest, and Barrel via Container interface).
+     */
     public Map<String, Integer> getChestContents(Territory territory) {
-        if (territory == null || Bukkit.getWorld(territory.getWorld()) == null) {
+        if (territory == null) {
+            return Collections.emptyMap();
+        }
+        World world = Bukkit.getWorld(territory.getWorld());
+        if (world == null) {
             return Collections.emptyMap();
         }
 
-        Location loc = new Location(
-                Bukkit.getWorld(territory.getWorld()),
-                territory.getCenterX(),
-                territory.getCenterY(),
-                territory.getCenterZ()
-        );
-
-        Block block = loc.getBlock();
-        if (block.getState() instanceof Chest chest) {
+        Block block = world.getBlockAt(territory.getCenterX(), territory.getCenterY(), territory.getCenterZ());
+        if (block.getState() instanceof Container container) {
             Map<String, Integer> counts = new HashMap<>();
-            Inventory inv = chest.getInventory();
+            Inventory inv = container.getInventory();
             for (ItemStack item : inv.getContents()) {
                 if (item != null && item.getType() != Material.AIR) {
                     String name = item.getType().name();
@@ -138,18 +163,13 @@ public class ResupplyService {
     }
 
     public void consumeItemsFromChest(Territory territory, Map<String, Integer> toConsume) {
-        if (territory == null || Bukkit.getWorld(territory.getWorld()) == null) return;
+        if (territory == null) return;
+        World world = Bukkit.getWorld(territory.getWorld());
+        if (world == null) return;
 
-        Location loc = new Location(
-                Bukkit.getWorld(territory.getWorld()),
-                territory.getCenterX(),
-                territory.getCenterY(),
-                territory.getCenterZ()
-        );
-
-        Block block = loc.getBlock();
-        if (block.getState() instanceof Chest chest) {
-            Inventory inv = chest.getInventory();
+        Block block = world.getBlockAt(territory.getCenterX(), territory.getCenterY(), territory.getCenterZ());
+        if (block.getState() instanceof Container container) {
+            Inventory inv = container.getInventory();
             for (Map.Entry<String, Integer> entry : toConsume.entrySet()) {
                 Material mat = Material.matchMaterial(entry.getKey());
                 if (mat == null) continue;
@@ -177,8 +197,11 @@ public class ResupplyService {
         Map<String, Integer> current = getChestContents(t);
         Map<String, Integer> missing = resupplyManager.calculateMissingItems(current);
 
+        BigDecimal val = valuationService.calculateTotalValue(current);
+        clan.setCachedTerritoryValue(val);
+
         long now = System.currentTimeMillis();
-        boolean isActive = clan.isDragonEggProtected() || clan.getResupplyExpiresAt() > now;
+        boolean isActive = clan.isProtectionActive(now);
         long remainingMillis = Math.max(0, clan.getResupplyExpiresAt() - now);
 
         return new ResupplyNeedsReport(

@@ -1,5 +1,7 @@
 package com.rustcraft.domain.model;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -17,6 +19,7 @@ public class Clan {
     private int warLosses;
     private long resupplyExpiresAt;
     private boolean dragonEggProtected;
+    private volatile BigDecimal cachedTerritoryValue = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
 
     public Clan(UUID id, String name, String tag, int level, long createdAt) {
         this.id = Objects.requireNonNull(id, "id cannot be null");
@@ -72,23 +75,41 @@ public class Clan {
         this.territory = territory;
     }
 
-    public double getBalance() {
+    public synchronized double getBalance() {
         return balance;
     }
 
-    public void setBalance(double balance) {
-        this.balance = Math.max(0.0, balance);
+    public synchronized void setBalance(double balance) {
+        if (!Double.isFinite(balance) || balance < 0.0) {
+            this.balance = 0.0;
+            return;
+        }
+        this.balance = java.math.BigDecimal.valueOf(balance)
+                .setScale(2, java.math.RoundingMode.HALF_UP)
+                .doubleValue();
     }
 
-    public void deposit(double amount) {
-        if (amount > 0) {
-            this.balance += amount;
+    public synchronized void deposit(double amount) {
+        if (Double.isFinite(amount) && amount > 0) {
+            this.balance = java.math.BigDecimal.valueOf(this.balance)
+                    .add(java.math.BigDecimal.valueOf(amount))
+                    .setScale(2, java.math.RoundingMode.HALF_UP)
+                    .doubleValue();
         }
     }
 
-    public boolean withdraw(double amount) {
-        if (amount > 0 && this.balance >= amount) {
-            this.balance -= amount;
+    public synchronized boolean withdraw(double amount) {
+        if (!Double.isFinite(amount) || amount <= 0) {
+            return false;
+        }
+        java.math.BigDecimal scaledAmount = java.math.BigDecimal.valueOf(amount)
+                .setScale(2, java.math.RoundingMode.HALF_UP);
+        java.math.BigDecimal current = java.math.BigDecimal.valueOf(this.balance)
+                .setScale(2, java.math.RoundingMode.HALF_UP);
+        if (current.compareTo(scaledAmount) >= 0) {
+            this.balance = current.subtract(scaledAmount)
+                    .setScale(2, java.math.RoundingMode.HALF_UP)
+                    .doubleValue();
             return true;
         }
         return false;
@@ -136,6 +157,24 @@ public class Clan {
 
     public void setDragonEggProtected(boolean dragonEggProtected) {
         this.dragonEggProtected = dragonEggProtected;
+    }
+
+    /**
+     * Checks whether the clan's territory protection is currently active.
+     * Protection is active if the Dragon Egg is placed or if resupply maintenance has not expired.
+     */
+    public boolean isProtectionActive(long currentTimeMillis) {
+        return dragonEggProtected || resupplyExpiresAt > currentTimeMillis;
+    }
+
+    public BigDecimal getCachedTerritoryValue() {
+        return cachedTerritoryValue;
+    }
+
+    public void setCachedTerritoryValue(BigDecimal cachedTerritoryValue) {
+        if (cachedTerritoryValue != null) {
+            this.cachedTerritoryValue = cachedTerritoryValue;
+        }
     }
 
     public Map<UUID, ClanMember> getMembers() {

@@ -53,10 +53,13 @@ public class RustCraftExpansion extends PlaceholderExpansion {
             case "clan_tag" -> {
                 return clan != null ? clan.getTag() : "";
             }
-            case "clan_level" -> {
+            case "clan_level", "level" -> {
                 return clan != null ? String.valueOf(clan.getLevel()) : "0";
             }
-            case "clan_kills" -> {
+            case "clan_kills", "kills" -> {
+                return clan != null ? String.valueOf(clan.getKills()) : "0";
+            }
+            case "clan_wins", "wins" -> {
                 return clan != null ? String.valueOf(clan.getWarWins()) : "0";
             }
             case "clan_role" -> {
@@ -68,9 +71,8 @@ public class RustCraftExpansion extends PlaceholderExpansion {
                 return clan != null ? String.format("%.2f", clan.getBalance()) : "0.00";
             }
             case "clan_value" -> {
-                if (clan == null || clan.getTerritory() == null) return "0.00";
-                // Returns formatted cached valuation
-                return String.format("%.2f", clan.getTerritory().getRadius() * 10.0);
+                if (clan == null) return "0.00";
+                return clan.getCachedTerritoryValue().toPlainString();
             }
             case "war_status" -> {
                 if (clan == null) return "En Paz";

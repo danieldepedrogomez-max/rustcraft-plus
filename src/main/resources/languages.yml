@@ -9,8 +9,8 @@ es:
   clan-already-exists: "&cYa existe un clan con ese nombre o etiqueta."
   clan-already-in-clan: "&cYa eres miembro de un clan. Debes abandonarlo primero."
   clan-not-in-clan: "&cNo perteneces a ningún clan."
-  clan-name-invalid: "&cEl nombre del clan debe tener entre {MIN} y {MAX} caracteres alfanuméricos."
-  clan-must-look-chest: "&cDebes estar mirando a un cofre para fundar tu clan o mover tu centro."
+  clan-name-invalid: "&cEl nombre/tag debe tener entre {MIN} y {MAX} caracteres alfanuméricos."
+  clan-must-look-chest: "&cDebes estar mirando a un cofre o barril para fundar tu clan o mover tu centro."
   clan-overlap: "&cEsa ubicación está demasiado cerca del territorio del clan &e{CLAN}&c."
 
   invite-sent: "&aInvitación enviada a &e{PLAYER}&a. Expira en {SECONDS} segundos."
@@ -24,7 +24,7 @@ es:
   clan-full: "&cEl clan ha alcanzado el límite máximo de miembros ({MAX})."
 
   kick-success: "&e{PLAYER}&a ha sido expulsado del clan."
-  kick-broadcast: "&c{PLAYER} ha sido expulsado del clan por {ACTOR}."
+  kick-broadcast: "&c{PLAYER} ha sido expulsado/salió del clan ({ACTOR})."
   cannot-kick-role: "&cNo puedes expulsar a un miembro con rango igual o superior al tuyo."
 
   lead-transferred: "&aLiderazgo transferido a &e{PLAYER}&a."
@@ -38,7 +38,7 @@ es:
 
   chest-moved: "&aEl cofre del clan ha sido reubicado con éxito."
   chest-break-denied: "&cEl cofre del clan es invulnerable. Usa &e/clan movechest&c para moverlo."
-  chest-enemy-denied: "&cEste cofre pertenece al clan &e{CLAN}&c y está protegido."
+  chest-enemy-denied: "&cEste contenedor pertenece al clan &e{CLAN}&c y está protegido."
   protection-denied: "&cTerritorio protegido por el clan &e{CLAN}&c."
   protection-offline-raid: "&cNo puedes saquear este territorio: ningún miembro de &e{CLAN}&c está conectado."
 
@@ -54,15 +54,36 @@ es:
 
   war-declared: "&c¡GUERRA! El clan &4{ATTACKER}&c ha declarado la guerra al clan &4{DEFENDER}&c."
   war-ended: "&6¡La guerra entre &e{CLAN1}&6 y &e{CLAN2}&6 ha terminado! Ganador: &a{WINNER}&6."
+  war-draw: "Empate"
   war-invalid-difference: "&cNo puedes declarar la guerra: la diferencia de miembros no puede ser mayor a {DIFF}."
   war-already-active: "&cUno de los clanes ya se encuentra en guerra activa."
+  war-clan-not-found: "&cClan enemigo no encontrado."
+  war-self-error: "&cNo puedes declarar la guerra a tu propio clan."
+  war-same-ip-denied: "&cNo puedes declarar la guerra contra un clan que comparte tu misma conexión/IP."
+  war-kill-broadcast: "&c[Guerra] &e{KILLER} ({KILLER_TAG}) &7abatió a &e{VICTIM} ({VICTIM_TAG})! &6[{ATK_KILLS} vs {DEF_KILLS}]"
 
+  economy-invalid-amount: "&cLa cantidad especificada no es válida o debe ser mayor que 0."
+  economy-vault-required: "&cLa función de economía requiere Vault y un plugin de economía activo."
   economy-deposit-success: "&aHas depositado &6${AMOUNT}&a en la tesorería del clan."
   economy-withdraw-success: "&aHas retirado &6${AMOUNT}&a de la tesorería del clan."
-  economy-insufficient-funds: "&cNo tienes fondos suficientes para esta transacción."
+  economy-insufficient-funds: "&cNo tienes fondos personales suficientes para esta transacción."
+  economy-clan-insufficient-funds: "&cEl clan no tiene suficiente saldo disponible (&6${BALANCE}&c)."
+  economy-treasury-deposit-broadcast: "&7[Tesorería] &e{PLAYER} &adepositó &6${AMOUNT} &7(Saldo: &e${BALANCE}&7)"
+  economy-treasury-withdraw-broadcast: "&7[Tesorería] &e{PLAYER} &cretiró &6${AMOUNT} &7(Saldo: &e${BALANCE}&7)"
+  economy-tax-paid: "&e[Impuesto Territorial] Se han cobrado &6${AMOUNT}&e de la tesorería (Valor territorio: &6${VALUE}&e)."
+  economy-tax-unpaid: "&c[Impuesto Territorial] Fondos insuficientes para pagar el impuesto. El saldo del clan ha quedado a cero."
+  economy-war-plunder-won: "&6¡Botín de guerra obtenido! Has saqueado &a${AMOUNT}&6 de la tesorería de &e{CLAN}&6."
+  economy-war-plunder-lost: "&c¡Botín perdido! El clan &e{CLAN}&c ha saqueado &6${AMOUNT}&c de tu tesorería."
   economy-bounty-set: "&4[Recompensa] &e{PLAYER}&c ha puesto un precio de &6${AMOUNT}&c sobre la cabeza de &e{TARGET}&c!"
+  economy-bounty-claimed: "&6[Recompensa Cobrada] &e{KILLER}&a cobró la recompensa de &6${AMOUNT}&a por abatir a &e{VICTIM}&a!"
+
   special-item-cooldown: "&cDebes esperar {SECONDS} segundos antes de volver a usar este objeto especial."
   special-item-not-owner: "&cEste objeto especial solo puede ser utilizado por su propietario legítimo."
+  special-item-given: "&aObjeto especial &e{ITEM}&a entregado a &e{PLAYER}&a."
+  special-c4-planted: "&c¡C4 colocado y armado! Detonación en 4 segundos..."
+  special-banner-used: "&b¡Has alzado el Estandarte del Clan! Regeneración II aplicada a los aliados cercanos."
+  special-core-used: "&d¡El Núcleo del Dragón te envuelve con un escudo místico!"
+  special-berserk-triggered: "&5¡El poder de la Reliquia del Berserk se ha desatado!"
 
 en:
   prefix: "&8[&6RustCraft+&8] "
@@ -75,8 +96,8 @@ en:
   clan-already-exists: "&cA clan with that name or tag already exists."
   clan-already-in-clan: "&cYou are already in a clan. Leave it first."
   clan-not-in-clan: "&cYou are not in any clan."
-  clan-name-invalid: "&cClan name must be between {MIN} and {MAX} alphanumeric characters."
-  clan-must-look-chest: "&cYou must look at a chest to establish your clan center."
+  clan-name-invalid: "&cClan name/tag must be between {MIN} and {MAX} alphanumeric characters."
+  clan-must-look-chest: "&cYou must look at a chest or barrel to establish or move your clan center."
   clan-overlap: "&cThat location is too close to the territory of clan &e{CLAN}&c."
 
   invite-sent: "&aInvitation sent to &e{PLAYER}&a. Expires in {SECONDS} seconds."
@@ -90,7 +111,7 @@ en:
   clan-full: "&cThe clan has reached the maximum member limit ({MAX})."
 
   kick-success: "&e{PLAYER}&a has been kicked from the clan."
-  kick-broadcast: "&c{PLAYER} was kicked from the clan by {ACTOR}."
+  kick-broadcast: "&c{PLAYER} left or was kicked from the clan ({ACTOR})."
   cannot-kick-role: "&cYou cannot kick a member with an equal or higher role than yours."
 
   lead-transferred: "&aLeadership transferred to &e{PLAYER}&a."
@@ -104,7 +125,7 @@ en:
 
   chest-moved: "&aThe Clan Chest was successfully relocated."
   chest-break-denied: "&cThe Clan Chest is invulnerable. Use &e/clan movechest&c to relocate it."
-  chest-enemy-denied: "&cThis chest belongs to clan &e{CLAN}&c and is protected."
+  chest-enemy-denied: "&cThis container belongs to clan &e{CLAN}&c and is protected."
   protection-denied: "&cTerritory protected by clan &e{CLAN}&c."
   protection-offline-raid: "&cCannot raid territory: no members of &e{CLAN}&c are currently online."
 
@@ -120,13 +141,33 @@ en:
 
   war-declared: "&cWAR! Clan &4{ATTACKER}&c declared war on clan &4{DEFENDER}&c."
   war-ended: "&6The war between &e{CLAN1}&6 and &e{CLAN2}&6 has ended! Winner: &a{WINNER}&6."
+  war-draw: "Draw"
   war-invalid-difference: "&cCannot declare war: member difference exceeds {DIFF}."
   war-already-active: "&cOne of the clans is already in an active war."
+  war-clan-not-found: "&cTarget enemy clan not found."
+  war-self-error: "&cYou cannot declare war on your own clan."
+  war-same-ip-denied: "&cYou cannot declare war against a clan sharing your IP connection."
+  war-kill-broadcast: "&c[War] &e{KILLER} ({KILLER_TAG}) &7slain &e{VICTIM} ({VICTIM_TAG})! &6[{ATK_KILLS} vs {DEF_KILLS}]"
 
+  economy-invalid-amount: "&cThe specified amount is invalid or must be greater than 0."
+  economy-vault-required: "&cEconomy features require Vault and an active economy provider."
   economy-deposit-success: "&aDeposited &6${AMOUNT}&a into the clan treasury."
   economy-withdraw-success: "&aWithdrew &6${AMOUNT}&a from the clan treasury."
-  economy-insufficient-funds: "&cInsufficient funds for this transaction."
+  economy-insufficient-funds: "&cInsufficient personal funds for this transaction."
+  economy-clan-insufficient-funds: "&cThe clan does not have enough available funds (&6${BALANCE}&c)."
+  economy-treasury-deposit-broadcast: "&7[Treasury] &e{PLAYER} &adeposited &6${AMOUNT} &7(Balance: &e${BALANCE}&7)"
+  economy-treasury-withdraw-broadcast: "&7[Treasury] &e{PLAYER} &cwithdrew &6${AMOUNT} &7(Balance: &e${BALANCE}&7)"
+  economy-tax-paid: "&e[Territory Tax] Charged &6${AMOUNT}&e from the treasury (Territory value: &6${VALUE}&e)."
+  economy-tax-unpaid: "&c[Territory Tax] Insufficient funds to pay territory tax. Clan balance has been reset to zero."
+  economy-war-plunder-won: "&6War plunder obtained! Looted &a${AMOUNT}&6 from &e{CLAN}&6's treasury."
+  economy-war-plunder-lost: "&cWar plunder lost! Clan &e{CLAN}&c looted &6${AMOUNT}&c from your treasury."
   economy-bounty-set: "&4[Bounty] &e{PLAYER}&c placed a bounty of &6${AMOUNT}&c on &e{TARGET}&c!"
+  economy-bounty-claimed: "&6[Bounty Claimed] &e{KILLER}&a claimed the &6${AMOUNT}&a bounty for eliminating &e{VICTIM}&a!"
+
   special-item-cooldown: "&cYou must wait {SECONDS} seconds before using this special item again."
   special-item-not-owner: "&cThis special item can only be used by its legitimate owner."
-
+  special-item-given: "&aSpecial item &e{ITEM}&a given to &e{PLAYER}&a."
+  special-c4-planted: "&cC4 planted and armed! Detonation in 4 seconds..."
+  special-banner-used: "&bClan Banner raised! Regeneration II applied to nearby allies."
+  special-core-used: "&dThe Dragon Egg Core surrounds you with a mystic shield!"
+  special-berserk-triggered: "&5The power of the Berserk Relic has been unleashed!"

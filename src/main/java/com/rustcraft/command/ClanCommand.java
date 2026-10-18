@@ -51,12 +51,23 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
             return true;
         }
 
+        if (!player.hasPermission("rustcraft.clan.use")) {
+            localizationService.sendMessage(player, "no-permission");
+            return true;
+        }
+
         if (args.length == 0) {
             sendHelp(player);
             return true;
         }
 
-        String sub = args[0].toLowerCase();
+        String sub = args[0].toLowerCase(Locale.ROOT);
+        String subPerm = "rustcraft.clan." + (sub.equals("c") ? "chat" : sub);
+        if (player.isPermissionSet(subPerm) && !player.hasPermission(subPerm)) {
+            localizationService.sendMessage(player, "no-permission");
+            return true;
+        }
+
         switch (sub) {
             case "create" -> handleCreate(player, args);
             case "disband" -> handleDisband(player);
@@ -110,7 +121,7 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
         }
 
         ClanMember member = clan.getMember(player.getUniqueId());
-        if (member.getRole() != ClanRole.LEADER) {
+        if (member == null || member.getRole() != ClanRole.LEADER) {
             localizationService.sendMessage(player, "no-permission");
             return;
         }
@@ -221,7 +232,8 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
         player.sendMessage(ChatColor.YELLOW + "Líder: " + ChatColor.WHITE + clan.getLeader().map(ClanMember::getName).orElse("Ninguno"));
         player.sendMessage(ChatColor.YELLOW + "Miembros: " + ChatColor.WHITE + clan.getMemberCount() + "/" + configService.getMaxMembers());
         player.sendMessage(ChatColor.YELLOW + "Kills: " + ChatColor.WHITE + clan.getKills() + " | Victorias: " + clan.getWarWins() + " | Derrotas: " + clan.getWarLosses());
-        player.sendMessage(ChatColor.YELLOW + "Tesorería: " + ChatColor.GREEN + "$" + String.format("%.2f", clan.getBalance()));
+        player.sendMessage(ChatColor.YELLOW + "Tesorería: " + ChatColor.GREEN + "$" + String.format("%.2f", clan.getBalance())
+                + ChatColor.YELLOW + " | Valor Territorio: " + ChatColor.GOLD + "$" + String.format("%.2f", clan.getCachedTerritoryValue()));
         player.sendMessage(ChatColor.YELLOW + "Fundado: " + ChatColor.GRAY + sdf.format(new Date(clan.getCreatedAt())));
 
         Territory t = clan.getTerritory();

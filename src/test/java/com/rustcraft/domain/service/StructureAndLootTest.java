@@ -65,4 +65,28 @@ class StructureAndLootTest {
         assertThat(loot).containsKey("IRON_INGOT");
         assertThat(loot.get("IRON_INGOT")).isBetween(4, 8);
     }
+
+    @Test
+    @DisplayName("Region limit enforces maximum structures per 32x32 chunk region including negative coordinates")
+    void testRegionLimit() {
+        List<long[]> existing = List.of(
+                new long[]{0, 0},
+                new long[]{15, 31},
+                new long[]{-1, -1},   // Region (-1, -1) covers chunks -32..-1
+                new long[]{-32, -32}  // Also in region (-1, -1)
+        );
+
+        // Region (0, 0) has 2 structures; maxPerRegion=2 -> false, maxPerRegion=3 -> true
+        assertThat(StructureDistributionValidator.isWithinRegionLimit(31, 31, existing, 2)).isFalse();
+        assertThat(StructureDistributionValidator.isWithinRegionLimit(31, 31, existing, 3)).isTrue();
+
+        // Region (1, 0) starts at chunkX = 32 -> 0 structures -> true
+        assertThat(StructureDistributionValidator.isWithinRegionLimit(32, 0, existing, 2)).isTrue();
+
+        // Region (-1, -1) already has 2 structures -> false for maxPerRegion=2
+        assertThat(StructureDistributionValidator.isWithinRegionLimit(-10, -20, existing, 2)).isFalse();
+
+        // Region (-2, -1) starts at chunkX = -33 -> 0 structures -> true
+        assertThat(StructureDistributionValidator.isWithinRegionLimit(-33, -1, existing, 2)).isTrue();
+    }
 }

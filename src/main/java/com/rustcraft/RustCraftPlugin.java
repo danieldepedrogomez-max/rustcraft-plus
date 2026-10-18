@@ -2,14 +2,18 @@ package com.rustcraft;
 
 import com.rustcraft.command.ClanCommand;
 import com.rustcraft.command.RustCraftCommand;
+import com.rustcraft.hook.DynmapHook;
+import com.rustcraft.hook.PlaceholderApiHook;
 import com.rustcraft.listener.BlockProtectionListener;
 import com.rustcraft.listener.ClanChatListener;
 import com.rustcraft.listener.ContainerProtectionListener;
 import com.rustcraft.listener.PlayerConnectionListener;
+import com.rustcraft.listener.WarCombatListener;
 import com.rustcraft.service.ClanService;
 import com.rustcraft.service.ConfigService;
 import com.rustcraft.service.EconomyService;
 import com.rustcraft.service.LocalizationService;
+import com.rustcraft.service.MetricsService;
 import com.rustcraft.service.ProtectionService;
 import com.rustcraft.service.ResupplyService;
 import com.rustcraft.service.SpecialItemService;
@@ -17,14 +21,9 @@ import com.rustcraft.service.StructureService;
 import com.rustcraft.service.WarService;
 import com.rustcraft.storage.DatabaseManager;
 import com.rustcraft.storage.SqliteClanRepository;
-import org.bukkit.Bukkit;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.java.JavaPlugin;
-
-import com.rustcraft.hook.DynmapHook;
-import com.rustcraft.hook.RustCraftExpansion;
-import com.rustcraft.service.MetricsService;
 
 public final class RustCraftPlugin extends JavaPlugin {
     private static RustCraftPlugin instance;
@@ -71,16 +70,19 @@ public final class RustCraftPlugin extends JavaPlugin {
 
         this.protectionService = new ProtectionService(clanService, configService, localizationService);
         this.resupplyService = new ResupplyService(this, configService, localizationService, clanService, clanRepository);
-        this.resupplyService.start();
 
         this.warService = new WarService(this, configService, localizationService, clanService, clanRepository);
-        this.warService.initialize();
+        this.clanService.setWarService(warService);
 
         this.economyService = new EconomyService(this, configService, localizationService, clanService, clanRepository);
         this.warService.setEconomyService(economyService);
+        this.resupplyService.setEconomyService(economyService);
 
-        this.specialItemService = new SpecialItemService(this, clanService);
-        this.structureService = new StructureService(this, configService);
+        this.warService.initialize();
+        this.resupplyService.start();
+
+        this.specialItemService = new SpecialItemService(this, clanService, protectionService, localizationService);
+        this.structureService = new StructureService(this, configService, clanService, clanRepository);
 
         // 4. Soft-Dependencies Checking
         checkSoftDependencies();
@@ -91,7 +93,7 @@ public final class RustCraftPlugin extends JavaPlugin {
         pm.registerEvents(new BlockProtectionListener(protectionService), this);
         pm.registerEvents(new ContainerProtectionListener(protectionService), this);
         pm.registerEvents(new PlayerConnectionListener(clanService), this);
-        pm.registerEvents(new com.rustcraft.listener.WarCombatListener(warService), this);
+        pm.registerEvents(new WarCombatListener(warService), this);
         pm.registerEvents(structureService, this);
         pm.registerEvents(specialItemService, this);
         pm.registerEvents(chatListener, this);
@@ -119,6 +121,10 @@ public final class RustCraftPlugin extends JavaPlugin {
     public void onDisable() {
         getLogger().info("Disabling RustCraft+...");
 
+        if (clanService != null) {
+            clanService.cancelAllTeleports();
+        }
+
         if (dynmapHook != null) {
             dynmapHook.cleanup();
         }
@@ -141,11 +147,11 @@ public final class RustCraftPlugin extends JavaPlugin {
     private void checkSoftDependencies() {
         PluginManager pm = getServer().getPluginManager();
 
-        if (pm.isPluginEnabled("Vault")) {
+        if (pm.isPluginEnabled("Vault") && economyService.isVaultAvailable()) {
             vaultHooked = true;
-            getLogger().info("[Hooks] Vault detected! Economy features enabled.");
+            getLogger().info("[Hooks] Vault detected and Economy provider linked!");
         } else {
-            getLogger().warning("[Hooks] Vault not found. Economy features (treasury, tax) will run in standalone mode.");
+            getLogger().warning("[Hooks] Vault or Economy provider not found. Economy commands (/clan deposit, withdraw, bounty) will require an active Vault economy.");
         }
 
         if (pm.isPluginEnabled("WorldEdit") || pm.isPluginEnabled("FastAsyncWorldEdit")) {
@@ -156,15 +162,17 @@ public final class RustCraftPlugin extends JavaPlugin {
         }
 
         if (pm.isPluginEnabled("PlaceholderAPI")) {
-            placeholderApiHooked = true;
-            new RustCraftExpansion(this).register();
-            getLogger().info("[Hooks] PlaceholderAPI detected! Expansion registered (%rustcraft_clan%, %rustcraft_level%, %rustcraft_war_status%, %rustcraft_clan_value%).");
+            placeholderApiHooked = PlaceholderApiHook.register(this);
+            if (placeholderApiHooked) {
+                getLogger().info("[Hooks] PlaceholderAPI detected! Expansion registered (%rustcraft_clan%, %rustcraft_clan_level%, %rustcraft_clan_kills%, %rustcraft_war_status%, %rustcraft_clan_value%).");
+            }
         } else {
             getLogger().warning("[Hooks] PlaceholderAPI not found. Placeholders will not be registered.");
         }
 
         this.dynmapHook = new DynmapHook(this);
         this.dynmapHook.initialize();
+        this.clanService.setDynmapHook(dynmapHook);
 
         this.metricsService = new MetricsService(this, configService);
         this.metricsService.start();

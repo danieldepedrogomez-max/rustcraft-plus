@@ -48,4 +48,26 @@ public class StructureDistributionValidator {
         }
         return true;
     }
+
+    /**
+     * Checks if the 32x32 chunk region (Anvil .mca region) has not exceeded maxStructuresPerRegion.
+     */
+    public static boolean isWithinRegionLimit(int newChunkX, int newChunkZ, Iterable<long[]> existingStructureChunks, int maxPerRegion) {
+        if (maxPerRegion <= 0) return false;
+        int targetRegionX = newChunkX >> 5;
+        int targetRegionZ = newChunkZ >> 5;
+        int count = 0;
+
+        for (long[] coords : existingStructureChunks) {
+            int rx = ((int) coords[0]) >> 5;
+            int rz = ((int) coords[1]) >> 5;
+            if (rx == targetRegionX && rz == targetRegionZ) {
+                count++;
+                if (count >= maxPerRegion) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
 }

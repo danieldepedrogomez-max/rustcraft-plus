@@ -34,8 +34,8 @@ public class PlayerConnectionListener implements Listener {
         Player player = event.getPlayer();
         if (clanService.isTeleporting(player.getUniqueId())) {
             Location initial = clanService.getTeleportInitialLocation(player.getUniqueId());
-            if (initial != null) {
-                Location current = event.getTo();
+            Location current = event.getTo();
+            if (initial != null && current != null) {
                 if (current.getBlockX() != initial.getBlockX() ||
                     current.getBlockY() != initial.getBlockY() ||
                     current.getBlockZ() != initial.getBlockZ()) {

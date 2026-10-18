@@ -1,10 +1,12 @@
 package com.rustcraft.service;
 
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
 
-import java.util.HashMap;
 import java.util.Map;
+import java.util.NavigableMap;
+import java.util.TreeMap;
 import java.util.logging.Logger;
 
 public class ConfigService {
@@ -17,7 +19,7 @@ public class ConfigService {
     private int inviteTimeoutSeconds;
     private int tpWarmupSeconds;
     private int minDistanceBetweenClans;
-    private final Map<Integer, Integer> radiusPerLevel = new HashMap<>();
+    private final NavigableMap<Integer, Integer> radiusPerLevel = new TreeMap<>();
 
     private boolean offlineRaidAllowed;
     private int tntFuseTicks;
@@ -47,21 +49,26 @@ public class ConfigService {
         FileConfiguration config = plugin.getConfig();
 
         this.language = config.getString("language", "es");
-        this.minNameLength = config.getInt("clan.min-name-length", 3);
-        this.maxNameLength = config.getInt("clan.max-name-length", 16);
-        this.maxMembers = config.getInt("clan.max-members", 10);
-        this.inviteTimeoutSeconds = config.getInt("clan.invite-timeout-seconds", 60);
-        this.tpWarmupSeconds = config.getInt("clan.tp-warmup-seconds", 5);
-        this.minDistanceBetweenClans = config.getInt("territory.min-distance-between-clans", 10);
+        this.minNameLength = Math.max(1, config.getInt("clan.min-name-length", 3));
+        this.maxNameLength = Math.max(this.minNameLength, Math.min(32, config.getInt("clan.max-name-length", 16)));
+        this.maxMembers = Math.max(1, config.getInt("clan.max-members", 10));
+        this.inviteTimeoutSeconds = Math.max(5, config.getInt("clan.invite-timeout-seconds", 60));
+        this.tpWarmupSeconds = Math.max(0, config.getInt("clan.tp-warmup-seconds", 5));
+        this.minDistanceBetweenClans = Math.max(0, config.getInt("territory.min-distance-between-clans", 10));
 
         radiusPerLevel.clear();
-        if (config.isConfigurationSection("territory.radius-per-level")) {
-            for (String key : config.getConfigurationSection("territory.radius-per-level").getKeys(false)) {
+        ConfigurationSection radiusSec = config.getConfigurationSection("territory.radius-per-level");
+        if (radiusSec != null) {
+            for (String key : radiusSec.getKeys(false)) {
                 try {
                     int lvl = Integer.parseInt(key);
-                    int rad = config.getInt("territory.radius-per-level." + key);
-                    radiusPerLevel.put(lvl, rad);
-                } catch (NumberFormatException ignored) {}
+                    int rad = radiusSec.getInt(key);
+                    if (lvl >= 1 && rad >= 1) {
+                        radiusPerLevel.put(lvl, rad);
+                    }
+                } catch (NumberFormatException ignored) {
+                    logger.warning("[Config] Invalid level number in territory.radius-per-level: " + key);
+                }
             }
         }
         if (radiusPerLevel.isEmpty()) {
@@ -73,23 +80,32 @@ public class ConfigService {
         }
 
         this.offlineRaidAllowed = config.getBoolean("protection.offline-raid-allowed", false);
-        this.tntFuseTicks = config.getInt("protection.tnt-fuse-ticks", 100);
-        this.slowDigAmplifier = config.getInt("protection.slow-dig-amplifier", 2);
+        this.tntFuseTicks = Math.max(20, config.getInt("protection.tnt-fuse-ticks", 100));
+        this.slowDigAmplifier = Math.max(0, Math.min(10, config.getInt("protection.slow-dig-amplifier", 2)));
         this.dragonEggMinY = config.getInt("protection.dragon-egg-min-y", 120);
 
-        this.resupplyCycleSeconds = config.getLong("resupply.cycle-seconds", 1200L);
+        this.resupplyCycleSeconds = Math.max(60L, config.getLong("resupply.cycle-seconds", 1200L));
         this.resupplyRequireActivity = config.getBoolean("resupply.require-activity-previous-cycle", true);
 
-        this.warMinMembersDifference = config.getInt("war.min-members-difference", 2);
-        this.warDurationSeconds = config.getLong("war.duration-seconds", 1800L);
-        this.warKillCooldownSeconds = config.getInt("war.kill-cooldown-seconds", 300);
+        this.warMinMembersDifference = Math.max(0, config.getInt("war.min-members-difference", 2));
+        this.warDurationSeconds = Math.max(60L, config.getLong("war.duration-seconds", 1800L));
+        this.warKillCooldownSeconds = Math.max(0, config.getInt("war.kill-cooldown-seconds", 300));
 
         this.chatFormatGlobal = config.getString("chat.format-global", "&8[&6{CLAN_TAG}&8] &r{PLAYER}: {MESSAGE}");
         this.chatFormatClan = config.getString("chat.format-clan", "&8[&aClan &2{CLAN_TAG}&8] &e{ROLE} &r{PLAYER}: &a{MESSAGE}");
     }
 
+    /**
+     * Returns the territory radius for the given clan level.
+     * If the clan level exceeds the highest configured level, returns the highest configured radius
+     * (never shrinking the territory back to level 1).
+     */
     public int getRadiusForLevel(int level) {
-        return radiusPerLevel.getOrDefault(level, radiusPerLevel.getOrDefault(1, 20));
+        if (radiusPerLevel.isEmpty()) {
+            return 20;
+        }
+        Map.Entry<Integer, Integer> entry = radiusPerLevel.floorEntry(Math.max(1, level));
+        return entry != null ? entry.getValue() : radiusPerLevel.firstEntry().getValue();
     }
 
     public int getMaxNameLength() { return maxNameLength; }

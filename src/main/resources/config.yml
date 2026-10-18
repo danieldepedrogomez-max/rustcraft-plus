@@ -33,7 +33,7 @@ territory:
 
 # Raids & Protection Mechanics
 protection:
-  # If false, enemy players cannot open player chests in territory unless at least 1 clan member is online
+  # If false, enemy players cannot raid or open chests in territory unless at least 1 clan member is online
   offline-raid-allowed: false
   # Ticks before placed TNT explodes in enemy territory (100 ticks = 5 seconds)
   tnt-fuse-ticks: 100
@@ -78,17 +78,33 @@ economy:
   kill-reward: 100.0
   # Percentage of enemy clan balance stolen upon winning a war
   war-plunder-percentage: 0.25
+  # Base item valuation table for calculating territory wealth and taxes
+  item-values:
+    DIAMOND: 50.0
+    NETHERITE_INGOT: 250.0
+    EMERALD: 10.0
+    GOLD_INGOT: 5.0
+    IRON_INGOT: 2.0
+    COPPER_INGOT: 0.5
 
 # Structure Generation Settings
 structures:
   # Minimum chunk distance between procedural structures
   min-distance-chunks: 16
-  # Maximum structures generated per world region (RAM guard for Raspberry Pi)
+  # Maximum structures generated per 32x32 chunk world region (RAM guard for Raspberry Pi)
   max-structures-per-region: 10
   # Common chest respawn cooldown in seconds
   common-chest-respawn-seconds: 300
   # Advanced chest respawn cooldown in seconds
   advanced-chest-respawn-seconds: 900
+  # Spawn probabilities per newly generated chunk (0.0 to 1.0)
+  chances:
+    watchtower: 0.015
+    bunker: 0.008
+    abandoned_camp: 0.020
+    radtown_outpost: 0.010
+    supply_depot: 0.012
+    crashed_heli: 0.005
 
 # Dynmap Live Map Integration
 dynmap:
@@ -101,4 +117,3 @@ dynmap:
 metrics:
   # Opt-in to anonymous performance and version metrics
   enabled: false
-

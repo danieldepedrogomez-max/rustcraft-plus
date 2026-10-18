@@ -106,6 +106,13 @@ class SqliteClanRepositoryTest {
             Map<UUID, Clan> afterDelete = newRepo.loadAllClans().join();
             assertThat(afterDelete).isEmpty();
 
+            // Test structure chunk persistence across restarts
+            newRepo.saveGeneratedStructure("world", 12, -8, "BUNKER").join();
+            newRepo.saveGeneratedStructure("world", 45, 20, "WATCHTOWER").join();
+            var structChunks = newRepo.loadGeneratedStructures().join();
+            assertThat(structChunks).containsKey("world");
+            assertThat(structChunks.get("world")).hasSize(2);
+
         } finally {
             newDbManager.close();
         }

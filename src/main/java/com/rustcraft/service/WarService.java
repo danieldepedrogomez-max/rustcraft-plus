@@ -7,11 +7,11 @@ import com.rustcraft.domain.model.ClanWar;
 import com.rustcraft.domain.model.Territory;
 import com.rustcraft.storage.SqliteClanRepository;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
 
+import java.net.InetSocketAddress;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Logger;
@@ -46,12 +46,14 @@ public class WarService {
         activeWars.clear();
         clanToActiveWar.clear();
 
-        repository.loadAllWars().thenAccept(loaded -> {
+        // Wait for async DB query, then process results on the MAIN server thread
+        Map<UUID, ClanWar> loaded = repository.loadAllWars().join();
+        if (loaded != null) {
             long now = System.currentTimeMillis();
             for (ClanWar war : loaded.values()) {
                 if (war.isActive()) {
                     if (war.isExpired(now)) {
-                        // Expired while offline -> resolve immediately
+                        // Expired while offline -> resolve safely on main thread
                         resolveWar(war, now);
                     } else {
                         activeWars.put(war.getId(), war);
@@ -60,8 +62,8 @@ public class WarService {
                     }
                 }
             }
-            logger.info("Loaded " + activeWars.size() + " active clan wars.");
-        }).join();
+        }
+        logger.info("Loaded " + activeWars.size() + " active clan wars.");
 
         startTicker();
     }
@@ -70,7 +72,7 @@ public class WarService {
         if (warTickerTask != null) {
             warTickerTask.cancel();
         }
-        // Checks every 5 seconds (100 ticks)
+        // Checks every 5 seconds (100 ticks) on main thread
         warTickerTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             long now = System.currentTimeMillis();
             for (ClanWar war : new ArrayList<>(activeWars.values())) {
@@ -107,18 +109,24 @@ public class WarService {
         }
 
         if (defender == null) {
-            leader.sendMessage(ChatColor.RED + "Clan enemigo no encontrado.");
+            localizationService.sendMessage(leader, "war-clan-not-found");
             return false;
         }
 
         if (attacker.getId().equals(defender.getId())) {
-            leader.sendMessage(ChatColor.RED + "No puedes declarar la guerra a tu propio clan.");
+            localizationService.sendMessage(leader, "war-self-error");
             return false;
         }
 
         // Check if either clan is already in an active war
         if (clanToActiveWar.containsKey(attacker.getId()) || clanToActiveWar.containsKey(defender.getId())) {
             localizationService.sendMessage(leader, "war-already-active");
+            return false;
+        }
+
+        // Anti-alt check: prevent a player from declaring war against another clan sharing the same IP
+        if (sharesIpWithClan(leader, defender)) {
+            localizationService.sendMessage(leader, "war-same-ip-denied");
             return false;
         }
 
@@ -149,8 +157,39 @@ public class WarService {
         return true;
     }
 
+    private boolean sharesIpWithClan(Player actor, Clan otherClan) {
+        InetSocketAddress actorAddr = actor.getAddress();
+        if (actorAddr == null || actorAddr.getAddress() == null) return false;
+        String actorIp = actorAddr.getAddress().getHostAddress();
+
+        for (ClanMember member : otherClan.getMembers().values()) {
+            Player p = Bukkit.getPlayer(member.getUniqueId());
+            if (p != null && p.isOnline()) {
+                InetSocketAddress pAddr = p.getAddress();
+                if (pAddr != null && pAddr.getAddress() != null && actorIp.equals(pAddr.getAddress().getHostAddress())) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private boolean haveSameIp(Player p1, Player p2) {
+        InetSocketAddress a1 = p1.getAddress();
+        InetSocketAddress a2 = p2.getAddress();
+        if (a1 == null || a2 == null || a1.getAddress() == null || a2.getAddress() == null) {
+            return false;
+        }
+        return a1.getAddress().getHostAddress().equals(a2.getAddress().getHostAddress());
+    }
+
     public void handleKill(Player killer, Player victim) {
-        if (killer == null || victim == null || killer.equals(victim)) {
+        if (killer == null || victim == null || killer.getUniqueId().equals(victim.getUniqueId())) {
+            return;
+        }
+
+        // Anti-alt abuse: reject kills between two accounts on the same IP
+        if (haveSameIp(killer, victim)) {
             return;
         }
 
@@ -185,15 +224,58 @@ public class WarService {
             repository.saveWar(war);
 
             if (economyService != null) {
+                economyService.rewardWarKill(killerClan);
                 economyService.claimBounty(killer, victim);
             }
 
-            String scoreMsg = ChatColor.RED + "[Guerra] " + ChatColor.YELLOW + killer.getName() + " (" + killerClan.getTag() + ") " +
-                    ChatColor.GRAY + "asesinó a " + ChatColor.YELLOW + victim.getName() + " (" + victimClan.getTag() + ")! " +
-                    ChatColor.GOLD + "[" + war.getAttackerKills() + " vs " + war.getDefenderKills() + "]";
+            clanService.broadcastToClan(killerClan, "war-kill-broadcast",
+                    "{KILLER}", killer.getName(),
+                    "{KILLER_TAG}", killerClan.getTag(),
+                    "{VICTIM}", victim.getName(),
+                    "{VICTIM_TAG}", victimClan.getTag(),
+                    "{ATK_KILLS}", String.valueOf(war.getAttackerKills()),
+                    "{DEF_KILLS}", String.valueOf(war.getDefenderKills()));
+            clanService.broadcastToClan(victimClan, "war-kill-broadcast",
+                    "{KILLER}", killer.getName(),
+                    "{KILLER_TAG}", killerClan.getTag(),
+                    "{VICTIM}", victim.getName(),
+                    "{VICTIM_TAG}", victimClan.getTag(),
+                    "{ATK_KILLS}", String.valueOf(war.getAttackerKills()),
+                    "{DEF_KILLS}", String.valueOf(war.getDefenderKills()));
+        }
+    }
 
-            clanService.broadcastToClan(killerClan, scoreMsg);
-            clanService.broadcastToClan(victimClan, scoreMsg);
+    /**
+     * Called when a clan is disbanded so any active war is immediately forfeited and cleaned up.
+     */
+    public void handleClanDisbanded(Clan disbandedClan) {
+        if (disbandedClan == null) return;
+        UUID warId = clanToActiveWar.remove(disbandedClan.getId());
+        if (warId == null) return;
+
+        ClanWar war = activeWars.remove(warId);
+        if (war == null) return;
+
+        war.setActive(false);
+        UUID opponentId = war.getAttackerClanId().equals(disbandedClan.getId())
+                ? war.getDefenderClanId()
+                : war.getAttackerClanId();
+        clanToActiveWar.remove(opponentId);
+        repository.saveWar(war);
+
+        Clan opponent = clanService.getClanById(opponentId);
+        if (opponent != null) {
+            opponent.setWarWins(opponent.getWarWins() + 1);
+            opponent.setLevel(opponent.getLevel() + 1);
+            updateTerritoryRadius(opponent);
+            repository.saveClan(opponent);
+
+            for (Player p : Bukkit.getOnlinePlayers()) {
+                localizationService.sendMessage(p, "war-ended",
+                        "{CLAN1}", disbandedClan.getName(),
+                        "{CLAN2}", opponent.getName(),
+                        "{WINNER}", opponent.getName());
+            }
         }
     }
 
@@ -248,7 +330,7 @@ public class WarService {
                 localizationService.sendMessage(p, "war-ended",
                         "{CLAN1}", attacker.getName(),
                         "{CLAN2}", defender.getName(),
-                        "{WINNER}", "Empate");
+                        "{WINNER}", localizationService.getRaw("war-draw"));
             }
         }
     }
@@ -263,6 +345,7 @@ public class WarService {
     }
 
     public ClanWar getActiveWar(UUID clanId) {
+        if (clanId == null) return null;
         UUID warId = clanToActiveWar.get(clanId);
         return warId != null ? activeWars.get(warId) : null;
     }
