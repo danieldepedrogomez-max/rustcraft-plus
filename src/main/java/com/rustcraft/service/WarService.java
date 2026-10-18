@@ -23,6 +23,7 @@ public class WarService {
     private final ClanService clanService;
     private final SqliteClanRepository repository;
     private final Logger logger;
+    private EconomyService economyService;
 
     private final Map<UUID, ClanWar> activeWars = new ConcurrentHashMap<>();
     private final Map<UUID, UUID> clanToActiveWar = new ConcurrentHashMap<>();
@@ -35,6 +36,10 @@ public class WarService {
         this.clanService = clanService;
         this.repository = repository;
         this.logger = plugin.getLogger();
+    }
+
+    public void setEconomyService(EconomyService economyService) {
+        this.economyService = economyService;
     }
 
     public void initialize() {
@@ -179,6 +184,10 @@ public class WarService {
             repository.saveClan(killerClan);
             repository.saveWar(war);
 
+            if (economyService != null) {
+                economyService.claimBounty(killer, victim);
+            }
+
             String scoreMsg = ChatColor.RED + "[Guerra] " + ChatColor.YELLOW + killer.getName() + " (" + killerClan.getTag() + ") " +
                     ChatColor.GRAY + "asesinó a " + ChatColor.YELLOW + victim.getName() + " (" + victimClan.getTag() + ")! " +
                     ChatColor.GOLD + "[" + war.getAttackerKills() + " vs " + war.getDefenderKills() + "]";
@@ -207,6 +216,11 @@ public class WarService {
         if (winnerId != null) {
             Clan winner = winnerId.equals(attacker.getId()) ? attacker : defender;
             Clan loser = winnerId.equals(attacker.getId()) ? defender : attacker;
+
+            // Plunder war treasury
+            if (economyService != null) {
+                economyService.transferWarPlunder(winner, loser);
+            }
 
             // Winner levels up
             winner.setWarWins(winner.getWarWins() + 1);

@@ -8,6 +8,7 @@ import com.rustcraft.listener.ClanChatListener;
 import com.rustcraft.service.ClanService;
 import com.rustcraft.service.ConfigService;
 import com.rustcraft.service.LocalizationService;
+import com.rustcraft.service.EconomyService;
 import com.rustcraft.service.ResupplyService;
 import com.rustcraft.service.WarService;
 import org.bukkit.Bukkit;
@@ -31,14 +32,16 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
     private final ClanChatListener clanChatListener;
     private final ResupplyService resupplyService;
     private final WarService warService;
+    private final EconomyService economyService;
 
-    public ClanCommand(ClanService clanService, ConfigService configService, LocalizationService localizationService, ClanChatListener clanChatListener, ResupplyService resupplyService, WarService warService) {
+    public ClanCommand(ClanService clanService, ConfigService configService, LocalizationService localizationService, ClanChatListener clanChatListener, ResupplyService resupplyService, WarService warService, EconomyService economyService) {
         this.clanService = clanService;
         this.configService = configService;
         this.localizationService = localizationService;
         this.clanChatListener = clanChatListener;
         this.resupplyService = resupplyService;
         this.warService = warService;
+        this.economyService = economyService;
     }
 
     @Override
@@ -69,6 +72,9 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
             case "info" -> handleInfo(player, args);
             case "needs" -> handleNeeds(player);
             case "war" -> handleWar(player, args);
+            case "deposit" -> handleDeposit(player, args);
+            case "withdraw" -> handleWithdraw(player, args);
+            case "bounty" -> handleBounty(player, args);
             case "chat", "c" -> handleChat(player, args);
             default -> sendHelp(player);
         }
@@ -293,6 +299,62 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
         warService.declareWar(player, args[1]);
     }
 
+    private void handleDeposit(Player player, String[] args) {
+        if (!player.hasPermission("rustcraft.clan.deposit")) {
+            localizationService.sendMessage(player, "no-permission");
+            return;
+        }
+        if (args.length < 2) {
+            player.sendMessage(ChatColor.RED + "Uso: /clan deposit <cantidad>");
+            return;
+        }
+        try {
+            double amount = Double.parseDouble(args[1]);
+            economyService.depositToClan(player, amount);
+        } catch (NumberFormatException e) {
+            player.sendMessage(ChatColor.RED + "Cantidad numérica inválida.");
+        }
+    }
+
+    private void handleWithdraw(Player player, String[] args) {
+        if (!player.hasPermission("rustcraft.clan.withdraw")) {
+            localizationService.sendMessage(player, "no-permission");
+            return;
+        }
+        if (args.length < 2) {
+            player.sendMessage(ChatColor.RED + "Uso: /clan withdraw <cantidad>");
+            return;
+        }
+        try {
+            double amount = Double.parseDouble(args[1]);
+            economyService.withdrawFromClan(player, amount);
+        } catch (NumberFormatException e) {
+            player.sendMessage(ChatColor.RED + "Cantidad numérica inválida.");
+        }
+    }
+
+    private void handleBounty(Player player, String[] args) {
+        if (!player.hasPermission("rustcraft.clan.bounty")) {
+            localizationService.sendMessage(player, "no-permission");
+            return;
+        }
+        if (args.length < 3) {
+            player.sendMessage(ChatColor.RED + "Uso: /clan bounty <jugador> <cantidad>");
+            return;
+        }
+        Player target = Bukkit.getPlayerExact(args[1]);
+        if (target == null) {
+            player.sendMessage(ChatColor.RED + "Jugador no encontrado o desconectado.");
+            return;
+        }
+        try {
+            double amount = Double.parseDouble(args[2]);
+            economyService.addBounty(player, target, amount);
+        } catch (NumberFormatException e) {
+            player.sendMessage(ChatColor.RED + "Cantidad numérica inválida.");
+        }
+    }
+
     private void sendHelp(Player player) {
         player.sendMessage(ChatColor.GOLD + "=== Comandos de RustCraft+ (/clan) ===");
         player.sendMessage(ChatColor.YELLOW + "/clan create <nombre> [tag] " + ChatColor.GRAY + "- Crea tu clan mirando a un cofre.");
@@ -308,6 +370,9 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
         player.sendMessage(ChatColor.YELLOW + "/clan info [clan] " + ChatColor.GRAY + "- Información detallada de un clan.");
         player.sendMessage(ChatColor.YELLOW + "/clan needs " + ChatColor.GRAY + "- Muestra suministros de mantenimiento requeridos.");
         player.sendMessage(ChatColor.YELLOW + "/clan war <clan> " + ChatColor.GRAY + "- Declara la guerra a otro clan (solo líder).");
+        player.sendMessage(ChatColor.YELLOW + "/clan deposit <cantidad> " + ChatColor.GRAY + "- Deposita dinero en la tesorería.");
+        player.sendMessage(ChatColor.YELLOW + "/clan withdraw <cantidad> " + ChatColor.GRAY + "- Retira dinero de la tesorería (Oficial+).");
+        player.sendMessage(ChatColor.YELLOW + "/clan bounty <jugador> <cantidad> " + ChatColor.GRAY + "- Fija una recompensa por la cabeza de alguien.");
         player.sendMessage(ChatColor.YELLOW + "/clan chat [mensaje] " + ChatColor.GRAY + "- Alterna o envía chat privado de clan.");
         player.sendMessage(ChatColor.YELLOW + "/clan disband " + ChatColor.GRAY + "- Disuelve tu clan (solo líder).");
     }
@@ -317,7 +382,7 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
         if (!(sender instanceof Player player)) return Collections.emptyList();
 
         if (args.length == 1) {
-            List<String> subcommands = Arrays.asList("create", "invite", "accept", "deny", "leave", "kick", "lead", "movechest", "tp", "members", "info", "needs", "war", "chat", "disband");
+            List<String> subcommands = Arrays.asList("create", "invite", "accept", "deny", "leave", "kick", "lead", "movechest", "tp", "members", "info", "needs", "war", "deposit", "withdraw", "bounty", "chat", "disband");
             return subcommands.stream().filter(s -> s.startsWith(args[0].toLowerCase())).toList();
         }
 
@@ -333,7 +398,7 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
                             .filter(n -> n.toLowerCase().startsWith(args[1].toLowerCase()))
                             .toList();
                 }
-            } else if (sub.equals("invite")) {
+            } else if (sub.equals("invite") || sub.equals("bounty")) {
                 return Bukkit.getOnlinePlayers().stream()
                         .map(Player::getName)
                         .filter(n -> !n.equalsIgnoreCase(player.getName()))

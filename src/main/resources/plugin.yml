@@ -28,6 +28,15 @@ permissions:
   rustcraft.clan.create:
     description: Permiso para crear y fundar clanes.
     default: true
+  rustcraft.clan.deposit:
+    description: Permiso para depositar en la tesorería del clan.
+    default: true
+  rustcraft.clan.withdraw:
+    description: Permiso para retirar de la tesorería del clan.
+    default: true
+  rustcraft.clan.bounty:
+    description: Permiso para fijar recompensas por jugadores.
+    default: true
   rustcraft.admin:
     description: Permiso administrativo para gestionar RustCraft+ y recargar configuración.
     default: op
