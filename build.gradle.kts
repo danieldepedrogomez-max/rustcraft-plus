@@ -22,6 +22,16 @@ configurations.compileClasspath {
         attribute(TargetJvmVersion.TARGET_JVM_VERSION_ATTRIBUTE, 25)
     }
 }
+configurations.testCompileClasspath {
+    attributes {
+        attribute(TargetJvmVersion.TARGET_JVM_VERSION_ATTRIBUTE, 25)
+    }
+}
+configurations.testRuntimeClasspath {
+    attributes {
+        attribute(TargetJvmVersion.TARGET_JVM_VERSION_ATTRIBUTE, 25)
+    }
+}
 
 dependencies {
     // Paper API 26.2 (build 134-stable, latest stable for MC 26.2)
@@ -46,34 +56,37 @@ dependencies {
     testImplementation("org.mockito:mockito-junit-jupiter:5.14.2")
 }
 
-tasks {
-    compileJava {
-        options.encoding = "UTF-8"
-        options.release.set(21)
-    }
+val jdk24Home = file("C:/Program Files/Java/jdk-24")
 
-    test {
-        useJUnitPlatform()
-        testLogging {
-            events("passed", "skipped", "failed")
-        }
-    }
+tasks.withType<JavaCompile>().configureEach {
+    options.isFork = true
+    options.forkOptions.javaHome = jdk24Home
+    options.encoding = "UTF-8"
+    options.release.set(21)
+}
 
-    shadowJar {
-        archiveClassifier.set("")
-        relocate("com.zaxxer.hikari", "com.rustcraft.libs.hikari")
+tasks.test {
+    executable = file("C:/Program Files/Java/jdk-24/bin/java.exe").absolutePath
+    useJUnitPlatform()
+    testLogging {
+        events("passed", "skipped", "failed")
     }
+}
 
-    build {
-        dependsOn(shadowJar)
-    }
+tasks.shadowJar {
+    archiveClassifier.set("")
+    relocate("com.zaxxer.hikari", "com.rustcraft.libs.hikari")
+}
 
-    processResources {
-        filteringCharset = "UTF-8"
-        val props = mapOf("version" to project.version)
-        inputs.properties(props)
-        filesMatching("plugin.yml") {
-            expand(props)
-        }
+tasks.build {
+    dependsOn(tasks.shadowJar)
+}
+
+tasks.processResources {
+    filteringCharset = "UTF-8"
+    val props = mapOf("version" to project.version)
+    inputs.properties(props)
+    filesMatching("plugin.yml") {
+        expand(props)
     }
 }

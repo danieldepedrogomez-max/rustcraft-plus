@@ -1,0 +1,117 @@
+es:
+  prefix: "&8[&6RustCraft+&8] "
+  no-permission: "&cNo tienes permisos para ejecutar esta acción."
+  only-players: "&cEste comando solo puede ser ejecutado por un jugador."
+  config-reloaded: "&aConfiguración y mensajes recargados correctamente."
+
+  clan-created: "&a¡El clan &6{CLAN}&a ha sido fundado! El cofre colocado ahora es el centro de tu territorio."
+  clan-disbanded: "&cEl clan ha sido disuelto y su territorio liberado."
+  clan-already-exists: "&cYa existe un clan con ese nombre o etiqueta."
+  clan-already-in-clan: "&cYa eres miembro de un clan. Debes abandonarlo primero."
+  clan-not-in-clan: "&cNo perteneces a ningún clan."
+  clan-name-invalid: "&cEl nombre del clan debe tener entre {MIN} y {MAX} caracteres alfanuméricos."
+  clan-must-look-chest: "&cDebes estar mirando a un cofre para fundar tu clan o mover tu centro."
+  clan-overlap: "&cEsa ubicación está demasiado cerca del territorio del clan &e{CLAN}&c."
+
+  invite-sent: "&aInvitación enviada a &e{PLAYER}&a. Expira en {SECONDS} segundos."
+  invite-received: "&aHas recibido una invitación para unirte al clan &6{CLAN}&a. Escribe &e/clan accept {CLAN}&a para unirte."
+  invite-expired: "&cLa invitación al clan &e{CLAN}&c ha expirado o no existe."
+  invite-accepted: "&aTe has unido al clan &6{CLAN}&a."
+  invite-member-joined: "&a¡&e{PLAYER}&a se ha unido al clan!"
+  invite-denied: "&cHas rechazado la invitación del clan &e{CLAN}&c."
+  player-not-found: "&cJugador no encontrado o desconectado."
+  player-already-in-clan: "&cEse jugador ya pertenece a un clan."
+  clan-full: "&cEl clan ha alcanzado el límite máximo de miembros ({MAX})."
+
+  kick-success: "&e{PLAYER}&a ha sido expulsado del clan."
+  kick-broadcast: "&c{PLAYER} ha sido expulsado del clan por {ACTOR}."
+  cannot-kick-role: "&cNo puedes expulsar a un miembro con rango igual o superior al tuyo."
+
+  lead-transferred: "&aLiderazgo transferido a &e{PLAYER}&a."
+  leave-success: "&eHas abandonado el clan."
+  leave-leader-error: "&cComo líder, debes transferir el liderazgo (/clan lead <jugador>) o disolver el clan (/clan disband)."
+
+  tp-warmup: "&aTeletransportando al cofre del clan en &e{SECONDS}&a segundos. No te muevas ni recibas daño..."
+  tp-cancelled: "&cTeletransporte cancelado por movimiento o combate."
+  tp-success: "&a¡Has sido teletransportado al cofre del clan!"
+  no-territory-chest: "&cTu clan aún no tiene un cofre de clan establecido."
+
+  chest-moved: "&aEl cofre del clan ha sido reubicado con éxito."
+  chest-break-denied: "&cEl cofre del clan es invulnerable. Usa &e/clan movechest&c para moverlo."
+  chest-enemy-denied: "&cEste cofre pertenece al clan &e{CLAN}&c y está protegido."
+  protection-denied: "&cTerritorio protegido por el clan &e{CLAN}&c."
+  protection-offline-raid: "&cNo puedes saquear este territorio: ningún miembro de &e{CLAN}&c está conectado."
+
+  chat-mode-clan: "&aModo de chat cambiado a: &2CHAT DE CLAN&a."
+  chat-mode-global: "&aModo de chat cambiado a: &6CHAT GLOBAL&a."
+
+  dragon-egg-placed: "&5¡El clan &d{CLAN}&5 ha colocado un Huevo de Dragón en Y={Y}! Su territorio tiene protección indefinida."
+  dragon-egg-removed: "&4¡ADVERTENCIA! El Huevo de Dragón del clan &c{CLAN}&4 ha sido retirado o robado."
+
+  resupply-needs-header: "&8=== &6Suministros Necesarios: &e{CLAN} &8==="
+  resupply-status-active: "&aProtección pagada por: &e{TIME}&a."
+  resupply-status-expired: "&c¡ADVERTENCIA! El mantenimiento está vencido. Mete suministros al cofre del clan."
+
+  war-declared: "&c¡GUERRA! El clan &4{ATTACKER}&c ha declarado la guerra al clan &4{DEFENDER}&c."
+  war-ended: "&6¡La guerra entre &e{CLAN1}&6 y &e{CLAN2}&6 ha terminado! Ganador: &a{WINNER}&6."
+  war-invalid-difference: "&cNo puedes declarar la guerra: la diferencia de miembros no puede ser mayor a {DIFF}."
+  war-already-active: "&cUno de los clanes ya se encuentra en guerra activa."
+
+en:
+  prefix: "&8[&6RustCraft+&8] "
+  no-permission: "&cYou do not have permission to execute this action."
+  only-players: "&cThis command can only be executed by a player."
+  config-reloaded: "&aConfiguration and messages successfully reloaded."
+
+  clan-created: "&aClan &6{CLAN}&a has been created! The target chest is now the center of your territory."
+  clan-disbanded: "&cThe clan has been disbanded and its territory released."
+  clan-already-exists: "&cA clan with that name or tag already exists."
+  clan-already-in-clan: "&cYou are already in a clan. Leave it first."
+  clan-not-in-clan: "&cYou are not in any clan."
+  clan-name-invalid: "&cClan name must be between {MIN} and {MAX} alphanumeric characters."
+  clan-must-look-chest: "&cYou must look at a chest to establish your clan center."
+  clan-overlap: "&cThat location is too close to the territory of clan &e{CLAN}&c."
+
+  invite-sent: "&aInvitation sent to &e{PLAYER}&a. Expires in {SECONDS} seconds."
+  invite-received: "&aYou received an invitation to join &6{CLAN}&a. Type &e/clan accept {CLAN}&a to join."
+  invite-expired: "&cInvitation to &e{CLAN}&c has expired or does not exist."
+  invite-accepted: "&aYou joined clan &6{CLAN}&a."
+  invite-member-joined: "&a&e{PLAYER}&a has joined the clan!"
+  invite-denied: "&cYou declined the invitation from &e{CLAN}&c."
+  player-not-found: "&cPlayer not found or offline."
+  player-already-in-clan: "&cThat player is already in a clan."
+  clan-full: "&cThe clan has reached the maximum member limit ({MAX})."
+
+  kick-success: "&e{PLAYER}&a has been kicked from the clan."
+  kick-broadcast: "&c{PLAYER} was kicked from the clan by {ACTOR}."
+  cannot-kick-role: "&cYou cannot kick a member with an equal or higher role than yours."
+
+  lead-transferred: "&aLeadership transferred to &e{PLAYER}&a."
+  leave-success: "&eYou have left the clan."
+  leave-leader-error: "&cAs leader, you must transfer leadership (/clan lead <player>) or disband the clan (/clan disband)."
+
+  tp-warmup: "&aTeleporting to Clan Chest in &e{SECONDS}&a seconds. Do not move or take damage..."
+  tp-cancelled: "&cTeleport cancelled due to movement or combat."
+  tp-success: "&aTeleported to Clan Chest!"
+  no-territory-chest: "&cYour clan has not established a Clan Chest yet."
+
+  chest-moved: "&aThe Clan Chest was successfully relocated."
+  chest-break-denied: "&cThe Clan Chest is invulnerable. Use &e/clan movechest&c to relocate it."
+  chest-enemy-denied: "&cThis chest belongs to clan &e{CLAN}&c and is protected."
+  protection-denied: "&cTerritory protected by clan &e{CLAN}&c."
+  protection-offline-raid: "&cCannot raid territory: no members of &e{CLAN}&c are currently online."
+
+  chat-mode-clan: "&aChat mode switched to: &2CLAN CHAT&a."
+  chat-mode-global: "&aChat mode switched to: &6GLOBAL CHAT&a."
+
+  dragon-egg-placed: "&5Clan &d{CLAN}&5 placed a Dragon Egg at Y={Y}! Territory has indefinite protection."
+  dragon-egg-removed: "&4WARNING! Dragon Egg of clan &c{CLAN}&4 was removed or stolen."
+
+  resupply-needs-header: "&8=== &6Required Resupply: &e{CLAN} &8==="
+  resupply-status-active: "&aMaintenance paid for: &e{TIME}&a."
+  resupply-status-expired: "&cWARNING! Maintenance expired. Deposit items into the Clan Chest."
+
+  war-declared: "&cWAR! Clan &4{ATTACKER}&c declared war on clan &4{DEFENDER}&c."
+  war-ended: "&6The war between &e{CLAN1}&6 and &e{CLAN2}&6 has ended! Winner: &a{WINNER}&6."
+  war-invalid-difference: "&cCannot declare war: member difference exceeds {DIFF}."
+  war-already-active: "&cOne of the clans is already in an active war."

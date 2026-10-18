@@ -1,10 +1,155 @@
 package com.rustcraft;
 
+import com.rustcraft.command.ClanCommand;
+import com.rustcraft.command.RustCraftCommand;
+import com.rustcraft.listener.BlockProtectionListener;
+import com.rustcraft.listener.ClanChatListener;
+import com.rustcraft.listener.ContainerProtectionListener;
+import com.rustcraft.listener.PlayerConnectionListener;
+import com.rustcraft.service.ClanService;
+import com.rustcraft.service.ConfigService;
+import com.rustcraft.service.LocalizationService;
+import com.rustcraft.service.ProtectionService;
+import com.rustcraft.storage.DatabaseManager;
+import com.rustcraft.storage.SqliteClanRepository;
+import org.bukkit.Bukkit;
+import org.bukkit.command.PluginCommand;
+import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.java.JavaPlugin;
 
 public final class RustCraftPlugin extends JavaPlugin {
+    private static RustCraftPlugin instance;
+
+    private DatabaseManager databaseManager;
+    private SqliteClanRepository clanRepository;
+    private ConfigService configService;
+    private LocalizationService localizationService;
+    private ClanService clanService;
+    private ProtectionService protectionService;
+
+    private boolean vaultHooked = false;
+    private boolean worldEditHooked = false;
+    private boolean placeholderApiHooked = false;
+
     @Override
     public void onEnable() {
-        getLogger().info("RustCraft+ initialized successfully!");
+        instance = this;
+        long startTime = System.currentTimeMillis();
+
+        getLogger().info("==========================================");
+        getLogger().info(" RustCraft+ v" + getPluginMeta().getVersion() + " (Paper API 26.2 / Java 21)");
+        getLogger().info(" Optimized for Debian VM & Raspberry Pi 4");
+        getLogger().info("==========================================");
+
+        // 1. Configuration & Localization
+        this.configService = new ConfigService(this);
+        this.localizationService = new LocalizationService(this, configService);
+
+        // 2. Storage & Database (SQLite + HikariCP)
+        this.databaseManager = new DatabaseManager(getDataFolder(), getLogger());
+        this.clanRepository = new SqliteClanRepository(databaseManager, getLogger());
+
+        // 3. Core Services
+        this.clanService = new ClanService(this, configService, localizationService, clanRepository);
+        this.clanService.initialize();
+
+        this.protectionService = new ProtectionService(clanService, configService, localizationService);
+
+        // 4. Soft-Dependencies Checking
+        checkSoftDependencies();
+
+        // 5. Listeners Registration
+        PluginManager pm = getServer().getPluginManager();
+        ClanChatListener chatListener = new ClanChatListener(clanService, configService);
+        pm.registerEvents(new BlockProtectionListener(protectionService), this);
+        pm.registerEvents(new ContainerProtectionListener(protectionService), this);
+        pm.registerEvents(new PlayerConnectionListener(clanService), this);
+        pm.registerEvents(chatListener, this);
+
+        // 6. Commands Registration
+        ClanCommand clanCommand = new ClanCommand(clanService, configService, localizationService, chatListener);
+        PluginCommand clanCmd = getCommand("clan");
+        if (clanCmd != null) {
+            clanCmd.setExecutor(clanCommand);
+            clanCmd.setTabCompleter(clanCommand);
+        }
+
+        RustCraftCommand rustCraftCommand = new RustCraftCommand(this, configService, localizationService);
+        PluginCommand rcCmd = getCommand("rustcraft");
+        if (rcCmd != null) {
+            rcCmd.setExecutor(rustCraftCommand);
+            rcCmd.setTabCompleter(rustCraftCommand);
+        }
+
+        long elapsed = System.currentTimeMillis() - startTime;
+        getLogger().info("RustCraft+ successfully loaded in " + elapsed + " ms.");
+    }
+
+    @Override
+    public void onDisable() {
+        getLogger().info("Disabling RustCraft+...");
+
+        if (databaseManager != null) {
+            databaseManager.close();
+        }
+
+        getLogger().info("RustCraft+ successfully disabled.");
+    }
+
+    private void checkSoftDependencies() {
+        PluginManager pm = getServer().getPluginManager();
+
+        if (pm.isPluginEnabled("Vault")) {
+            vaultHooked = true;
+            getLogger().info("[Hooks] Vault detected! Economy features enabled.");
+        } else {
+            getLogger().warning("[Hooks] Vault not found. Economy features (treasury, tax) will run in standalone mode.");
+        }
+
+        if (pm.isPluginEnabled("WorldEdit") || pm.isPluginEnabled("FastAsyncWorldEdit")) {
+            worldEditHooked = true;
+            getLogger().info("[Hooks] WorldEdit detected! Schematic structure generation enabled.");
+        } else {
+            getLogger().warning("[Hooks] WorldEdit not found. Using built-in procedural structure generator.");
+        }
+
+        if (pm.isPluginEnabled("PlaceholderAPI")) {
+            placeholderApiHooked = true;
+            getLogger().info("[Hooks] PlaceholderAPI detected! Expansion ready to register.");
+        } else {
+            getLogger().warning("[Hooks] PlaceholderAPI not found. Placeholders will not be registered.");
+        }
+    }
+
+    public static RustCraftPlugin getInstance() {
+        return instance;
+    }
+
+    public ClanService getClanService() {
+        return clanService;
+    }
+
+    public ProtectionService getProtectionService() {
+        return protectionService;
+    }
+
+    public ConfigService getConfigService() {
+        return configService;
+    }
+
+    public LocalizationService getLocalizationService() {
+        return localizationService;
+    }
+
+    public boolean isVaultHooked() {
+        return vaultHooked;
+    }
+
+    public boolean isWorldEditHooked() {
+        return worldEditHooked;
+    }
+
+    public boolean isPlaceholderApiHooked() {
+        return placeholderApiHooked;
     }
 }

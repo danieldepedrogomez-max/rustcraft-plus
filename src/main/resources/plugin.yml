@@ -1,0 +1,33 @@
+name: RustCraftPlus
+version: ${version}
+main: com.rustcraft.RustCraftPlugin
+api-version: '1.21'
+author: Daniel
+description: High-performance Rust-style Clan, Territory, Raid and Loot Plugin for Paper.
+softdepend:
+  - Vault
+  - WorldEdit
+  - PlaceholderAPI
+
+commands:
+  clan:
+    description: Comandos de gestión de clan y territorio.
+    aliases: [c]
+    permission: rustcraft.clan.use
+    usage: /clan <subcomando>
+  rustcraft:
+    description: Comandos administrativos de RustCraft+.
+    aliases: [rc, rust]
+    permission: rustcraft.admin
+    usage: /rustcraft <reload>
+
+permissions:
+  rustcraft.clan.use:
+    description: Permiso básico para usar comandos de clan.
+    default: true
+  rustcraft.clan.create:
+    description: Permiso para crear y fundar clanes.
+    default: true
+  rustcraft.admin:
+    description: Permiso administrativo para gestionar RustCraft+ y recargar configuración.
+    default: op

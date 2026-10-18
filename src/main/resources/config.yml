@@ -1,0 +1,91 @@
+# ==============================================================================
+# RustCraft+ - Main Configuration File
+# Compatible with Paper 26.2 / Java 21 / Raspberry Pi 4 & Debian VM
+# ==============================================================================
+
+# Server Language: 'es' for Spanish, 'en' for English
+language: "es"
+
+# Clan Management Settings
+clan:
+  # Minimum allowed characters for clan name
+  min-name-length: 3
+  # Maximum allowed characters for clan name
+  max-name-length: 16
+  # Maximum allowed members in a single clan
+  max-members: 10
+  # Duration in seconds before an invitation to join a clan expires
+  invite-timeout-seconds: 60
+  # Teleport warmup to Clan Chest in seconds (moving/taking damage cancels)
+  tp-warmup-seconds: 5
+
+# Territory & Protection Settings
+territory:
+  # Minimum block distance required between two different clan territories
+  min-distance-between-clans: 10
+  # Protection radius (in blocks, square area) based on Clan Level
+  radius-per-level:
+    1: 20
+    2: 30
+    3: 45
+    4: 60
+    5: 80
+
+# Raids & Protection Mechanics
+protection:
+  # If false, enemy players cannot open player chests in territory unless at least 1 clan member is online
+  offline-raid-allowed: false
+  # Ticks before placed TNT explodes in enemy territory (100 ticks = 5 seconds)
+  tnt-fuse-ticks: 100
+  # Mining fatigue amplifier applied when breaking blocks in enemy territory
+  slow-dig-amplifier: 2
+  # Minimum Y level required to place the Dragon Egg for indefinite protection
+  dragon-egg-min-y: 120
+
+# Resupply & Territory Maintenance
+resupply:
+  # Duration of 1 maintenance cycle in seconds (1200 seconds = 20 mins = 1 MC day)
+  cycle-seconds: 1200
+  # Only require resupply resources if at least one clan member logged in during the previous cycle
+  require-activity-previous-cycle: true
+  # Required items per cycle in Clan Chest to maintain full territory protection
+  required-items:
+    IRON_INGOT: 5
+    OAK_LOG: 16
+    BREAD: 8
+
+# Clan War Settings
+war:
+  # Maximum allowed difference in member count between two clans to declare war
+  min-members-difference: 2
+  # Duration of an active war in seconds (1800s = 30 minutes)
+  duration-seconds: 1800
+  # Cooldown between kills of the same victim to prevent kill-farming (in seconds)
+  kill-cooldown-seconds: 300
+
+# Chat Formats
+chat:
+  # Global chat format when clan tags are prepended
+  format-global: "&8[&6{CLAN_TAG}&8] &r{PLAYER}: {MESSAGE}"
+  # Private clan chat format
+  format-clan: "&8[&aClan &2{CLAN_TAG}&8] &e{ROLE} &r{PLAYER}: &a{MESSAGE}"
+
+# Economy (Vault) Settings
+economy:
+  # Percentage of territory value charged as tax each resupply cycle (0.05 = 5%)
+  territory-tax-rate: 0.05
+  # Reward granted to clan treasury per enemy kill during war
+  kill-reward: 100.0
+  # Percentage of enemy clan balance stolen upon winning a war
+  war-plunder-percentage: 0.25
+
+# Structure Generation Settings
+structures:
+  # Minimum chunk distance between procedural structures
+  min-distance-chunks: 16
+  # Maximum structures generated per world region (RAM guard for Raspberry Pi)
+  max-structures-per-region: 10
+  # Common chest respawn cooldown in seconds
+  common-chest-respawn-seconds: 300
+  # Advanced chest respawn cooldown in seconds
+  advanced-chest-respawn-seconds: 900
