@@ -11,6 +11,7 @@ import com.rustcraft.service.ConfigService;
 import com.rustcraft.service.LocalizationService;
 import com.rustcraft.service.ProtectionService;
 import com.rustcraft.service.ResupplyService;
+import com.rustcraft.service.StructureService;
 import com.rustcraft.service.WarService;
 import com.rustcraft.storage.DatabaseManager;
 import com.rustcraft.storage.SqliteClanRepository;
@@ -30,6 +31,7 @@ public final class RustCraftPlugin extends JavaPlugin {
     private ProtectionService protectionService;
     private ResupplyService resupplyService;
     private WarService warService;
+    private StructureService structureService;
 
     private boolean vaultHooked = false;
     private boolean worldEditHooked = false;
@@ -64,6 +66,8 @@ public final class RustCraftPlugin extends JavaPlugin {
         this.warService = new WarService(this, configService, localizationService, clanService, clanRepository);
         this.warService.initialize();
 
+        this.structureService = new com.rustcraft.service.StructureService(this, configService);
+
         // 4. Soft-Dependencies Checking
         checkSoftDependencies();
 
@@ -74,6 +78,7 @@ public final class RustCraftPlugin extends JavaPlugin {
         pm.registerEvents(new ContainerProtectionListener(protectionService), this);
         pm.registerEvents(new PlayerConnectionListener(clanService), this);
         pm.registerEvents(new com.rustcraft.listener.WarCombatListener(warService), this);
+        pm.registerEvents(structureService, this);
         pm.registerEvents(chatListener, this);
 
         // 6. Commands Registration
@@ -157,6 +162,10 @@ public final class RustCraftPlugin extends JavaPlugin {
 
     public WarService getWarService() {
         return warService;
+    }
+
+    public StructureService getStructureService() {
+        return structureService;
     }
 
     public ConfigService getConfigService() {
