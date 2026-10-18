@@ -8,6 +8,7 @@ import com.rustcraft.listener.ClanChatListener;
 import com.rustcraft.service.ClanService;
 import com.rustcraft.service.ConfigService;
 import com.rustcraft.service.LocalizationService;
+import com.rustcraft.service.ResupplyService;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Location;
@@ -27,12 +28,14 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
     private final ConfigService configService;
     private final LocalizationService localizationService;
     private final ClanChatListener clanChatListener;
+    private final ResupplyService resupplyService;
 
-    public ClanCommand(ClanService clanService, ConfigService configService, LocalizationService localizationService, ClanChatListener clanChatListener) {
+    public ClanCommand(ClanService clanService, ConfigService configService, LocalizationService localizationService, ClanChatListener clanChatListener, ResupplyService resupplyService) {
         this.clanService = clanService;
         this.configService = configService;
         this.localizationService = localizationService;
         this.clanChatListener = clanChatListener;
+        this.resupplyService = resupplyService;
     }
 
     @Override
@@ -61,6 +64,7 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
             case "tp" -> handleTp(player);
             case "members" -> handleMembers(player);
             case "info" -> handleInfo(player, args);
+            case "needs" -> handleNeeds(player);
             case "chat", "c" -> handleChat(player, args);
             default -> sendHelp(player);
         }
@@ -244,6 +248,39 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
         }
     }
 
+    private void handleNeeds(Player player) {
+        Clan clan = clanService.getClanByPlayer(player.getUniqueId());
+        if (clan == null) {
+            localizationService.sendMessage(player, "clan-not-in-clan");
+            return;
+        }
+
+        ResupplyService.ResupplyNeedsReport report = resupplyService.getNeedsReport(clan);
+
+        player.sendMessage(ChatColor.GOLD + "=== Suministros de Mantenimiento: " + clan.getName() + " ===");
+        if (report.isDragonEggProtected()) {
+            player.sendMessage(ChatColor.LIGHT_PURPLE + "Estado: " + ChatColor.WHITE + "Protección Indefinida activa (Huevo de Dragón).");
+        } else if (report.isProtected()) {
+            player.sendMessage(ChatColor.GREEN + "Estado: " + ChatColor.WHITE + "Protegido (Mantenimiento pagado por: " + report.remainingTimeString() + ")");
+        } else {
+            player.sendMessage(ChatColor.RED + "Estado: " + ChatColor.DARK_RED + "¡VENCIDO! Territorio vulnerable a saqueo.");
+        }
+
+        player.sendMessage(ChatColor.YELLOW + "Recursos para el próximo ciclo (depositar en el Cofre de Clan):");
+        for (Map.Entry<String, Integer> entry : report.requiredItems().entrySet()) {
+            String matName = entry.getKey();
+            int required = entry.getValue();
+            int available = report.currentItems().getOrDefault(matName, 0);
+            int missing = report.missingItems().getOrDefault(matName, 0);
+
+            if (missing <= 0) {
+                player.sendMessage(ChatColor.GREEN + "  ✔ " + matName + ": " + available + "/" + required + " (Completado)");
+            } else {
+                player.sendMessage(ChatColor.RED + "  ✖ " + matName + ": " + available + "/" + required + " (Faltan " + missing + ")");
+            }
+        }
+    }
+
     private void sendHelp(Player player) {
         player.sendMessage(ChatColor.GOLD + "=== Comandos de RustCraft+ (/clan) ===");
         player.sendMessage(ChatColor.YELLOW + "/clan create <nombre> [tag] " + ChatColor.GRAY + "- Crea tu clan mirando a un cofre.");
@@ -257,6 +294,7 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
         player.sendMessage(ChatColor.YELLOW + "/clan tp " + ChatColor.GRAY + "- Teletranspórtate al cofre del clan.");
         player.sendMessage(ChatColor.YELLOW + "/clan members " + ChatColor.GRAY + "- Lista miembros del clan.");
         player.sendMessage(ChatColor.YELLOW + "/clan info [clan] " + ChatColor.GRAY + "- Información detallada de un clan.");
+        player.sendMessage(ChatColor.YELLOW + "/clan needs " + ChatColor.GRAY + "- Muestra suministros de mantenimiento requeridos.");
         player.sendMessage(ChatColor.YELLOW + "/clan chat [mensaje] " + ChatColor.GRAY + "- Alterna o envía chat privado de clan.");
         player.sendMessage(ChatColor.YELLOW + "/clan disband " + ChatColor.GRAY + "- Disuelve tu clan (solo líder).");
     }
@@ -266,7 +304,7 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
         if (!(sender instanceof Player player)) return Collections.emptyList();
 
         if (args.length == 1) {
-            List<String> subcommands = Arrays.asList("create", "invite", "accept", "deny", "leave", "kick", "lead", "movechest", "tp", "members", "info", "chat", "disband");
+            List<String> subcommands = Arrays.asList("create", "invite", "accept", "deny", "leave", "kick", "lead", "movechest", "tp", "members", "info", "needs", "chat", "disband");
             return subcommands.stream().filter(s -> s.startsWith(args[0].toLowerCase())).toList();
         }
 

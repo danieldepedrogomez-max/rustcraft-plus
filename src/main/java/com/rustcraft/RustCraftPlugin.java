@@ -10,6 +10,7 @@ import com.rustcraft.service.ClanService;
 import com.rustcraft.service.ConfigService;
 import com.rustcraft.service.LocalizationService;
 import com.rustcraft.service.ProtectionService;
+import com.rustcraft.service.ResupplyService;
 import com.rustcraft.storage.DatabaseManager;
 import com.rustcraft.storage.SqliteClanRepository;
 import org.bukkit.Bukkit;
@@ -26,6 +27,7 @@ public final class RustCraftPlugin extends JavaPlugin {
     private LocalizationService localizationService;
     private ClanService clanService;
     private ProtectionService protectionService;
+    private ResupplyService resupplyService;
 
     private boolean vaultHooked = false;
     private boolean worldEditHooked = false;
@@ -54,6 +56,8 @@ public final class RustCraftPlugin extends JavaPlugin {
         this.clanService.initialize();
 
         this.protectionService = new ProtectionService(clanService, configService, localizationService);
+        this.resupplyService = new ResupplyService(this, configService, localizationService, clanService, clanRepository);
+        this.resupplyService.start();
 
         // 4. Soft-Dependencies Checking
         checkSoftDependencies();
@@ -67,7 +71,7 @@ public final class RustCraftPlugin extends JavaPlugin {
         pm.registerEvents(chatListener, this);
 
         // 6. Commands Registration
-        ClanCommand clanCommand = new ClanCommand(clanService, configService, localizationService, chatListener);
+        ClanCommand clanCommand = new ClanCommand(clanService, configService, localizationService, chatListener, resupplyService);
         PluginCommand clanCmd = getCommand("clan");
         if (clanCmd != null) {
             clanCmd.setExecutor(clanCommand);
@@ -88,6 +92,10 @@ public final class RustCraftPlugin extends JavaPlugin {
     @Override
     public void onDisable() {
         getLogger().info("Disabling RustCraft+...");
+
+        if (resupplyService != null) {
+            resupplyService.stop();
+        }
 
         if (databaseManager != null) {
             databaseManager.close();
@@ -131,6 +139,10 @@ public final class RustCraftPlugin extends JavaPlugin {
 
     public ProtectionService getProtectionService() {
         return protectionService;
+    }
+
+    public ResupplyService getResupplyService() {
+        return resupplyService;
     }
 
     public ConfigService getConfigService() {
