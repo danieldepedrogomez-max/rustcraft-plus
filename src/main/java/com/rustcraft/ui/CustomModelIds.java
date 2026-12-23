@@ -1,0 +1,94 @@
+package com.rustcraft.ui;
+
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Centralized CustomModelData IDs, custom font icon codepoints, and custom sound keys
+ * shared between the plugin and the RustCraft+ Resource Pack (v0.9.0-SNAPSHOT).
+ * Pure Java with zero Bukkit dependencies for unit testing.
+ */
+public final class CustomModelIds {
+    private CustomModelIds() {}
+
+    // 11 Special Items (dispatched on clean vanilla base materials)
+    public static final int C4_EXPLOSIVE    = 1001; // Material.TNT
+    public static final int ADVANCED_KEY    = 1002; // Material.TRIPWIRE_HOOK
+    public static final int CLAN_BANNER     = 1003; // Material.RED_BANNER
+    public static final int RELIC_BERSERK   = 1004; // Material.ECHO_SHARD
+    public static final int DRAGON_EGG_CORE = 1005; // Material.HEART_OF_THE_SEA
+    public static final int MEDICAL_SYRINGE = 1006; // Material.AMETHYST_SHARD
+    public static final int AIRDROP_FLARE   = 1007; // Material.BLAZE_ROD
+    public static final int LANDMINE        = 1008; // Material.HEAVY_WEIGHTED_PRESSURE_PLATE
+    public static final int RAID_RADAR      = 1009; // Material.RECOVERY_COMPASS
+    public static final int CLAN_HAMMER     = 1010; // Material.BRICK (handheld 3D)
+    public static final int CLAN_LOCK       = 1011; // Material.IRON_NUGGET
+
+    // 10 3D World Block Visuals (dispatched on Material.PAPER inside per-player ItemDisplays)
+    public static final int CLAN_CHEST_PROTECTED = 2001;
+    public static final int CLAN_CHEST_EXPIRED   = 2002;
+    public static final int CLAN_CHEST_DRAGON    = 2003;
+    public static final int LOOT_CRATE_MILITARY  = 2004;
+    public static final int LOOT_CRATE_COMMON    = 2005;
+    public static final int C4_PLANTED           = 2006;
+    public static final int PADLOCK_3D           = 2007;
+    public static final int LANDMINE_3D          = 2008;
+    public static final int LOOT_CRATE_MEDICAL   = 2009;
+    public static final int LOOT_CRATE_ELITE     = 2010;
+
+    // Custom bitmap font icons (assets/rustcraft/font/icons.json)
+    public static final String FONT_KEY    = "rustcraft:icons";
+    public static final String ICON_RAD    = "\uE001";
+    public static final String ICON_WAR    = "\uE002";
+    public static final String ICON_SHIELD = "\uE003";
+    public static final String ICON_ALERT  = "\uE004";
+    public static final String ICON_DRAGON = "\uE005";
+    public static final String ICON_COIN   = "\uE006";
+
+    // Custom sound event keys (assets/rustcraft/sounds.json)
+    public static final String SOUND_RAID_SIREN     = "rustcraft:raid.siren";
+    public static final String SOUND_C4_BEEP        = "rustcraft:c4.beep";
+    public static final String SOUND_C4_PLANT       = "rustcraft:c4.plant";
+    public static final String SOUND_KEYCARD_UNLOCK = "rustcraft:keycard.unlock";
+    public static final String SOUND_RADAR_PING     = "rustcraft:radar.ping";
+    public static final String SOUND_LOCK_CLICK     = "rustcraft:lock.click";
+
+    public static List<Integer> allModelIds() {
+        return List.of(
+                C4_EXPLOSIVE, ADVANCED_KEY, CLAN_BANNER, RELIC_BERSERK, DRAGON_EGG_CORE,
+                MEDICAL_SYRINGE, AIRDROP_FLARE, LANDMINE, RAID_RADAR, CLAN_HAMMER, CLAN_LOCK,
+                CLAN_CHEST_PROTECTED, CLAN_CHEST_EXPIRED, CLAN_CHEST_DRAGON,
+                LOOT_CRATE_MILITARY, LOOT_CRATE_COMMON, C4_PLANTED, PADLOCK_3D, LANDMINE_3D,
+                LOOT_CRATE_MEDICAL, LOOT_CRATE_ELITE
+        );
+    }
+
+    public static Integer cmdForSpecialId(String specialId) {
+        if (specialId == null) return null;
+        return switch (specialId.toUpperCase(Locale.ROOT)) {
+            case "C4", "C4_EXPLOSIVE" -> C4_EXPLOSIVE;
+            case "KEY", "ADVANCED_KEY" -> ADVANCED_KEY;
+            case "BANNER", "CLAN_BANNER" -> CLAN_BANNER;
+            case "BERSERK", "RELIC_BERSERK" -> RELIC_BERSERK;
+            case "CORE", "DRAGON_EGG_CORE" -> DRAGON_EGG_CORE;
+            case "SYRINGE", "MEDICAL_SYRINGE" -> MEDICAL_SYRINGE;
+            case "FLARE", "AIRDROP_FLARE" -> AIRDROP_FLARE;
+            case "LANDMINE", "MINE" -> LANDMINE;
+            case "RADAR", "RAID_RADAR" -> RAID_RADAR;
+            case "HAMMER", "CLAN_HAMMER" -> CLAN_HAMMER;
+            case "LOCK", "CLAN_LOCK", "PADLOCK" -> CLAN_LOCK;
+            default -> null;
+        };
+    }
+
+    public static String iconMini(String codepoint, String vanillaFallback, boolean useCustomFont) {
+        if (useCustomFont && codepoint != null && !codepoint.isEmpty()) {
+            return "<white><font:" + FONT_KEY + ">" + codepoint + "</font></white>";
+        }
+        return vanillaFallback != null ? vanillaFallback : "";
+    }
+
+    public static boolean isValidSha1(String sha1) {
+        return sha1 != null && sha1.trim().matches("^[0-9a-fA-F]{40}$");
+    }
+}

@@ -1,0 +1,26 @@
+{
+  "model": {
+    "type": "minecraft:range_dispatch",
+    "property": "minecraft:custom_model_data",
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "minecraft:block/heavy_weighted_pressure_plate"
+    },
+    "entries": [
+      {
+        "threshold": 1008.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "rustcraft:item/landmine"
+        }
+      },
+      {
+        "threshold": 1009.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "minecraft:block/heavy_weighted_pressure_plate"
+        }
+      }
+    ]
+  }
+}

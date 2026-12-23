@@ -1,5 +1,6 @@
 package com.rustcraft.domain.service;
 
+import com.rustcraft.domain.model.LootCrateTier;
 import com.rustcraft.domain.model.LootEntry;
 import com.rustcraft.domain.model.LootTable;
 import com.rustcraft.domain.model.StructureType;
@@ -88,5 +89,19 @@ class StructureAndLootTest {
 
         // Region (-2, -1) starts at chunkX = -33 -> 0 structures -> true
         assertThat(StructureDistributionValidator.isWithinRegionLimit(-33, -1, existing, 2)).isTrue();
+    }
+
+    @Test
+    @DisplayName("All 10 monument types and 4 loot crate tiers resolve cleanly including legacy ADVANCED mapping")
+    void testMonumentsAndCrateTiers() {
+        assertThat(StructureType.values()).hasSize(10);
+        assertThat(LootCrateTier.values()).hasSize(4);
+        assertThat(LootCrateTier.fromString("ADVANCED")).isEqualTo(LootCrateTier.MILITARY);
+        assertThat(LootCrateTier.fromString("ELITE")).isEqualTo(LootCrateTier.ELITE);
+        assertThat(LootCrateTier.fromString("MEDICAL")).isEqualTo(LootCrateTier.MEDICAL);
+        assertThat(LootCrateTier.COMMON.requiresKeycard()).isFalse();
+        assertThat(LootCrateTier.MEDICAL.requiresKeycard()).isFalse();
+        assertThat(LootCrateTier.MILITARY.requiresKeycard()).isTrue();
+        assertThat(LootCrateTier.ELITE.requiresKeycard()).isTrue();
     }
 }

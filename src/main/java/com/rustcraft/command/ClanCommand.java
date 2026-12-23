@@ -4,16 +4,30 @@ import com.rustcraft.domain.model.Clan;
 import com.rustcraft.domain.model.ClanMember;
 import com.rustcraft.domain.model.ClanRole;
 import com.rustcraft.domain.model.Territory;
+import com.rustcraft.domain.service.ClanLevelCurve;
 import com.rustcraft.listener.ClanChatListener;
 import com.rustcraft.service.ClanService;
 import com.rustcraft.service.ConfigService;
-import com.rustcraft.service.LocalizationService;
 import com.rustcraft.service.EconomyService;
+import com.rustcraft.service.LocalizationService;
 import com.rustcraft.service.ResupplyService;
 import com.rustcraft.service.WarService;
+import com.rustcraft.ui.Bars;
+import com.rustcraft.ui.HudService;
+import com.rustcraft.ui.ResourcePackService;
+import com.rustcraft.ui.Theme;
+import com.rustcraft.ui.WorldEffectsService;
+import com.rustcraft.ui.menu.ClanBoardMenu;
+import com.rustcraft.ui.menu.ClanRolesMenu;
+import com.rustcraft.ui.menu.ClanShopMenu;
+import com.rustcraft.ui.menu.ClanTasksMenu;
+import com.rustcraft.ui.menu.ClanUpgradesMenu;
+import com.rustcraft.ui.menu.MenuManager;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.event.HoverEvent;
+import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
-import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.command.Command;
@@ -26,6 +40,38 @@ import java.text.SimpleDateFormat;
 import java.util.*;
 
 public class ClanCommand implements CommandExecutor, TabCompleter {
+    private record HelpEntry(String syntax, String descKey, String perm, String minRole) {}
+
+    private static final List<HelpEntry> HELP_ENTRIES = List.of(
+            new HelpEntry("/clan", "help-cmd-menu", "rustcraft.clan.use", "—"),
+            new HelpEntry("/clan create <nombre> [tag]", "help-cmd-create", "rustcraft.clan.create", "—"),
+            new HelpEntry("/clan invite <jugador>", "help-cmd-invite", "rustcraft.clan.use", "Officer+"),
+            new HelpEntry("/clan accept [clan]", "help-cmd-accept", "rustcraft.clan.use", "—"),
+            new HelpEntry("/clan deny [clan]", "help-cmd-deny", "rustcraft.clan.use", "—"),
+            new HelpEntry("/clan leave", "help-cmd-leave", "rustcraft.clan.use", "Member+"),
+            new HelpEntry("/clan kick <jugador>", "help-cmd-kick", "rustcraft.clan.use", "Officer+"),
+            new HelpEntry("/clan lead <jugador>", "help-cmd-lead", "rustcraft.clan.use", "Leader"),
+            new HelpEntry("/clan movechest", "help-cmd-movechest", "rustcraft.clan.use", "Officer+"),
+            new HelpEntry("/clan tp", "help-cmd-tp", "rustcraft.clan.use", "Member+"),
+            new HelpEntry("/clan border", "help-cmd-border", "rustcraft.clan.use", "Member+"),
+            new HelpEntry("/clan members", "help-cmd-members", "rustcraft.clan.use", "Member+"),
+            new HelpEntry("/clan info [clan]", "help-cmd-info", "rustcraft.clan.use", "—"),
+            new HelpEntry("/clan needs", "help-cmd-needs", "rustcraft.clan.use", "Member+"),
+            new HelpEntry("/clan war <clan>", "help-cmd-war", "rustcraft.clan.use", "Leader"),
+            new HelpEntry("/clan shop", "help-cmd-shop", "rustcraft.clan.use", "Member+"),
+            new HelpEntry("/clan upgrades", "help-cmd-upgrades", "rustcraft.clan.use", "Member+"),
+            new HelpEntry("/clan roles", "help-cmd-roles", "rustcraft.clan.use", "Member+"),
+            new HelpEntry("/clan tasks", "help-cmd-tasks", "rustcraft.clan.use", "Member+"),
+            new HelpEntry("/clan board", "help-cmd-board", "rustcraft.clan.use", "Member+"),
+            new HelpEntry("/clan deposit <cantidad>", "help-cmd-deposit", "rustcraft.clan.deposit", "Member+"),
+            new HelpEntry("/clan withdraw <cantidad>", "help-cmd-withdraw", "rustcraft.clan.withdraw", "Officer+"),
+            new HelpEntry("/clan bounty <jugador> <cant>", "help-cmd-bounty", "rustcraft.clan.bounty", "—"),
+            new HelpEntry("/clan chat [mensaje]", "help-cmd-chat", "rustcraft.clan.use", "Member+"),
+            new HelpEntry("/clan pack", "help-cmd-pack", "rustcraft.clan.use", "—"),
+            new HelpEntry("/clan disband", "help-cmd-disband", "rustcraft.clan.use", "Leader")
+    );
+    private static final int HELP_PAGE_SIZE = 7;
+
     private final ClanService clanService;
     private final ConfigService configService;
     private final LocalizationService localizationService;
@@ -33,8 +79,15 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
     private final ResupplyService resupplyService;
     private final WarService warService;
     private final EconomyService economyService;
+    private final MenuManager menuManager;
+    private final HudService hudService;
+    private final WorldEffectsService worldEffectsService;
+    private final ResourcePackService resourcePackService;
 
-    public ClanCommand(ClanService clanService, ConfigService configService, LocalizationService localizationService, ClanChatListener clanChatListener, ResupplyService resupplyService, WarService warService, EconomyService economyService) {
+    public ClanCommand(ClanService clanService, ConfigService configService, LocalizationService localizationService,
+                       ClanChatListener clanChatListener, ResupplyService resupplyService, WarService warService,
+                       EconomyService economyService, MenuManager menuManager, HudService hudService,
+                       WorldEffectsService worldEffectsService, ResourcePackService resourcePackService) {
         this.clanService = clanService;
         this.configService = configService;
         this.localizationService = localizationService;
@@ -42,6 +95,10 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
         this.resupplyService = resupplyService;
         this.warService = warService;
         this.economyService = economyService;
+        this.menuManager = menuManager;
+        this.hudService = hudService;
+        this.worldEffectsService = worldEffectsService;
+        this.resourcePackService = resourcePackService;
     }
 
     @Override
@@ -57,7 +114,11 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
         }
 
         if (args.length == 0) {
-            sendHelp(player);
+            if (configService.isUiGuiEnabled() && menuManager != null) {
+                menuManager.openClanHome(player);
+            } else {
+                sendHelp(player, 1);
+            }
             return true;
         }
 
@@ -69,6 +130,18 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
         }
 
         switch (sub) {
+            case "menu", "gui" -> {
+                if (menuManager != null) menuManager.openClanHome(player);
+            }
+            case "help", "?" -> handleHelp(player, args);
+            case "border" -> handleBorder(player);
+            case "hud" -> handleHudToggle(player);
+            case "pack", "resourcepack" -> handlePack(player);
+            case "shop", "tienda" -> openSubMenu(player, "shop");
+            case "upgrades", "tree", "mejoras" -> openSubMenu(player, "upgrades");
+            case "roles" -> openSubMenu(player, "roles");
+            case "tasks", "tareas" -> openSubMenu(player, "tasks");
+            case "board", "announcements", "anuncios", "rules", "reglas" -> openSubMenu(player, "board");
             case "create" -> handleCreate(player, args);
             case "disband" -> handleDisband(player);
             case "invite" -> handleInvite(player, args);
@@ -87,9 +160,59 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
             case "withdraw" -> handleWithdraw(player, args);
             case "bounty" -> handleBounty(player, args);
             case "chat", "c" -> handleChat(player, args);
-            default -> sendHelp(player);
+            default -> sendHelp(player, 1);
         }
         return true;
+    }
+
+    private void handleHelp(Player player, String[] args) {
+        int page = 1;
+        if (args.length >= 2) {
+            try {
+                page = Integer.parseInt(args[1]);
+            } catch (NumberFormatException ignored) {}
+        }
+        sendHelp(player, page);
+    }
+
+    private void handleBorder(Player player) {
+        Clan clan = clanService.getClanByPlayer(player.getUniqueId());
+        if (clan == null) {
+            localizationService.sendMessage(player, "clan-not-in-clan");
+            return;
+        }
+        if (worldEffectsService != null) {
+            worldEffectsService.showBorder(player, clan);
+        }
+    }
+
+    private void handleHudToggle(Player player) {
+        if (hudService != null) {
+            boolean enabled = hudService.toggleHud(player);
+            localizationService.sendMessage(player, enabled ? "hud-toggled-on" : "hud-toggled-off");
+        }
+    }
+
+    private void handlePack(Player player) {
+        if (resourcePackService != null) {
+            resourcePackService.sendPack(player);
+        }
+    }
+
+    private void openSubMenu(Player player, String which) {
+        Clan clan = clanService.getClanByPlayer(player.getUniqueId());
+        if (clan == null) {
+            localizationService.sendMessage(player, "clan-not-in-clan");
+            return;
+        }
+        if (menuManager == null) return;
+        switch (which) {
+            case "shop" -> new ClanShopMenu(menuManager, player, clan).open();
+            case "upgrades" -> new ClanUpgradesMenu(menuManager, player, clan).open();
+            case "roles" -> new ClanRolesMenu(menuManager, player, clan).open();
+            case "tasks" -> new ClanTasksMenu(menuManager, player, clan).open();
+            case "board" -> new ClanBoardMenu(menuManager, player, clan).open();
+        }
     }
 
     private void handleCreate(Player player, String[] args) {
@@ -98,12 +221,12 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
             return;
         }
         if (args.length < 2) {
-            player.sendMessage(ChatColor.RED + "Uso: /clan create <nombre> [etiqueta]");
+            localizationService.sendMessage(player, "usage-create");
             return;
         }
 
         Block targetBlock = player.getTargetBlockExact(5);
-        if (targetBlock == null || (targetBlock.getType() != Material.CHEST && targetBlock.getType() != Material.TRAPPED_CHEST && targetBlock.getType() != Material.BARREL)) {
+        if (targetBlock == null || targetBlock.getType() != Material.BARREL) {
             localizationService.sendMessage(player, "clan-must-look-chest");
             return;
         }
@@ -131,7 +254,7 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
 
     private void handleInvite(Player player, String[] args) {
         if (args.length < 2) {
-            player.sendMessage(ChatColor.RED + "Uso: /clan invite <jugador>");
+            localizationService.sendMessage(player, "usage-invite");
             return;
         }
 
@@ -160,7 +283,7 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
 
     private void handleKick(Player player, String[] args) {
         if (args.length < 2) {
-            player.sendMessage(ChatColor.RED + "Uso: /clan kick <jugador>");
+            localizationService.sendMessage(player, "usage-kick");
             return;
         }
         clanService.kickMember(player, args[1]);
@@ -168,7 +291,7 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
 
     private void handleLead(Player player, String[] args) {
         if (args.length < 2) {
-            player.sendMessage(ChatColor.RED + "Uso: /clan lead <jugador>");
+            localizationService.sendMessage(player, "usage-lead");
             return;
         }
         clanService.transferLeadership(player, args[1]);
@@ -176,7 +299,7 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
 
     private void handleMoveChest(Player player) {
         Block targetBlock = player.getTargetBlockExact(5);
-        if (targetBlock == null || (targetBlock.getType() != Material.CHEST && targetBlock.getType() != Material.TRAPPED_CHEST && targetBlock.getType() != Material.BARREL)) {
+        if (targetBlock == null || targetBlock.getType() != Material.BARREL) {
             localizationService.sendMessage(player, "clan-must-look-chest");
             return;
         }
@@ -195,16 +318,28 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
             return;
         }
 
-        player.sendMessage(ChatColor.GOLD + "=== Miembros de " + clan.getName() + " [" + clan.getTag() + "] ===");
-        clan.getLeader().ifPresent(leader ->
-                player.sendMessage(ChatColor.RED + "[Líder] " + ChatColor.WHITE + leader.getName() + (isOnline(leader) ? ChatColor.GREEN + " (Online)" : ChatColor.GRAY + " (Offline)"))
-        );
+        localizationService.sendComponent(player, localizationService.parse(Theme.separator()));
+        localizationService.sendRawMessage(player, "members-header",
+                "{CLAN}", clan.getName(),
+                "{TAG}", clan.getTag(),
+                "{COUNT}", String.valueOf(clan.getMemberCount()),
+                "{MAX}", String.valueOf(configService.getMaxMembers()));
+
+        clan.getLeader().ifPresent(leader -> sendMemberRow(player, "<blood>👑 [" + localizationService.getRaw("role-leader") + "]</blood>", leader));
         for (ClanMember officer : clan.getOfficers()) {
-            player.sendMessage(ChatColor.GOLD + "[Oficial] " + ChatColor.WHITE + officer.getName() + (isOnline(officer) ? ChatColor.GREEN + " (Online)" : ChatColor.GRAY + " (Offline)"));
+            sendMemberRow(player, "<warn>⭐ [" + localizationService.getRaw("role-officer") + "]</warn>", officer);
         }
         for (ClanMember member : clan.getRegularMembers()) {
-            player.sendMessage(ChatColor.GRAY + "[Miembro] " + ChatColor.WHITE + member.getName() + (isOnline(member) ? ChatColor.GREEN + " (Online)" : ChatColor.GRAY + " (Offline)"));
+            sendMemberRow(player, "<metal>● [" + localizationService.getRaw("role-member") + "]</metal>", member);
         }
+        localizationService.sendComponent(player, localizationService.parse(Theme.separator()));
+    }
+
+    private void sendMemberRow(Player viewer, String roleBadgeMini, ClanMember member) {
+        Component badge = localizationService.parse(roleBadgeMini);
+        Component name = localizationService.parse(" <white>" + member.getName() + "</white> ");
+        Component status = localizationService.getComponent(isOnline(member) ? "status-online" : "status-offline");
+        localizationService.sendComponent(viewer, badge.append(name).append(status));
     }
 
     private boolean isOnline(ClanMember member) {
@@ -227,25 +362,49 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
         }
 
         SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm");
-        player.sendMessage(ChatColor.GOLD + "========== [ " + clan.getName() + " (" + clan.getTag() + ") ] ==========");
-        player.sendMessage(ChatColor.YELLOW + "Nivel: " + ChatColor.WHITE + clan.getLevel());
-        player.sendMessage(ChatColor.YELLOW + "Líder: " + ChatColor.WHITE + clan.getLeader().map(ClanMember::getName).orElse("Ninguno"));
-        player.sendMessage(ChatColor.YELLOW + "Miembros: " + ChatColor.WHITE + clan.getMemberCount() + "/" + configService.getMaxMembers());
-        player.sendMessage(ChatColor.YELLOW + "Kills: " + ChatColor.WHITE + clan.getKills() + " | Victorias: " + clan.getWarWins() + " | Derrotas: " + clan.getWarLosses());
-        player.sendMessage(ChatColor.YELLOW + "Tesorería: " + ChatColor.GREEN + "$" + String.format("%.2f", clan.getBalance())
-                + ChatColor.YELLOW + " | Valor Territorio: " + ChatColor.GOLD + "$" + String.format("%.2f", clan.getCachedTerritoryValue()));
-        player.sendMessage(ChatColor.YELLOW + "Fundado: " + ChatColor.GRAY + sdf.format(new Date(clan.getCreatedAt())));
-
         Territory t = clan.getTerritory();
-        if (t != null) {
-            player.sendMessage(ChatColor.YELLOW + "Radio de Protección: " + ChatColor.WHITE + t.getRadius() + " bloques");
-            if (clan.isMember(player.getUniqueId())) {
-                player.sendMessage(ChatColor.YELLOW + "Cofre de Clan: " + ChatColor.WHITE + t.getWorld() + " (" + t.getCenterX() + ", " + t.getCenterY() + ", " + t.getCenterZ() + ")");
-            }
+        int radius = t != null ? t.getRadius() : configService.getRadiusForLevel(clan.getLevel());
+
+        localizationService.sendComponent(player, localizationService.parse(Theme.separator()));
+        localizationService.sendRawMessage(player, "info-header", "{CLAN}", clan.getName(), "{TAG}", clan.getTag());
+        localizationService.sendRawMessage(player, "info-level",
+                "{LEVEL}", String.valueOf(clan.getLevel()),
+                "{RADIUS}", String.valueOf(radius));
+        long nextXp = ClanLevelCurve.xpRequiredForLevel(Math.min(ClanLevelCurve.MAX_LEVEL, clan.getLevel() + 1));
+        Component xpBar = localizationService.parse(Bars.miniBar(ClanLevelCurve.progressToNextLevel(clan.getXp()), 10));
+        localizationService.sendComponent(player, localizationService.getComponent("info-xp",
+                Placeholder.unparsed("xp", String.valueOf(clan.getXp())),
+                Placeholder.unparsed("next", String.valueOf(nextXp)),
+                Placeholder.unparsed("points", String.valueOf(clan.getPoints())),
+                Placeholder.component("bar", xpBar)));
+        localizationService.sendRawMessage(player, "info-leader",
+                "{LEADER}", clan.getLeader().map(ClanMember::getName).orElse("—"),
+                "{MEMBERS}", String.valueOf(clan.getMemberCount()),
+                "{MAX}", String.valueOf(configService.getMaxMembers()));
+        localizationService.sendRawMessage(player, "info-stats",
+                "{KILLS}", String.valueOf(clan.getKills()),
+                "{WINS}", String.valueOf(clan.getWarWins()),
+                "{LOSSES}", String.valueOf(clan.getWarLosses()));
+        localizationService.sendRawMessage(player, "info-economy",
+                "{BALANCE}", localizationService.formatMoney(clan.getBalance()),
+                "{VALUE}", localizationService.formatMoney(clan.getCachedTerritoryValue()));
+        localizationService.sendRawMessage(player, "info-founded",
+                "{DATE}", sdf.format(new Date(clan.getCreatedAt())));
+
+        if (t != null && clan.isMember(player.getUniqueId())) {
+            Component chestLine = localizationService.getComponent("info-chest",
+                    "{WORLD}", t.getWorld(),
+                    "{X}", String.valueOf(t.getCenterX()),
+                    "{Y}", String.valueOf(t.getCenterY()),
+                    "{Z}", String.valueOf(t.getCenterZ()))
+                    .hoverEvent(HoverEvent.showText(localizationService.getComponent("info-chest-hover")))
+                    .clickEvent(ClickEvent.suggestCommand(t.getCenterX() + " " + t.getCenterY() + " " + t.getCenterZ()));
+            localizationService.sendComponent(player, chestLine);
         }
         if (clan.isDragonEggProtected()) {
-            player.sendMessage(ChatColor.LIGHT_PURPLE + "★ Protección Indefinida por Huevo de Dragón Activa ★");
+            localizationService.sendRawMessage(player, "info-dragon");
         }
+        localizationService.sendComponent(player, localizationService.parse(Theme.separator()));
     }
 
     private void handleChat(Player player, String[] args) {
@@ -256,15 +415,9 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
         }
 
         if (args.length == 1) {
-            // Toggle
             boolean active = clanService.toggleClanChat(player.getUniqueId());
-            if (active) {
-                localizationService.sendMessage(player, "chat-mode-clan");
-            } else {
-                localizationService.sendMessage(player, "chat-mode-global");
-            }
+            localizationService.sendMessage(player, active ? "chat-mode-clan" : "chat-mode-global");
         } else {
-            // One-shot message
             String msg = String.join(" ", Arrays.copyOfRange(args, 1, args.length));
             clanChatListener.sendClanChatMessage(clan, player, msg);
         }
@@ -279,33 +432,52 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
 
         ResupplyService.ResupplyNeedsReport report = resupplyService.getNeedsReport(clan);
 
-        player.sendMessage(ChatColor.GOLD + "=== Suministros de Mantenimiento: " + clan.getName() + " ===");
+        localizationService.sendComponent(player, localizationService.parse(Theme.separator()));
+        localizationService.sendRawMessage(player, "resupply-needs-header", "{CLAN}", clan.getName());
         if (report.isDragonEggProtected()) {
-            player.sendMessage(ChatColor.LIGHT_PURPLE + "Estado: " + ChatColor.WHITE + "Protección Indefinida activa (Huevo de Dragón).");
+            localizationService.sendRawMessage(player, "resupply-status-dragon");
         } else if (report.isProtected()) {
-            player.sendMessage(ChatColor.GREEN + "Estado: " + ChatColor.WHITE + "Protegido (Mantenimiento pagado por: " + report.remainingTimeString() + ")");
+            localizationService.sendRawMessage(player, "resupply-status-active", "{TIME}", report.remainingTimeString());
         } else {
-            player.sendMessage(ChatColor.RED + "Estado: " + ChatColor.DARK_RED + "¡VENCIDO! Territorio vulnerable a saqueo.");
+            localizationService.sendRawMessage(player, "resupply-status-expired");
         }
+        localizationService.sendRawMessage(player, "resupply-footprint",
+                "{BLOCKS}", String.valueOf(report.footprint().totalBuildingBlocks()),
+                "{CONTAINERS}", String.valueOf(report.footprint().containers()),
+                "{CYCLES}", String.valueOf(report.fullCyclesCovered()));
 
-        player.sendMessage(ChatColor.YELLOW + "Recursos para el próximo ciclo (depositar en el Cofre de Clan):");
+        localizationService.sendRawMessage(player, "resupply-next-cycle");
         for (Map.Entry<String, Integer> entry : report.requiredItems().entrySet()) {
             String matName = entry.getKey();
             int required = entry.getValue();
             int available = report.currentItems().getOrDefault(matName, 0);
             int missing = report.missingItems().getOrDefault(matName, 0);
+            double ratio = required > 0 ? Math.min(1.0, (double) available / required) : 1.0;
+            Component barComp = localizationService.parse(Bars.miniBar(ratio, 10));
 
             if (missing <= 0) {
-                player.sendMessage(ChatColor.GREEN + "  ✔ " + matName + ": " + available + "/" + required + " (Completado)");
+                Component line = localizationService.getComponent("resupply-item-ok",
+                        Placeholder.unparsed("item", matName),
+                        Placeholder.unparsed("have", String.valueOf(available)),
+                        Placeholder.unparsed("need", String.valueOf(required)),
+                        Placeholder.component("bar", barComp));
+                localizationService.sendComponent(player, line);
             } else {
-                player.sendMessage(ChatColor.RED + "  ✖ " + matName + ": " + available + "/" + required + " (Faltan " + missing + ")");
+                Component line = localizationService.getComponent("resupply-item-missing",
+                        Placeholder.unparsed("item", matName),
+                        Placeholder.unparsed("have", String.valueOf(available)),
+                        Placeholder.unparsed("need", String.valueOf(required)),
+                        Placeholder.unparsed("missing", String.valueOf(missing)),
+                        Placeholder.component("bar", barComp));
+                localizationService.sendComponent(player, line);
             }
         }
+        localizationService.sendComponent(player, localizationService.parse(Theme.separator()));
     }
 
     private void handleWar(Player player, String[] args) {
         if (args.length < 2) {
-            player.sendMessage(ChatColor.RED + "Uso: /clan war <clan>");
+            localizationService.sendMessage(player, "usage-war");
             return;
         }
         warService.declareWar(player, args[1]);
@@ -317,14 +489,14 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
             return;
         }
         if (args.length < 2) {
-            player.sendMessage(ChatColor.RED + "Uso: /clan deposit <cantidad>");
+            localizationService.sendMessage(player, "usage-deposit");
             return;
         }
         try {
-            double amount = Double.parseDouble(args[1]);
+            double amount = Double.parseDouble(args[1].replace(",", "."));
             economyService.depositToClan(player, amount);
         } catch (NumberFormatException e) {
-            player.sendMessage(ChatColor.RED + "Cantidad numérica inválida.");
+            localizationService.sendMessage(player, "invalid-number");
         }
     }
 
@@ -334,14 +506,14 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
             return;
         }
         if (args.length < 2) {
-            player.sendMessage(ChatColor.RED + "Uso: /clan withdraw <cantidad>");
+            localizationService.sendMessage(player, "usage-withdraw");
             return;
         }
         try {
-            double amount = Double.parseDouble(args[1]);
+            double amount = Double.parseDouble(args[1].replace(",", "."));
             economyService.withdrawFromClan(player, amount);
         } catch (NumberFormatException e) {
-            player.sendMessage(ChatColor.RED + "Cantidad numérica inválida.");
+            localizationService.sendMessage(player, "invalid-number");
         }
     }
 
@@ -351,42 +523,59 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
             return;
         }
         if (args.length < 3) {
-            player.sendMessage(ChatColor.RED + "Uso: /clan bounty <jugador> <cantidad>");
+            localizationService.sendMessage(player, "usage-bounty");
             return;
         }
         Player target = Bukkit.getPlayerExact(args[1]);
         if (target == null) {
-            player.sendMessage(ChatColor.RED + "Jugador no encontrado o desconectado.");
+            localizationService.sendMessage(player, "player-not-found");
             return;
         }
         try {
-            double amount = Double.parseDouble(args[2]);
+            double amount = Double.parseDouble(args[2].replace(",", "."));
             economyService.addBounty(player, target, amount);
         } catch (NumberFormatException e) {
-            player.sendMessage(ChatColor.RED + "Cantidad numérica inválida.");
+            localizationService.sendMessage(player, "invalid-number");
         }
     }
 
-    private void sendHelp(Player player) {
-        player.sendMessage(ChatColor.GOLD + "=== Comandos de RustCraft+ (/clan) ===");
-        player.sendMessage(ChatColor.YELLOW + "/clan create <nombre> [tag] " + ChatColor.GRAY + "- Crea tu clan mirando a un cofre.");
-        player.sendMessage(ChatColor.YELLOW + "/clan invite <jugador> " + ChatColor.GRAY + "- Invita a un jugador a tu clan.");
-        player.sendMessage(ChatColor.YELLOW + "/clan accept [clan] " + ChatColor.GRAY + "- Acepta una invitación.");
-        player.sendMessage(ChatColor.YELLOW + "/clan deny [clan] " + ChatColor.GRAY + "- Rechaza una invitación.");
-        player.sendMessage(ChatColor.YELLOW + "/clan leave " + ChatColor.GRAY + "- Abandona tu clan.");
-        player.sendMessage(ChatColor.YELLOW + "/clan kick <jugador> " + ChatColor.GRAY + "- Expulsa a un miembro.");
-        player.sendMessage(ChatColor.YELLOW + "/clan lead <jugador> " + ChatColor.GRAY + "- Transfiere el liderazgo.");
-        player.sendMessage(ChatColor.YELLOW + "/clan movechest " + ChatColor.GRAY + "- Reubica el cofre del clan al cofre mirado.");
-        player.sendMessage(ChatColor.YELLOW + "/clan tp " + ChatColor.GRAY + "- Teletranspórtate al cofre del clan.");
-        player.sendMessage(ChatColor.YELLOW + "/clan members " + ChatColor.GRAY + "- Lista miembros del clan.");
-        player.sendMessage(ChatColor.YELLOW + "/clan info [clan] " + ChatColor.GRAY + "- Información detallada de un clan.");
-        player.sendMessage(ChatColor.YELLOW + "/clan needs " + ChatColor.GRAY + "- Muestra suministros de mantenimiento requeridos.");
-        player.sendMessage(ChatColor.YELLOW + "/clan war <clan> " + ChatColor.GRAY + "- Declara la guerra a otro clan (solo líder).");
-        player.sendMessage(ChatColor.YELLOW + "/clan deposit <cantidad> " + ChatColor.GRAY + "- Deposita dinero en la tesorería.");
-        player.sendMessage(ChatColor.YELLOW + "/clan withdraw <cantidad> " + ChatColor.GRAY + "- Retira dinero de la tesorería (Oficial+).");
-        player.sendMessage(ChatColor.YELLOW + "/clan bounty <jugador> <cantidad> " + ChatColor.GRAY + "- Fija una recompensa por la cabeza de alguien.");
-        player.sendMessage(ChatColor.YELLOW + "/clan chat [mensaje] " + ChatColor.GRAY + "- Alterna o envía chat privado de clan.");
-        player.sendMessage(ChatColor.YELLOW + "/clan disband " + ChatColor.GRAY + "- Disuelve tu clan (solo líder).");
+    private void sendHelp(Player player, int requestedPage) {
+        int totalPages = (int) Math.ceil((double) HELP_ENTRIES.size() / HELP_PAGE_SIZE);
+        int page = Math.max(1, Math.min(totalPages, requestedPage));
+        int start = (page - 1) * HELP_PAGE_SIZE;
+        int end = Math.min(HELP_ENTRIES.size(), start + HELP_PAGE_SIZE);
+
+        localizationService.sendComponent(player, localizationService.parse(Theme.separator()));
+        localizationService.sendRawMessage(player, "help-header",
+                "{PAGE}", String.valueOf(page),
+                "{TOTAL}", String.valueOf(totalPages));
+
+        for (int i = start; i < end; i++) {
+            HelpEntry entry = HELP_ENTRIES.get(i);
+            String baseCmd = entry.syntax().split(" ")[0] + (entry.syntax().contains(" ") ? " " + entry.syntax().split(" ")[1] + " " : "");
+            Component hover = localizationService.getComponent("help-hover",
+                    "{PERM}", entry.perm(),
+                    "{ROLE}", entry.minRole());
+
+            Component row = localizationService.parse(
+                    "<warn>" + entry.syntax() + "</warn> <metal>- " + localizationService.getRaw(entry.descKey()) + "</metal>"
+            ).clickEvent(ClickEvent.suggestCommand(baseCmd.trim()))
+             .hoverEvent(HoverEvent.showText(hover));
+
+            localizationService.sendComponent(player, row);
+        }
+
+        // Interactive pagination footer: « Prev | 1/3 | Next »
+        Component prevBtn = (page > 1)
+                ? localizationService.getComponent("help-footer-prev").clickEvent(ClickEvent.runCommand("/clan help " + (page - 1)))
+                : localizationService.getComponent("help-footer-disabled");
+        Component nextBtn = (page < totalPages)
+                ? localizationService.getComponent("help-footer-next").clickEvent(ClickEvent.runCommand("/clan help " + (page + 1)))
+                : localizationService.getComponent("help-footer-disabled");
+        Component mid = localizationService.parse(" <metal>· " + page + "/" + totalPages + " ·</metal> ");
+
+        localizationService.sendComponent(player, prevBtn.append(mid).append(nextBtn));
+        localizationService.sendComponent(player, localizationService.parse(Theme.separator()));
     }
 
     @Override
@@ -394,33 +583,41 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
         if (!(sender instanceof Player player)) return Collections.emptyList();
 
         if (args.length == 1) {
-            List<String> subcommands = Arrays.asList("create", "invite", "accept", "deny", "leave", "kick", "lead", "movechest", "tp", "members", "info", "needs", "war", "deposit", "withdraw", "bounty", "chat", "disband");
-            return subcommands.stream().filter(s -> s.startsWith(args[0].toLowerCase())).toList();
+            List<String> subcommands = Arrays.asList(
+                    "menu", "help", "border", "hud", "pack",
+                    "shop", "upgrades", "roles", "tasks", "board", "rules", "announcements",
+                    "create", "invite", "accept", "deny",
+                    "leave", "kick", "lead", "movechest", "tp", "members", "info", "needs",
+                    "war", "deposit", "withdraw", "bounty", "chat", "disband"
+            );
+            return subcommands.stream().filter(s -> s.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
         }
 
         if (args.length == 2) {
-            String sub = args[0].toLowerCase();
+            String sub = args[0].toLowerCase(Locale.ROOT);
             Clan clan = clanService.getClanByPlayer(player.getUniqueId());
 
-            if (sub.equals("kick") || sub.equals("lead")) {
+            if (sub.equals("help")) {
+                return List.of("1", "2", "3").stream().filter(p -> p.startsWith(args[1])).toList();
+            } else if (sub.equals("kick") || sub.equals("lead")) {
                 if (clan != null) {
                     return clan.getMembers().values().stream()
                             .map(ClanMember::getName)
                             .filter(n -> !n.equalsIgnoreCase(player.getName()))
-                            .filter(n -> n.toLowerCase().startsWith(args[1].toLowerCase()))
+                            .filter(n -> n.toLowerCase(Locale.ROOT).startsWith(args[1].toLowerCase(Locale.ROOT)))
                             .toList();
                 }
             } else if (sub.equals("invite") || sub.equals("bounty")) {
                 return Bukkit.getOnlinePlayers().stream()
                         .map(Player::getName)
                         .filter(n -> !n.equalsIgnoreCase(player.getName()))
-                        .filter(n -> n.toLowerCase().startsWith(args[1].toLowerCase()))
+                        .filter(n -> n.toLowerCase(Locale.ROOT).startsWith(args[1].toLowerCase(Locale.ROOT)))
                         .toList();
             } else if (sub.equals("info") || sub.equals("war")) {
                 return clanService.getAllClans().stream()
                         .filter(c -> clan == null || !c.getId().equals(clan.getId()))
                         .map(Clan::getName)
-                        .filter(n -> n.toLowerCase().startsWith(args[1].toLowerCase()))
+                        .filter(n -> n.toLowerCase(Locale.ROOT).startsWith(args[1].toLowerCase(Locale.ROOT)))
                         .toList();
             }
         }

@@ -1,0 +1,34 @@
+{
+  "model": {
+    "type": "minecraft:range_dispatch",
+    "property": "minecraft:custom_model_data",
+    "fallback": {
+      "type": "minecraft:special",
+      "base": "minecraft:item/template_banner",
+      "model": {
+        "type": "minecraft:banner",
+        "color": "red"
+      }
+    },
+    "entries": [
+      {
+        "threshold": 1003.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "rustcraft:item/clan_banner"
+        }
+      },
+      {
+        "threshold": 1004.0,
+        "model": {
+          "type": "minecraft:special",
+          "base": "minecraft:item/template_banner",
+          "model": {
+            "type": "minecraft:banner",
+            "color": "red"
+          }
+        }
+      }
+    ]
+  }
+}

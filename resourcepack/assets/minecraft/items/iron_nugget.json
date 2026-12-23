@@ -1,0 +1,26 @@
+{
+  "model": {
+    "type": "minecraft:range_dispatch",
+    "property": "minecraft:custom_model_data",
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "minecraft:item/iron_nugget"
+    },
+    "entries": [
+      {
+        "threshold": 1011.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "rustcraft:item/clan_lock"
+        }
+      },
+      {
+        "threshold": 1012.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "minecraft:item/iron_nugget"
+        }
+      }
+    ]
+  }
+}

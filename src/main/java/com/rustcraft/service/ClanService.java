@@ -3,12 +3,20 @@ package com.rustcraft.service;
 import com.rustcraft.domain.model.Clan;
 import com.rustcraft.domain.model.ClanInvitation;
 import com.rustcraft.domain.model.ClanMember;
+import com.rustcraft.domain.model.ClanPermission;
 import com.rustcraft.domain.model.ClanRole;
 import com.rustcraft.domain.model.Territory;
 import com.rustcraft.hook.DynmapHook;
 import com.rustcraft.storage.SqliteClanRepository;
+import com.rustcraft.ui.HudService;
+import com.rustcraft.ui.TerritoryIndex;
+import com.rustcraft.ui.WorldEffectsService;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.event.HoverEvent;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -27,6 +35,10 @@ public class ClanService {
 
     private WarService warService;
     private DynmapHook dynmapHook;
+    private HudService hudService;
+    private WorldEffectsService worldEffectsService;
+    private ClanProgressionService progressionService;
+    private final TerritoryIndex territoryIndex = new TerritoryIndex();
 
     private final Map<UUID, Clan> clansById = new ConcurrentHashMap<>();
     private final Map<String, UUID> clanIdByName = new ConcurrentHashMap<>();
@@ -59,11 +71,36 @@ public class ClanService {
         this.dynmapHook = dynmapHook;
     }
 
+    public void setHudService(HudService hudService) {
+        this.hudService = hudService;
+    }
+
+    public void setWorldEffectsService(WorldEffectsService worldEffectsService) {
+        this.worldEffectsService = worldEffectsService;
+    }
+
+    public void setProgressionService(ClanProgressionService progressionService) {
+        this.progressionService = progressionService;
+    }
+
+    public DynmapHook getDynmapHook() {
+        return dynmapHook;
+    }
+
+    public void refreshTerritoryIndex(Clan clan) {
+        if (clan == null) return;
+        territoryIndex.removeByClanId(clan.getId());
+        if (clan.getTerritory() != null) {
+            territoryIndex.add(clan.getTerritory());
+        }
+    }
+
     public void initialize() {
         clansById.clear();
         clanIdByName.clear();
         clanIdByTag.clear();
         playerClanMap.clear();
+        territoryIndex.clear();
 
         Map<UUID, Clan> loaded = repository.loadAllClans().join();
         if (loaded != null) {
@@ -81,12 +118,16 @@ public class ClanService {
         for (ClanMember member : clan.getMembers().values()) {
             playerClanMap.put(member.getUniqueId(), clan.getId());
         }
+        if (clan.getTerritory() != null) {
+            territoryIndex.add(clan.getTerritory());
+        }
     }
 
     private void unregisterClanInMemory(Clan clan) {
         clansById.remove(clan.getId());
         clanIdByName.remove(clan.getName().toLowerCase());
         clanIdByTag.remove(clan.getTag().toLowerCase());
+        territoryIndex.removeByClanId(clan.getId());
         for (ClanMember member : clan.getMembers().values()) {
             playerClanMap.remove(member.getUniqueId());
             clanChatToggles.remove(member.getUniqueId());
@@ -161,6 +202,10 @@ public class ClanService {
         if (dynmapHook != null) {
             dynmapHook.updateTerritory(clan);
         }
+        if (worldEffectsService != null) {
+            worldEffectsService.updateHologram(clan);
+        }
+        ensureClanChestTopHitbox(territory);
 
         localizationService.sendMessage(creator, "clan-created", "{CLAN}", name);
         return true;
@@ -173,6 +218,10 @@ public class ClanService {
         if (dynmapHook != null) {
             dynmapHook.removeTerritory(clan);
         }
+        if (worldEffectsService != null) {
+            worldEffectsService.removeHologram(clan.getId());
+        }
+        clearClanChestTopHitbox(clan.getTerritory());
 
         unregisterClanInMemory(clan);
         repository.deleteClan(clan.getId());
@@ -193,8 +242,7 @@ public class ClanService {
             return false;
         }
 
-        ClanMember inviterMember = clan.getMember(inviter.getUniqueId());
-        if (inviterMember == null || !inviterMember.getRole().isAtLeast(ClanRole.OFFICER)) {
+        if (!clan.hasPermission(inviter.getUniqueId(), ClanPermission.INVITE)) {
             localizationService.sendMessage(inviter, "no-permission");
             return false;
         }
@@ -204,8 +252,9 @@ public class ClanService {
             return false;
         }
 
-        if (clan.getMemberCount() >= configService.getMaxMembers()) {
-            localizationService.sendMessage(inviter, "clan-full", "{MAX}", String.valueOf(configService.getMaxMembers()));
+        int maxMembers = progressionService != null ? progressionService.getEffectiveMaxMembers(clan) : configService.getMaxMembers();
+        if (clan.getMemberCount() >= maxMembers) {
+            localizationService.sendMessage(inviter, "clan-full", "{MAX}", String.valueOf(maxMembers));
             return false;
         }
 
@@ -216,7 +265,36 @@ public class ClanService {
         invitations.computeIfAbsent(target.getUniqueId(), k -> new ConcurrentHashMap<>()).put(clan.getId(), invite);
 
         localizationService.sendMessage(inviter, "invite-sent", "{PLAYER}", target.getName(), "{SECONDS}", String.valueOf(configService.getInviteTimeoutSeconds()));
-        localizationService.sendMessage(target, "invite-received", "{CLAN}", clan.getName());
+
+        // Interactive invitation with clickable [✔ ACCEPT] / [✖ DENY] buttons and rich hover
+        String leaderName = clan.getLeader().map(ClanMember::getName).orElse(inviter.getName());
+        Component hover = localizationService.getComponent("invite-hover",
+                "{CLAN}", clan.getName(),
+                "{TAG}", clan.getTag(),
+                "{LEADER}", leaderName,
+                "{LEVEL}", String.valueOf(clan.getLevel()),
+                "{MEMBERS}", String.valueOf(clan.getMemberCount()),
+                "{MAX}", String.valueOf(configService.getMaxMembers()));
+
+        Component acceptBtn = localizationService.getComponent("invite-accept-btn")
+                .clickEvent(ClickEvent.runCommand("/clan accept " + clan.getName()))
+                .hoverEvent(HoverEvent.showText(hover));
+
+        Component denyBtn = localizationService.getComponent("invite-deny-btn")
+                .clickEvent(ClickEvent.runCommand("/clan deny " + clan.getName()))
+                .hoverEvent(HoverEvent.showText(hover));
+
+        Component inviteMsg = localizationService.getComponent("invite-received", "{CLAN}", clan.getName())
+                .hoverEvent(HoverEvent.showText(hover))
+                .append(Component.space())
+                .append(acceptBtn)
+                .append(Component.space())
+                .append(denyBtn);
+
+        localizationService.sendPrefixed(target, inviteMsg);
+        if (hudService != null) {
+            hudService.playSound(target, "territory-enter");
+        }
         return true;
     }
 
@@ -259,8 +337,9 @@ public class ClanService {
             return false;
         }
 
-        if (targetClan.getMemberCount() >= configService.getMaxMembers()) {
-            localizationService.sendMessage(player, "clan-full", "{MAX}", String.valueOf(configService.getMaxMembers()));
+        int maxMembers = progressionService != null ? progressionService.getEffectiveMaxMembers(targetClan) : configService.getMaxMembers();
+        if (targetClan.getMemberCount() >= maxMembers) {
+            localizationService.sendMessage(player, "clan-full", "{MAX}", String.valueOf(maxMembers));
             return false;
         }
 
@@ -342,7 +421,9 @@ public class ClanService {
             return false;
         }
 
-        if (actorMember == null || !actorMember.getRole().canManage(targetMember.getRole())) {
+        if (targetMember.getRole() == ClanRole.LEADER
+                || !clan.hasPermission(actor.getUniqueId(), ClanPermission.KICK)
+                || (actorMember != null && actorMember.getRole() != ClanRole.LEADER && !actorMember.getRole().canManage(targetMember.getRole()))) {
             localizationService.sendMessage(actor, "cannot-kick-role");
             return false;
         }
@@ -407,8 +488,7 @@ public class ClanService {
             return false;
         }
 
-        ClanMember actorMember = clan.getMember(actor.getUniqueId());
-        if (actorMember == null || !actorMember.getRole().isAtLeast(ClanRole.OFFICER)) {
+        if (!clan.hasPermission(actor.getUniqueId(), ClanPermission.MOVE_CHEST)) {
             localizationService.sendMessage(actor, "no-permission");
             return false;
         }
@@ -434,11 +514,17 @@ public class ClanService {
             }
         }
 
+        clearClanChestTopHitbox(territory);
         territory.setCenter(worldName, cx, cy, cz);
+        refreshTerritoryIndex(clan);
         repository.saveTerritory(territory);
+        ensureClanChestTopHitbox(territory);
 
         if (dynmapHook != null) {
             dynmapHook.updateTerritory(clan);
+        }
+        if (worldEffectsService != null) {
+            worldEffectsService.updateHologram(clan);
         }
 
         localizationService.sendMessage(actor, "chest-moved");
@@ -458,7 +544,9 @@ public class ClanService {
             return;
         }
 
-        int warmup = configService.getTpWarmupSeconds();
+        int warmup = progressionService != null
+                ? progressionService.getEffectiveTpWarmupSeconds(clan)
+                : configService.getTpWarmupSeconds();
         if (warmup <= 0) {
             doTeleport(player, territory);
             return;
@@ -469,13 +557,24 @@ public class ClanService {
         localizationService.sendMessage(player, "tp-warmup", "{SECONDS}", String.valueOf(warmup));
         teleportInitialLocations.put(player.getUniqueId(), player.getLocation().clone());
 
-        BukkitTask task = Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            activeTeleports.remove(player.getUniqueId());
-            teleportInitialLocations.remove(player.getUniqueId());
-            if (player.isOnline()) {
-                doTeleport(player, territory);
+        final int[] remaining = {warmup};
+        BukkitTask task = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            if (!player.isOnline()) {
+                cancelTeleport(player.getUniqueId());
+                return;
             }
-        }, warmup * 20L);
+            if (remaining[0] <= 0) {
+                BukkitTask self = activeTeleports.remove(player.getUniqueId());
+                teleportInitialLocations.remove(player.getUniqueId());
+                if (self != null) self.cancel();
+                doTeleport(player, territory);
+                return;
+            }
+            if (hudService != null) {
+                hudService.onTeleportTick(player, remaining[0], warmup);
+            }
+            remaining[0]--;
+        }, 0L, 20L);
 
         activeTeleports.put(player.getUniqueId(), task);
     }
@@ -495,6 +594,9 @@ public class ClanService {
         player.teleportAsync(target).thenAccept(success -> {
             if (success && player.isOnline()) {
                 localizationService.sendMessage(player, "tp-success");
+                if (hudService != null) {
+                    Bukkit.getScheduler().runTask(plugin, () -> hudService.onTeleportSuccess(player));
+                }
             }
         });
     }
@@ -580,18 +682,23 @@ public class ClanService {
 
     public Clan getClanAtLocation(Location loc) {
         if (loc == null || loc.getWorld() == null) return null;
-        String world = loc.getWorld().getName();
-        int x = loc.getBlockX();
-        int y = loc.getBlockY();
-        int z = loc.getBlockZ();
+        Territory found = territoryIndex.findAt(
+                loc.getWorld().getName(),
+                loc.getBlockX(),
+                loc.getBlockY(),
+                loc.getBlockZ()
+        );
+        return found != null ? clansById.get(found.getClanId()) : null;
+    }
 
-        for (Clan clan : clansById.values()) {
-            Territory territory = clan.getTerritory();
-            if (territory != null && territory.contains(world, x, y, z)) {
-                return clan;
-            }
-        }
-        return null;
+    public List<ClanInvitation> getPendingInvitations(UUID playerUuid) {
+        Map<UUID, ClanInvitation> map = invitations.get(playerUuid);
+        if (map == null || map.isEmpty()) return Collections.emptyList();
+        long now = System.currentTimeMillis();
+        return map.values().stream()
+                .filter(inv -> !inv.isExpired(now))
+                .sorted(Comparator.comparingLong(ClanInvitation::getCreatedAt).reversed())
+                .toList();
     }
 
     public boolean isClanChest(Location loc) {
@@ -599,6 +706,49 @@ public class ClanService {
         Clan clan = getClanAtLocation(loc);
         if (clan == null || clan.getTerritory() == null) return false;
         return clan.getTerritory().isChestLocation(loc.getWorld().getName(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
+    }
+
+    /**
+     * Returns true if the given location is the upper half (centerY + 1) of a 2-block-tall Clan Tool Cupboard.
+     */
+    public boolean isClanChestTop(Location loc) {
+        if (loc == null || loc.getWorld() == null) return false;
+        Clan clan = getClanAtLocation(loc);
+        if (clan == null || clan.getTerritory() == null) return false;
+        return clan.getTerritory().isChestLocation(loc.getWorld().getName(), loc.getBlockX(), loc.getBlockY() - 1, loc.getBlockZ());
+    }
+
+    /**
+     * Places a solid invisible BARRIER directly above the Clan Barrel (only if that space is AIR)
+     * so the tall 3D Tool Cupboard cannot be walked through, built inside, and forwards right-clicks.
+     */
+    public void ensureClanChestTopHitbox(Territory t) {
+        if (t == null || !configService.isRpCustomBlockModels()) return;
+        World world = Bukkit.getWorld(t.getWorld());
+        if (world == null) return;
+        int topY = t.getCenterY() + 1;
+        if (topY >= world.getMaxHeight()) return;
+        if (!world.isChunkLoaded(Math.floorDiv(t.getCenterX(), 16), Math.floorDiv(t.getCenterZ(), 16))) return;
+        org.bukkit.block.Block top = world.getBlockAt(t.getCenterX(), topY, t.getCenterZ());
+        if (top.getType().isAir()) {
+            top.setType(Material.BARRIER, false);
+        }
+    }
+
+    /**
+     * Safely removes the upper Tool Cupboard BARRIER hitbox if present (never touches player-built blocks).
+     */
+    public void clearClanChestTopHitbox(Territory t) {
+        if (t == null) return;
+        World world = Bukkit.getWorld(t.getWorld());
+        if (world == null) return;
+        int topY = t.getCenterY() + 1;
+        if (topY >= world.getMaxHeight()) return;
+        if (!world.isChunkLoaded(Math.floorDiv(t.getCenterX(), 16), Math.floorDiv(t.getCenterZ(), 16))) return;
+        org.bukkit.block.Block top = world.getBlockAt(t.getCenterX(), topY, t.getCenterZ());
+        if (top.getType() == Material.BARRIER) {
+            top.setType(Material.AIR, false);
+        }
     }
 
     public Collection<Clan> getAllClans() {

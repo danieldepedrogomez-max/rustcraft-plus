@@ -1,0 +1,8 @@
+{
+  "pack": {
+    "pack_format": 88,
+    "min_format": [84, 0],
+    "max_format": [99, 0],
+    "description": "RustCraft+ v0.9.0-SNAPSHOT — Óxido y Neón"
+  }
+}

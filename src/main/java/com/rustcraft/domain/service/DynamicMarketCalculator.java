@@ -18,7 +18,41 @@ public class DynamicMarketCalculator {
     }
 
     public void registerItem(String material, double baseBuyPrice, double baseSellPrice) {
-        itemStates.put(material.toUpperCase(), new MarketItemState(baseBuyPrice, baseSellPrice));
+        String key = material.toUpperCase();
+        MarketItemState prev = itemStates.get(key);
+        MarketItemState fresh = new MarketItemState(baseBuyPrice, baseSellPrice);
+        if (prev != null) {
+            fresh.buys = prev.buys;
+            fresh.sells = prev.sells;
+        }
+        itemStates.put(key, fresh);
+    }
+
+    public void clearItems() {
+        itemStates.clear();
+    }
+
+    public void restoreCounts(String material, int buys, int sells) {
+        MarketItemState state = itemStates.get(material.toUpperCase());
+        if (state != null) {
+            state.buys = Math.max(0, buys);
+            state.sells = Math.max(0, sells);
+        }
+    }
+
+    public MarketItemState getState(String material) {
+        return itemStates.get(material.toUpperCase());
+    }
+
+    public java.util.Set<String> getRegisteredItems() {
+        return java.util.Collections.unmodifiableSet(itemStates.keySet());
+    }
+
+    public double getCurrentMultiplier(String material) {
+        MarketItemState state = itemStates.get(material.toUpperCase());
+        if (state == null) return 1.0;
+        double delta = (state.buys - state.sells) / sensitivity;
+        return Math.clamp(1.0 + delta, minMultiplier, maxMultiplier);
     }
 
     public BigDecimal getCurrentBuyPrice(String material) {

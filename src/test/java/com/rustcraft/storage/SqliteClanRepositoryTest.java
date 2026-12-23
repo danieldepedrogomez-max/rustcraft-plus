@@ -113,6 +113,29 @@ class SqliteClanRepositoryTest {
             assertThat(structChunks).containsKey("world");
             assertThat(structChunks.get("world")).hasSize(2);
 
+            // Test bounties, landmines, and dynamic market state persistence across restarts
+            UUID bountyTarget = UUID.randomUUID();
+            newRepo.saveBounty(bountyTarget, 750.0).join();
+            assertThat(newRepo.loadAllBounties().join()).containsEntry(bountyTarget, 750.0);
+            newRepo.deleteBounty(bountyTarget).join();
+            assertThat(newRepo.loadAllBounties().join()).doesNotContainKey(bountyTarget);
+
+            UUID clan2Id = UUID.randomUUID();
+            Clan clan2 = new Clan(clan2Id, "Ironhold", "IRN", 1, System.currentTimeMillis());
+            newRepo.saveClan(clan2).join();
+            UUID mineId = UUID.randomUUID();
+            newRepo.saveLandmine(new SqliteClanRepository.LandmineRecord(
+                    mineId, "world", 10, 65, -20, clan2Id, leaderUuid, System.currentTimeMillis())).join();
+            assertThat(newRepo.loadAllLandmines().join()).hasSize(1);
+            newRepo.deleteLandmine(mineId).join();
+            assertThat(newRepo.loadAllLandmines().join()).isEmpty();
+
+            newRepo.saveMarketState("DIAMOND", 14, 3).join();
+            var mState = newRepo.loadMarketState().join();
+            assertThat(mState).containsKey("DIAMOND");
+            assertThat(mState.get("DIAMOND").buys()).isEqualTo(14);
+            assertThat(mState.get("DIAMOND").sells()).isEqualTo(3);
+
         } finally {
             newDbManager.close();
         }

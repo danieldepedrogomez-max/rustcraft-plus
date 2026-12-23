@@ -5,6 +5,7 @@ import com.zaxxer.hikari.HikariDataSource;
 
 import java.io.File;
 import java.sql.Connection;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.concurrent.CompletableFuture;
@@ -145,9 +146,151 @@ public class DatabaseManager {
                 );
             """);
 
+            // Safe idempotent column migrations for pre-0.9.0 databases
+            ensureColumn(conn, "rc_clans", "xp", "BIGINT NOT NULL DEFAULT 0");
+            ensureColumn(conn, "rc_clans", "points", "INT NOT NULL DEFAULT 0");
+            ensureColumn(conn, "rc_members", "custom_role_id", "VARCHAR(36)");
+
+            // Clan upgrade skill-tree levels
+            stmt.execute("""
+                CREATE TABLE IF NOT EXISTS rc_clan_upgrades (
+                    clan_id VARCHAR(36) NOT NULL,
+                    upgrade_id VARCHAR(48) NOT NULL,
+                    level INT NOT NULL DEFAULT 0,
+                    PRIMARY KEY (clan_id, upgrade_id),
+                    FOREIGN KEY (clan_id) REFERENCES rc_clans(id) ON DELETE CASCADE
+                );
+            """);
+
+            // Custom clan roles
+            stmt.execute("""
+                CREATE TABLE IF NOT EXISTS rc_clan_roles (
+                    id VARCHAR(36) PRIMARY KEY,
+                    clan_id VARCHAR(36) NOT NULL,
+                    name VARCHAR(32) NOT NULL,
+                    color VARCHAR(12) NOT NULL DEFAULT '#F2B233',
+                    priority INT NOT NULL DEFAULT 50,
+                    permissions TEXT NOT NULL DEFAULT '',
+                    FOREIGN KEY (clan_id) REFERENCES rc_clans(id) ON DELETE CASCADE
+                );
+            """);
+            stmt.execute("CREATE INDEX IF NOT EXISTS idx_roles_clan ON rc_clan_roles(clan_id);");
+
+            // Clan tasks / bounties
+            stmt.execute("""
+                CREATE TABLE IF NOT EXISTS rc_clan_tasks (
+                    id VARCHAR(36) PRIMARY KEY,
+                    clan_id VARCHAR(36) NOT NULL,
+                    title VARCHAR(64) NOT NULL,
+                    description TEXT NOT NULL DEFAULT '',
+                    creator_uuid VARCHAR(36) NOT NULL,
+                    creator_name VARCHAR(32) NOT NULL,
+                    assignees TEXT NOT NULL DEFAULT '',
+                    reward DOUBLE NOT NULL DEFAULT 0.0,
+                    require_review BOOLEAN NOT NULL DEFAULT 0,
+                    status VARCHAR(24) NOT NULL DEFAULT 'OPEN',
+                    created_at BIGINT NOT NULL,
+                    FOREIGN KEY (clan_id) REFERENCES rc_clans(id) ON DELETE CASCADE
+                );
+            """);
+            stmt.execute("CREATE INDEX IF NOT EXISTS idx_tasks_clan ON rc_clan_tasks(clan_id);");
+
+            // Clan announcements
+            stmt.execute("""
+                CREATE TABLE IF NOT EXISTS rc_clan_announcements (
+                    id VARCHAR(36) PRIMARY KEY,
+                    clan_id VARCHAR(36) NOT NULL,
+                    title VARCHAR(64) NOT NULL,
+                    body TEXT NOT NULL DEFAULT '',
+                    author_name VARCHAR(32) NOT NULL,
+                    pinned BOOLEAN NOT NULL DEFAULT 0,
+                    created_at BIGINT NOT NULL,
+                    FOREIGN KEY (clan_id) REFERENCES rc_clans(id) ON DELETE CASCADE
+                );
+            """);
+            stmt.execute("CREATE INDEX IF NOT EXISTS idx_announcements_clan ON rc_clan_announcements(clan_id);");
+
+            // Clan internal rules
+            stmt.execute("""
+                CREATE TABLE IF NOT EXISTS rc_clan_rules (
+                    id VARCHAR(36) PRIMARY KEY,
+                    clan_id VARCHAR(36) NOT NULL,
+                    rule_order INT NOT NULL DEFAULT 1,
+                    text TEXT NOT NULL,
+                    FOREIGN KEY (clan_id) REFERENCES rc_clans(id) ON DELETE CASCADE
+                );
+            """);
+            stmt.execute("CREATE INDEX IF NOT EXISTS idx_rules_clan ON rc_clan_rules(clan_id);");
+
+            // Container / Door Padlocks
+            stmt.execute("""
+                CREATE TABLE IF NOT EXISTS rc_locks (
+                    world VARCHAR(64) NOT NULL,
+                    x INT NOT NULL,
+                    y INT NOT NULL,
+                    z INT NOT NULL,
+                    clan_id VARCHAR(36) NOT NULL,
+                    owner_uuid VARCHAR(36) NOT NULL,
+                    created_at BIGINT NOT NULL,
+                    PRIMARY KEY (world, x, y, z),
+                    FOREIGN KEY (clan_id) REFERENCES rc_clans(id) ON DELETE CASCADE
+                );
+            """);
+
+            // Player Bounties (survives server restarts, claimable in all PvP)
+            stmt.execute("""
+                CREATE TABLE IF NOT EXISTS rc_bounties (
+                    target_uuid VARCHAR(36) PRIMARY KEY,
+                    amount DOUBLE NOT NULL,
+                    updated_at BIGINT NOT NULL
+                );
+            """);
+
+            // Placed Tactical Landmines (survives server restarts)
+            stmt.execute("""
+                CREATE TABLE IF NOT EXISTS rc_landmines (
+                    id VARCHAR(36) PRIMARY KEY,
+                    world VARCHAR(64) NOT NULL,
+                    x INT NOT NULL,
+                    y INT NOT NULL,
+                    z INT NOT NULL,
+                    clan_id VARCHAR(36) NOT NULL,
+                    placer_uuid VARCHAR(36) NOT NULL,
+                    armed_at BIGINT NOT NULL,
+                    FOREIGN KEY (clan_id) REFERENCES rc_clans(id) ON DELETE CASCADE
+                );
+            """);
+
+            // Dynamic Market supply/demand state (survives server restarts)
+            stmt.execute("""
+                CREATE TABLE IF NOT EXISTS rc_market_state (
+                    item_id VARCHAR(64) PRIMARY KEY,
+                    buys INT NOT NULL DEFAULT 0,
+                    sells INT NOT NULL DEFAULT 0
+                );
+            """);
+
         } catch (SQLException e) {
             logger.log(Level.SEVERE, "Failed to initialize RustCraft SQLite schema", e);
             throw new RuntimeException("Database initialization failure", e);
+        }
+    }
+
+    private void ensureColumn(Connection conn, String table, String column, String definition) throws SQLException {
+        boolean exists = false;
+        try (Statement s = conn.createStatement();
+             ResultSet rs = s.executeQuery("PRAGMA table_info(" + table + ");")) {
+            while (rs.next()) {
+                if (column.equalsIgnoreCase(rs.getString("name"))) {
+                    exists = true;
+                    break;
+                }
+            }
+        }
+        if (!exists) {
+            try (Statement s = conn.createStatement()) {
+                s.execute("ALTER TABLE " + table + " ADD COLUMN " + column + " " + definition + ";");
+            }
         }
     }
 

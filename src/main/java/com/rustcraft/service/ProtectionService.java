@@ -2,6 +2,9 @@ package com.rustcraft.service;
 
 import com.rustcraft.domain.model.Clan;
 import com.rustcraft.domain.model.ClanMember;
+import com.rustcraft.domain.model.ContainerLock;
+import com.rustcraft.ui.HudService;
+import com.rustcraft.ui.WorldEffectsService;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -18,11 +21,31 @@ public class ProtectionService {
     private final ClanService clanService;
     private final ConfigService configService;
     private final LocalizationService localizationService;
+    private HudService hudService;
+    private WorldEffectsService worldEffectsService;
+    private LockService lockService;
+    private ClanProgressionService progressionService;
 
     public ProtectionService(ClanService clanService, ConfigService configService, LocalizationService localizationService) {
         this.clanService = clanService;
         this.configService = configService;
         this.localizationService = localizationService;
+    }
+
+    public void setHudService(HudService hudService) {
+        this.hudService = hudService;
+    }
+
+    public void setWorldEffectsService(WorldEffectsService worldEffectsService) {
+        this.worldEffectsService = worldEffectsService;
+    }
+
+    public void setLockService(LockService lockService) {
+        this.lockService = lockService;
+    }
+
+    public void setProgressionService(ClanProgressionService progressionService) {
+        this.progressionService = progressionService;
     }
 
     /**
@@ -37,8 +60,8 @@ public class ProtectionService {
             return true;
         }
 
-        // 1. Clan Chest is completely invulnerable (must use /clan movechest or /clan disband)
-        if (clanService.isClanChest(loc)) {
+        // 1. Clan Chest & its upper Tool Cupboard hitbox are completely invulnerable
+        if (clanService.isClanChest(loc) || clanService.isClanChestTop(loc)) {
             localizationService.sendMessage(player, "chest-break-denied");
             return false;
         }
@@ -47,6 +70,16 @@ public class ProtectionService {
 
         // 2. Friendly clan member
         if (playerClan != null && playerClan.getId().equals(clanAtLoc.getId())) {
+            if (lockService != null) {
+                ContainerLock lock = lockService.getLock(loc);
+                if (lock != null) {
+                    if (!lockService.canAccess(player, lock)) {
+                        localizationService.sendMessage(player, "lock-access-denied");
+                        return false;
+                    }
+                    lockService.removeLock(lock);
+                }
+            }
             if (block.getType() == Material.DRAGON_EGG && clanAtLoc.isDragonEggProtected()) {
                 clanAtLoc.setDragonEggProtected(false);
                 clanService.saveClan(clanAtLoc);
@@ -82,10 +115,17 @@ public class ProtectionService {
             return true;
         }
 
-        // Mining in protected enemy territory: slow down mining with fatigue (configurable)
-        int amplifier = configService.getSlowDigAmplifier();
+        // Mining in protected enemy territory: slow down mining with fatigue (+ FORTIFIED_WALLS upgrade)
+        int amplifier = configService.getSlowDigAmplifier()
+                + (progressionService != null ? progressionService.getExtraMiningFatigue(clanAtLoc) : 0);
         if (amplifier > 0) {
-            player.addPotionEffect(new PotionEffect(PotionEffectType.MINING_FATIGUE, 100, amplifier - 1, false, false, true));
+            player.addPotionEffect(new PotionEffect(PotionEffectType.MINING_FATIGUE, 100, Math.min(10, amplifier - 1), false, false, true));
+        }
+
+        // Prevent enemies from breaking locked containers directly while protected
+        if (lockService != null && lockService.getLock(loc) != null) {
+            localizationService.sendMessage(player, "lock-access-denied");
+            return false;
         }
 
         return true;
@@ -149,7 +189,8 @@ public class ProtectionService {
         Location loc = tnt.getLocation();
         Clan clanAtLoc = clanService.getClanAtLocation(loc);
         if (clanAtLoc != null) {
-            tnt.setFuseTicks(configService.getTntFuseTicks());
+            int extraTicks = progressionService != null ? progressionService.getExtraTntFuseTicks(clanAtLoc) : 0;
+            tnt.setFuseTicks(configService.getTntFuseTicks() + extraTicks);
         }
     }
 
@@ -164,7 +205,7 @@ public class ProtectionService {
             return true;
         }
 
-        // Clan chest: only clan members can open
+        // Clan barrel/chest (center): ONLY clan members can open
         if (clanService.isClanChest(loc)) {
             Clan playerClan = clanService.getClanByPlayer(player.getUniqueId());
             if (playerClan != null && playerClan.getId().equals(clanAtLoc.getId())) {
@@ -174,24 +215,38 @@ public class ProtectionService {
             return false;
         }
 
+        // Padlocked containers/doors: restricted strictly to authorized clan members (OPEN_LOCKED_CHESTS)
+        if (lockService != null) {
+            ContainerLock lock = lockService.getLock(loc);
+            if (lock != null) {
+                if (lockService.canAccess(player, lock)) {
+                    return true;
+                }
+                localizationService.sendMessage(player, "lock-access-denied");
+                return false;
+            }
+        }
+
         Clan playerClan = clanService.getClanByPlayer(player.getUniqueId());
         if (playerClan != null && playerClan.getId().equals(clanAtLoc.getId())) {
             return true;
         }
 
-        // If maintenance expired and no Dragon Egg is active, chests are unlocked for looting
+        // Rust-style rule: UNLOCKED chests/containers in protected territory CAN be opened by enemies!
+        // Players must hide them behind walls or secure them with a Padlock (CLAN_LOCK).
+        if (configService.isAllowUnlockedChestLooting()) {
+            return true;
+        }
+
+        // Legacy fallback when allow-unlocked-chest-looting is explicitly set to false
         long now = System.currentTimeMillis();
         if (!clanAtLoc.isProtectionActive(now)) {
             return true;
         }
-
-        // Indefinite dragon egg protection locks all chests
         if (clanAtLoc.isDragonEggProtected()) {
             localizationService.sendMessage(player, "protection-denied", "{CLAN}", clanAtLoc.getName());
             return false;
         }
-
-        // Enemy player cannot open protected clan chests while at least 1 member is online (or offline if offline-raid is false)
         if (!configService.isOfflineRaidAllowed() || isAnyClanMemberOnline(clanAtLoc)) {
             localizationService.sendMessage(player, "chest-enemy-denied", "{CLAN}", clanAtLoc.getName());
             return false;
@@ -210,8 +265,8 @@ public class ProtectionService {
             Location loc = b.getLocation();
             Clan clan = clanService.getClanAtLocation(loc);
             if (clan != null) {
-                // Clan Chest NEVER explodes
-                if (clanService.isClanChest(loc)) {
+                // Clan Chest & upper Tool Cupboard hitbox NEVER explode
+                if (clanService.isClanChest(loc) || clanService.isClanChestTop(loc)) {
                     it.remove();
                     continue;
                 }
@@ -239,7 +294,7 @@ public class ProtectionService {
 
         for (Block b : affectedBlocks) {
             Location bLoc = b.getLocation();
-            if (clanService.isClanChest(bLoc) || b.getType() == Material.DRAGON_EGG) {
+            if (clanService.isClanChest(bLoc) || clanService.isClanChestTop(bLoc) || b.getType() == Material.DRAGON_EGG) {
                 return false; // Clan Chest and Dragon Egg cannot be moved by pistons
             }
             Clan bClan = clanService.getClanAtLocation(bLoc);
@@ -284,11 +339,17 @@ public class ProtectionService {
         for (Player p : Bukkit.getOnlinePlayers()) {
             localizationService.sendMessage(p, "dragon-egg-placed", "{CLAN}", clan.getName(), "{Y}", String.valueOf(y));
         }
+        if (hudService != null) hudService.onDragonEggPlaced(clan);
+        if (worldEffectsService != null) worldEffectsService.updateHologram(clan);
+        if (clanService.getDynmapHook() != null) clanService.getDynmapHook().updateTerritory(clan);
     }
 
     private void broadcastDragonEggRemoved(Clan clan) {
         for (Player p : Bukkit.getOnlinePlayers()) {
             localizationService.sendMessage(p, "dragon-egg-removed", "{CLAN}", clan.getName());
         }
+        if (hudService != null) hudService.onDragonEggRemoved(clan);
+        if (worldEffectsService != null) worldEffectsService.updateHologram(clan);
+        if (clanService.getDynmapHook() != null) clanService.getDynmapHook().updateTerritory(clan);
     }
 }

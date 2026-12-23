@@ -1,0 +1,89 @@
+{
+  "model": {
+    "type": "minecraft:range_dispatch",
+    "property": "minecraft:custom_model_data",
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "minecraft:item/paper"
+    },
+    "entries": [
+      {
+        "threshold": 2001.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "rustcraft:item/clan_chest_protected"
+        }
+      },
+      {
+        "threshold": 2002.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "rustcraft:item/clan_chest_expired"
+        }
+      },
+      {
+        "threshold": 2003.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "rustcraft:item/clan_chest_dragon"
+        }
+      },
+      {
+        "threshold": 2004.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "rustcraft:item/loot_crate_military"
+        }
+      },
+      {
+        "threshold": 2005.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "rustcraft:item/loot_crate_common"
+        }
+      },
+      {
+        "threshold": 2006.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "rustcraft:item/c4_planted"
+        }
+      },
+      {
+        "threshold": 2007.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "rustcraft:item/padlock_3d"
+        }
+      },
+      {
+        "threshold": 2008.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "rustcraft:item/landmine_3d"
+        }
+      },
+      {
+        "threshold": 2009.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "rustcraft:item/loot_crate_medical"
+        }
+      },
+      {
+        "threshold": 2010.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "rustcraft:item/loot_crate_elite"
+        }
+      },
+      {
+        "threshold": 2011.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "minecraft:item/paper"
+        }
+      }
+    ]
+  }
+}

@@ -8,14 +8,20 @@ public class ClanMember {
     private String name;
     private final UUID clanId;
     private ClanRole role;
+    private UUID customRoleId;
     private final long joinedAt;
     private long lastSeen;
 
     public ClanMember(UUID uniqueId, String name, UUID clanId, ClanRole role, long joinedAt, long lastSeen) {
+        this(uniqueId, name, clanId, role, null, joinedAt, lastSeen);
+    }
+
+    public ClanMember(UUID uniqueId, String name, UUID clanId, ClanRole role, UUID customRoleId, long joinedAt, long lastSeen) {
         this.uniqueId = Objects.requireNonNull(uniqueId, "uniqueId cannot be null");
         this.name = Objects.requireNonNull(name, "name cannot be null");
         this.clanId = Objects.requireNonNull(clanId, "clanId cannot be null");
         this.role = Objects.requireNonNull(role, "role cannot be null");
+        this.customRoleId = customRoleId;
         this.joinedAt = joinedAt;
         this.lastSeen = lastSeen;
     }
@@ -42,6 +48,14 @@ public class ClanMember {
 
     public void setRole(ClanRole role) {
         this.role = Objects.requireNonNull(role, "role cannot be null");
+    }
+
+    public UUID getCustomRoleId() {
+        return customRoleId;
+    }
+
+    public void setCustomRoleId(UUID customRoleId) {
+        this.customRoleId = customRoleId;
     }
 
     public long getJoinedAt() {

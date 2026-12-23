@@ -10,8 +10,15 @@ public class Clan {
     private String name;
     private String tag;
     private int level;
+    private long xp;
+    private int points;
     private final long createdAt;
     private final Map<UUID, ClanMember> members = new ConcurrentHashMap<>();
+    private final Map<ClanUpgradeType, Integer> upgrades = new ConcurrentHashMap<>();
+    private final Map<UUID, CustomClanRole> customRoles = new ConcurrentHashMap<>();
+    private final Map<UUID, ClanTask> tasks = new ConcurrentHashMap<>();
+    private final Map<UUID, ClanAnnouncement> announcements = new ConcurrentHashMap<>();
+    private final Map<UUID, ClanRule> rules = new ConcurrentHashMap<>();
     private Territory territory;
     private double balance;
     private int kills;
@@ -26,6 +33,8 @@ public class Clan {
         this.name = Objects.requireNonNull(name, "name cannot be null");
         this.tag = (tag == null || tag.isBlank()) ? name.substring(0, Math.min(4, name.length())).toUpperCase() : tag;
         this.level = Math.max(1, level);
+        this.xp = 0L;
+        this.points = 0;
         this.createdAt = createdAt;
         this.balance = 0.0;
         this.kills = 0;
@@ -62,6 +71,119 @@ public class Clan {
     public void setLevel(int level) {
         this.level = Math.max(1, level);
     }
+
+    public synchronized long getXp() {
+        return xp;
+    }
+
+    public synchronized void setXp(long xp) {
+        this.xp = Math.max(0L, xp);
+    }
+
+    public synchronized long addXp(long delta) {
+        this.xp = Math.max(0L, this.xp + delta);
+        return this.xp;
+    }
+
+    public synchronized int getPoints() {
+        return points;
+    }
+
+    public synchronized void setPoints(int points) {
+        this.points = Math.max(0, points);
+    }
+
+    public synchronized void addPoints(int delta) {
+        this.points = Math.max(0, this.points + delta);
+    }
+
+    public synchronized boolean spendPoints(int cost) {
+        if (cost <= 0 || this.points < cost) return false;
+        this.points -= cost;
+        return true;
+    }
+
+    public int getUpgradeLevel(ClanUpgradeType type) {
+        return type == null ? 0 : upgrades.getOrDefault(type, 0);
+    }
+
+    public void setUpgradeLevel(ClanUpgradeType type, int lvl) {
+        if (type != null) {
+            upgrades.put(type, Math.max(0, Math.min(type.getMaxLevel(), lvl)));
+        }
+    }
+
+    public Map<ClanUpgradeType, Integer> getUpgrades() {
+        return Collections.unmodifiableMap(upgrades);
+    }
+
+    public Map<UUID, CustomClanRole> getCustomRoles() {
+        return Collections.unmodifiableMap(customRoles);
+    }
+
+    public CustomClanRole getCustomRole(UUID roleId) {
+        return roleId != null ? customRoles.get(roleId) : null;
+    }
+
+    public void putCustomRole(CustomClanRole role) {
+        if (role != null) customRoles.put(role.getId(), role);
+    }
+
+    public void removeCustomRole(UUID roleId) {
+        if (roleId != null) {
+            customRoles.remove(roleId);
+            for (ClanMember m : members.values()) {
+                if (roleId.equals(m.getCustomRoleId())) {
+                    m.setCustomRoleId(null);
+                }
+            }
+        }
+    }
+
+    /**
+     * Unified granular permission check supporting Leader override, custom roles, and built-in role defaults.
+     */
+    public boolean hasPermission(UUID playerUuid, ClanPermission perm) {
+        if (playerUuid == null || perm == null) return false;
+        ClanMember member = members.get(playerUuid);
+        if (member == null) return false;
+        if (member.getRole() == ClanRole.LEADER) return true;
+        UUID customId = member.getCustomRoleId();
+        if (customId != null) {
+            CustomClanRole custom = customRoles.get(customId);
+            if (custom != null) {
+                return custom.hasPermission(perm);
+            }
+        }
+        return switch (member.getRole()) {
+            case LEADER -> true;
+            case OFFICER -> ClanPermission.defaultOfficer().contains(perm);
+            case MEMBER -> ClanPermission.defaultMember().contains(perm);
+        };
+    }
+
+    public String getMemberRoleDisplayName(ClanMember member) {
+        if (member == null) return "Member";
+        if (member.getRole() == ClanRole.LEADER) return "Leader";
+        if (member.getCustomRoleId() != null) {
+            CustomClanRole custom = customRoles.get(member.getCustomRoleId());
+            if (custom != null) return custom.getName();
+        }
+        return member.getRole().getDisplayName();
+    }
+
+    public Map<UUID, ClanTask> getTasks() { return Collections.unmodifiableMap(tasks); }
+    public ClanTask getTask(UUID taskId) { return taskId != null ? tasks.get(taskId) : null; }
+    public void putTask(ClanTask task) { if (task != null) tasks.put(task.getId(), task); }
+    public void removeTask(UUID taskId) { if (taskId != null) tasks.remove(taskId); }
+
+    public Map<UUID, ClanAnnouncement> getAnnouncements() { return Collections.unmodifiableMap(announcements); }
+    public void putAnnouncement(ClanAnnouncement a) { if (a != null) announcements.put(a.getId(), a); }
+    public void removeAnnouncement(UUID id) { if (id != null) announcements.remove(id); }
+
+    public Map<UUID, ClanRule> getRules() { return Collections.unmodifiableMap(rules); }
+    public void putRule(ClanRule r) { if (r != null) rules.put(r.getId(), r); }
+    public void removeRule(UUID id) { if (id != null) rules.remove(id); }
 
     public long getCreatedAt() {
         return createdAt;

@@ -1,0 +1,46 @@
+{
+  "providers": [
+    {
+      "type": "bitmap",
+      "file": "rustcraft:font/icon_rad.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": ["\uE001"]
+    },
+    {
+      "type": "bitmap",
+      "file": "rustcraft:font/icon_war.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": ["\uE002"]
+    },
+    {
+      "type": "bitmap",
+      "file": "rustcraft:font/icon_shield.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": ["\uE003"]
+    },
+    {
+      "type": "bitmap",
+      "file": "rustcraft:font/icon_alert.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": ["\uE004"]
+    },
+    {
+      "type": "bitmap",
+      "file": "rustcraft:font/icon_dragon.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": ["\uE005"]
+    },
+    {
+      "type": "bitmap",
+      "file": "rustcraft:font/icon_coin.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": ["\uE006"]
+    }
+  ]
+}

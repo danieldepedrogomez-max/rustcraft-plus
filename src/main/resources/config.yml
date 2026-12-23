@@ -1,5 +1,5 @@
 # ==============================================================================
-# RustCraft+ - Main Configuration File
+# RustCraft+ v0.9.0-SNAPSHOT - Main Configuration File
 # Compatible with Paper 26.2 / Java 21 / Raspberry Pi 4 & Debian VM
 # ==============================================================================
 
@@ -23,18 +23,25 @@ clan:
 territory:
   # Minimum block distance required between two different clan territories
   min-distance-between-clans: 10
-  # Protection radius (in blocks, square area) based on Clan Level
+  # Protection radius (in blocks, square area) based on Clan Level (Lv 1-10)
   radius-per-level:
     1: 20
     2: 30
-    3: 45
-    4: 60
-    5: 80
+    3: 40
+    4: 50
+    5: 62
+    6: 74
+    7: 88
+    8: 102
+    9: 118
+    10: 135
 
 # Raids & Protection Mechanics
 protection:
-  # If false, enemy players cannot raid or open chests in territory unless at least 1 clan member is online
+  # If false, enemy players cannot raid or break blocks unless at least 1 clan member is online
   offline-raid-allowed: false
+  # Rust-style rule: unlocked chests/barrels CAN be opened by enemies; hide them or secure them with a Padlock!
+  allow-unlocked-chest-looting: true
   # Ticks before placed TNT explodes in enemy territory (100 ticks = 5 seconds)
   tnt-fuse-ticks: 100
   # Mining fatigue amplifier applied when breaking blocks in enemy territory
@@ -48,11 +55,11 @@ resupply:
   cycle-seconds: 1200
   # Only require resupply resources if at least one clan member logged in during the previous cycle
   require-activity-previous-cycle: true
-  # Required items per cycle in Clan Chest to maintain full territory protection
+  # Base minimum items per cycle (dynamically scales with built wood/stone/metal blocks & containers)
   required-items:
     IRON_INGOT: 5
     OAK_LOG: 16
-    BREAD: 8
+    COBBLESTONE: 16
 
 # Clan War Settings
 war:
@@ -63,12 +70,12 @@ war:
   # Cooldown between kills of the same victim to prevent kill-farming (in seconds)
   kill-cooldown-seconds: 300
 
-# Chat Formats
+# Chat Formats (supports MiniMessage & legacy '&' codes)
 chat:
   # Global chat format when clan tags are prepended
-  format-global: "&8[&6{CLAN_TAG}&8] &r{PLAYER}: {MESSAGE}"
+  format-global: "<dark_gray>[<{CLAN_COLOR}>{CLAN_TAG}</{CLAN_COLOR}><dark_gray>] <white>{PLAYER}<gray>: <white>{MESSAGE}"
   # Private clan chat format
-  format-clan: "&8[&aClan &2{CLAN_TAG}&8] &e{ROLE} &r{PLAYER}: &a{MESSAGE}"
+  format-clan: "<dark_gray>[<rad>Clan <bold>{CLAN_TAG}</bold><dark_gray>] <warn>{ROLE} <white>{PLAYER}<gray>: <rad>{MESSAGE}"
 
 # Economy (Vault) Settings
 economy:
@@ -93,10 +100,13 @@ structures:
   min-distance-chunks: 16
   # Maximum structures generated per 32x32 chunk world region (RAM guard for Raspberry Pi)
   max-structures-per-region: 10
-  # Common chest respawn cooldown in seconds
+  # Respawn cooldowns in seconds per crate tier (COMMON / MEDICAL / MILITARY / ELITE)
   common-chest-respawn-seconds: 300
-  # Advanced chest respawn cooldown in seconds
+  medical-chest-respawn-seconds: 420
   advanced-chest-respawn-seconds: 900
+  elite-chest-respawn-seconds: 1500
+  # Require and consume an Advanced Keycard (key) to unlock military & elite structure crates
+  advanced-chest-require-key: true
   # Spawn probabilities per newly generated chunk (0.0 to 1.0)
   chances:
     watchtower: 0.015
@@ -104,7 +114,77 @@ structures:
     abandoned_camp: 0.020
     radtown_outpost: 0.010
     supply_depot: 0.012
-    crashed_heli: 0.005
+    crashed_heli: 0.006
+    gas_station: 0.011
+    radar_dome: 0.005
+    missile_silo: 0.004
+    convoy_wreck: 0.009
+
+# Visual Interface, HUD & World Effects (Every toggle can be disabled for low-spec hardware)
+ui:
+  # Open interactive chest GUI when running /clan without arguments
+  gui-enabled: true
+  # Show live war BossBar to participating clan members
+  bossbar-war: true
+  # Show ActionBar when crossing clan territory borders
+  actionbar-territory: true
+  # Show screen Titles for wars, level ups, upkeep expiration and Dragon Egg events
+  titles: true
+  # Spawn floating TextDisplay holograms above Clan Chests
+  holograms: true
+  particles:
+    enabled: true
+    # Density factor (0.1 - 1.0). Lower values reduce packet count on Raspberry Pi
+    density: 0.5
+    # Maximum radius in blocks to render territory border particles
+    view-distance: 48
+  # Configurable sound effects (set sound: "none" to disable an event sound)
+  sounds:
+    war-start: { sound: "EVENT_RAID_HORN", volume: 1.0, pitch: 1.0 }
+    war-end: { sound: "UI_TOAST_CHALLENGE_COMPLETE", volume: 0.9, pitch: 1.0 }
+    war-defeat: { sound: "ENTITY_WITHER_DEATH", volume: 0.5, pitch: 1.0 }
+    war-kill: { sound: "ENTITY_EXPERIENCE_ORB_PICKUP", volume: 0.8, pitch: 1.2 }
+    territory-enter: { sound: "BLOCK_NOTE_BLOCK_HAT", volume: 0.4, pitch: 1.4 }
+    tp-tick: { sound: "BLOCK_NOTE_BLOCK_BIT", volume: 0.4, pitch: 1.2 }
+    tp-done: { sound: "ENTITY_ENDERMAN_TELEPORT", volume: 0.9, pitch: 1.0 }
+    upkeep-warn: { sound: "BLOCK_BELL_USE", volume: 0.8, pitch: 0.9 }
+    level-up: { sound: "UI_TOAST_CHALLENGE_COMPLETE", volume: 1.0, pitch: 1.1 }
+    dragon-egg: { sound: "ENTITY_ENDER_DRAGON_GROWL", volume: 0.8, pitch: 1.0 }
+    c4-beep: { sound: "BLOCK_NOTE_BLOCK_PLING", volume: 0.9, pitch: 1.0 }
+    c4-plant: { sound: "BLOCK_ANVIL_PLACE", volume: 0.5, pitch: 1.4 }
+    keycard-unlock: { sound: "BLOCK_IRON_DOOR_OPEN", volume: 0.8, pitch: 1.3 }
+    radar-ping: { sound: "BLOCK_BEACON_ACTIVATE", volume: 0.8, pitch: 1.5 }
+    lock-click: { sound: "BLOCK_IRON_TRAPDOOR_CLOSE", volume: 0.7, pitch: 1.3 }
+    error: { sound: "ENTITY_VILLAGER_NO", volume: 0.6, pitch: 1.0 }
+    gui-click: { sound: "UI_BUTTON_CLICK", volume: 0.4, pitch: 1.2 }
+    gui-confirm: { sound: "ENTITY_EXPERIENCE_ORB_PICKUP", volume: 0.7, pitch: 1.3 }
+  # Semantic "Rust & Neon" color palette
+  palette:
+    rust: "#C0582B"
+    metal: "#8A8D91"
+    rad: "#9BE15D"
+    warn: "#F2B233"
+    blood: "#B3261E"
+    relic: "#B57EDC"
+    money: "#E8C547"
+
+# Official Resource Pack (Optional by default — zero missing textures for vanilla clients)
+resource-pack:
+  # Set to true once you upload build/libs/rustcraft-plus-rp-1.2.0.zip to an HTTPS URL (e.g. GitHub Releases)
+  enabled: false
+  # false = optional with full vanilla fallback; true = kicks players who decline
+  required: false
+  # Direct HTTPS download link to rustcraft-plus-rp-1.2.0.zip
+  url: ""
+  # 40-char SHA-1 checksum from build/libs/rustcraft-plus-rp-1.2.0.sha1
+  sha1: ""
+  prompt: "<rust><bold>RustCraft+</bold></rust> <metal>· Descarga las texturas de C4, cajas militares, Tool Cupboard 3D y sonidos de raid (opcional).</metal>"
+  # Render 3D ItemDisplay models on Clan Chests, Structure Loot Crates & Planted C4 (RP players only)
+  custom-block-models: true
+  # Play custom rustcraft:* Ogg sounds for RP players (vanilla sound fallback for others)
+  custom-sounds: true
+  # Render 16x16 bitmap font icons in HUD for RP players (Unicode fallback for others)
+  custom-font-icons: true
 
 # Dynmap Live Map Integration
 dynmap:
@@ -112,8 +192,35 @@ dynmap:
   enabled: true
   layer-name: "Territorios de Clanes"
   fill-opacity: 0.35
+  show-structures: true
 
-# Anonymous Metrics (bStats)
+# Clan Shop (Dynamic Resource Market persisted in SQLite + Level-Gated Tactical Armory)
+shop:
+  market:
+    min-multiplier: 0.5
+    max-multiplier: 2.0
+    sensitivity: 50.0
+    resources:
+      IRON_INGOT: { buy: 12.0, sell: 6.0 }
+      GOLD_INGOT: { buy: 25.0, sell: 12.0 }
+      DIAMOND: { buy: 120.0, sell: 60.0 }
+      EMERALD: { buy: 35.0, sell: 18.0 }
+      OAK_LOG: { buy: 4.0, sell: 2.0 }
+      COBBLESTONE: { buy: 2.0, sell: 1.0 }
+      GUNPOWDER: { buy: 18.0, sell: 9.0 }
+      BREAD: { buy: 5.0, sell: 2.0 }
+  armory:
+    lock: { enabled: true, price: 150.0, min-level: 1 }
+    hammer: { enabled: true, price: 200.0, min-level: 1 }
+    syringe: { enabled: true, price: 250.0, min-level: 1 }
+    key: { enabled: true, price: 450.0, min-level: 2 }
+    landmine: { enabled: true, price: 400.0, min-level: 2 }
+    banner: { enabled: true, price: 900.0, min-level: 2 }
+    radar: { enabled: true, price: 750.0, min-level: 2 }
+    c4: { enabled: true, price: 1200.0, min-level: 3 }
+    flare: { enabled: true, price: 1500.0, min-level: 3 }
+
+# Local Diagnostics & Runtime Stats (/rustcraft stats — zero external network calls)
 metrics:
-  # Opt-in to anonymous performance and version metrics
+  # Log local server health summary on startup
   enabled: false

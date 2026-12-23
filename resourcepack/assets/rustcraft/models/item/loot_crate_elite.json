@@ -1,0 +1,50 @@
+{
+  "textures": {
+    "side": "rustcraft:block/elite_crate_side",
+    "top": "rustcraft:block/elite_crate_top",
+    "particle": "rustcraft:block/elite_crate_side"
+  },
+  "elements": [
+    {
+      "from": [0, 0, 0],
+      "to": [16, 15, 16],
+      "faces": {
+        "north": {"uv": [0, 1, 16, 16], "texture": "#side"},
+        "south": {"uv": [0, 1, 16, 16], "texture": "#side"},
+        "east":  {"uv": [0, 1, 16, 16], "texture": "#side"},
+        "west":  {"uv": [0, 1, 16, 16], "texture": "#side"},
+        "up":    {"uv": [0, 0, 16, 16], "texture": "#top"},
+        "down":  {"uv": [0, 0, 16, 16], "texture": "#top"}
+      }
+    },
+    {
+      "from": [1, 15, 1],
+      "to": [15, 17, 15],
+      "faces": {
+        "north": {"uv": [1, 0, 15, 2], "texture": "#side"},
+        "south": {"uv": [1, 0, 15, 2], "texture": "#side"},
+        "east":  {"uv": [1, 0, 15, 2], "texture": "#side"},
+        "west":  {"uv": [1, 0, 15, 2], "texture": "#side"},
+        "up":    {"uv": [1, 1, 15, 15], "texture": "#top"}
+      }
+    },
+    {
+      "from": [5, 17, 5],
+      "to": [11, 18, 11],
+      "faces": {
+        "north": {"uv": [5, 5, 11, 6], "texture": "#top"},
+        "south": {"uv": [5, 5, 11, 6], "texture": "#top"},
+        "east":  {"uv": [5, 5, 11, 6], "texture": "#top"},
+        "west":  {"uv": [5, 5, 11, 6], "texture": "#top"},
+        "up":    {"uv": [5, 5, 11, 11], "texture": "#top"}
+      }
+    }
+  ],
+  "display": {
+    "fixed": {
+      "rotation": [0, 0, 0],
+      "translation": [0, 0, 0],
+      "scale": [1.0, 1.0, 1.0]
+    }
+  }
+}

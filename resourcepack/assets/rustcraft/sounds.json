@@ -1,0 +1,56 @@
+{
+  "raid.siren": {
+    "subtitle": "RustCraft+: Raid Siren",
+    "sounds": [
+      {
+        "name": "rustcraft:raid_siren",
+        "stream": false
+      }
+    ]
+  },
+  "c4.beep": {
+    "subtitle": "RustCraft+: C4 Beep",
+    "sounds": [
+      {
+        "name": "rustcraft:c4_beep",
+        "stream": false
+      }
+    ]
+  },
+  "c4.plant": {
+    "subtitle": "RustCraft+: C4 Armed",
+    "sounds": [
+      {
+        "name": "rustcraft:c4_plant",
+        "stream": false
+      }
+    ]
+  },
+  "keycard.unlock": {
+    "subtitle": "RustCraft+: Military Crate Unlocked",
+    "sounds": [
+      {
+        "name": "rustcraft:keycard_unlock",
+        "stream": false
+      }
+    ]
+  },
+  "radar.ping": {
+    "subtitle": "RustCraft+: Raid Radar Ping",
+    "sounds": [
+      {
+        "name": "rustcraft:radar_ping",
+        "stream": false
+      }
+    ]
+  },
+  "lock.click": {
+    "subtitle": "RustCraft+: Padlock Click",
+    "sounds": [
+      {
+        "name": "rustcraft:lock_click",
+        "stream": false
+      }
+    ]
+  }
+}

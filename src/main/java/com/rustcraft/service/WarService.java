@@ -2,10 +2,13 @@ package com.rustcraft.service;
 
 import com.rustcraft.domain.model.Clan;
 import com.rustcraft.domain.model.ClanMember;
+import com.rustcraft.domain.model.ClanPermission;
 import com.rustcraft.domain.model.ClanRole;
 import com.rustcraft.domain.model.ClanWar;
 import com.rustcraft.domain.model.Territory;
 import com.rustcraft.storage.SqliteClanRepository;
+import com.rustcraft.ui.HudService;
+import com.rustcraft.ui.WorldEffectsService;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -24,6 +27,9 @@ public class WarService {
     private final SqliteClanRepository repository;
     private final Logger logger;
     private EconomyService economyService;
+    private ClanProgressionService progressionService;
+    private HudService hudService;
+    private WorldEffectsService worldEffectsService;
 
     private final Map<UUID, ClanWar> activeWars = new ConcurrentHashMap<>();
     private final Map<UUID, UUID> clanToActiveWar = new ConcurrentHashMap<>();
@@ -40,6 +46,18 @@ public class WarService {
 
     public void setEconomyService(EconomyService economyService) {
         this.economyService = economyService;
+    }
+
+    public void setProgressionService(ClanProgressionService progressionService) {
+        this.progressionService = progressionService;
+    }
+
+    public void setHudService(HudService hudService) {
+        this.hudService = hudService;
+    }
+
+    public void setWorldEffectsService(WorldEffectsService worldEffectsService) {
+        this.worldEffectsService = worldEffectsService;
     }
 
     public void initialize() {
@@ -97,8 +115,7 @@ public class WarService {
             return false;
         }
 
-        ClanMember leaderMember = attacker.getMember(leader.getUniqueId());
-        if (leaderMember == null || leaderMember.getRole() != ClanRole.LEADER) {
+        if (!attacker.hasPermission(leader.getUniqueId(), ClanPermission.DECLARE_WAR)) {
             localizationService.sendMessage(leader, "no-permission");
             return false;
         }
@@ -149,9 +166,20 @@ public class WarService {
 
         repository.saveWar(war);
 
-        // Global announcement
+        // Global announcement + HUD & world visual refresh
         for (Player p : Bukkit.getOnlinePlayers()) {
             localizationService.sendMessage(p, "war-declared", "{ATTACKER}", attacker.getName(), "{DEFENDER}", defender.getName());
+        }
+        if (hudService != null) {
+            hudService.onWarStarted(attacker, defender, war);
+        }
+        if (worldEffectsService != null) {
+            worldEffectsService.updateHologram(attacker);
+            worldEffectsService.updateHologram(defender);
+        }
+        if (clanService.getDynmapHook() != null) {
+            clanService.getDynmapHook().updateTerritory(attacker);
+            clanService.getDynmapHook().updateTerritory(defender);
         }
 
         return true;
@@ -224,8 +252,12 @@ public class WarService {
             repository.saveWar(war);
 
             if (economyService != null) {
-                economyService.rewardWarKill(killerClan);
-                economyService.claimBounty(killer, victim);
+                double mult = progressionService != null ? progressionService.getWarBonusMultiplier(killerClan) : 1.0;
+                economyService.rewardWarKill(killerClan, mult);
+            }
+            if (progressionService != null) {
+                long killXp = Math.round(15.0 * progressionService.getWarBonusMultiplier(killerClan));
+                progressionService.awardXp(killerClan, killXp, "War Kill");
             }
 
             clanService.broadcastToClan(killerClan, "war-kill-broadcast",
@@ -242,6 +274,9 @@ public class WarService {
                     "{VICTIM_TAG}", victimClan.getTag(),
                     "{ATK_KILLS}", String.valueOf(war.getAttackerKills()),
                     "{DEF_KILLS}", String.valueOf(war.getDefenderKills()));
+            if (hudService != null) {
+                hudService.onWarKill(killer, victim, war);
+            }
         }
     }
 
@@ -266,15 +301,30 @@ public class WarService {
         Clan opponent = clanService.getClanById(opponentId);
         if (opponent != null) {
             opponent.setWarWins(opponent.getWarWins() + 1);
-            opponent.setLevel(opponent.getLevel() + 1);
-            updateTerritoryRadius(opponent);
-            repository.saveClan(opponent);
+            opponent.addPoints(1);
+            if (progressionService != null) {
+                long winXp = Math.round(100.0 * progressionService.getWarBonusMultiplier(opponent));
+                progressionService.awardXp(opponent, winXp, "War Victory");
+            } else {
+                opponent.setLevel(opponent.getLevel() + 1);
+                updateTerritoryRadius(opponent);
+                repository.saveClan(opponent);
+            }
 
             for (Player p : Bukkit.getOnlinePlayers()) {
                 localizationService.sendMessage(p, "war-ended",
                         "{CLAN1}", disbandedClan.getName(),
                         "{CLAN2}", opponent.getName(),
                         "{WINNER}", opponent.getName());
+            }
+            if (hudService != null) {
+                hudService.onWarEnded(disbandedClan, opponent, opponent, war);
+            }
+            if (worldEffectsService != null) {
+                worldEffectsService.updateHologram(opponent);
+            }
+            if (clanService.getDynmapHook() != null) {
+                clanService.getDynmapHook().updateTerritory(opponent);
             }
         }
     }
@@ -304,18 +354,23 @@ public class WarService {
                 economyService.transferWarPlunder(winner, loser);
             }
 
-            // Winner levels up
+            // Progressive XP leveling: 1st win lifts Lv1 -> Lv2 (100 XP), higher levels need increasingly more XP
             winner.setWarWins(winner.getWarWins() + 1);
-            winner.setLevel(winner.getLevel() + 1);
-            updateTerritoryRadius(winner);
-
-            // Loser levels down (min Level 1)
+            winner.addPoints(1);
             loser.setWarLosses(loser.getWarLosses() + 1);
-            loser.setLevel(Math.max(1, loser.getLevel() - 1));
-            updateTerritoryRadius(loser);
 
-            repository.saveClan(winner);
-            repository.saveClan(loser);
+            if (progressionService != null) {
+                long winXp = Math.round(100.0 * progressionService.getWarBonusMultiplier(winner));
+                progressionService.awardXp(winner, winXp, "War Victory");
+                progressionService.penalizeXp(loser, 40L);
+            } else {
+                winner.setLevel(winner.getLevel() + 1);
+                updateTerritoryRadius(winner);
+                loser.setLevel(Math.max(1, loser.getLevel() - 1));
+                updateTerritoryRadius(loser);
+                repository.saveClan(winner);
+                repository.saveClan(loser);
+            }
 
             // Announce globally
             for (Player p : Bukkit.getOnlinePlayers()) {
@@ -323,6 +378,9 @@ public class WarService {
                         "{CLAN1}", attacker.getName(),
                         "{CLAN2}", defender.getName(),
                         "{WINNER}", winner.getName());
+            }
+            if (hudService != null) {
+                hudService.onWarEnded(attacker, defender, winner, war);
             }
         } else {
             // Draw
@@ -332,6 +390,17 @@ public class WarService {
                         "{CLAN2}", defender.getName(),
                         "{WINNER}", localizationService.getRaw("war-draw"));
             }
+            if (hudService != null) {
+                hudService.onWarEnded(attacker, defender, null, war);
+            }
+        }
+        if (worldEffectsService != null) {
+            worldEffectsService.updateHologram(attacker);
+            worldEffectsService.updateHologram(defender);
+        }
+        if (clanService.getDynmapHook() != null) {
+            clanService.getDynmapHook().updateTerritory(attacker);
+            clanService.getDynmapHook().updateTerritory(defender);
         }
     }
 
@@ -340,6 +409,7 @@ public class WarService {
         if (t != null) {
             int newRadius = configService.getRadiusForLevel(clan.getLevel());
             t.setRadius(newRadius);
+            clanService.refreshTerritoryIndex(clan);
             repository.saveTerritory(t);
         }
     }
