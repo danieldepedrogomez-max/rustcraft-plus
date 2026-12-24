@@ -125,6 +125,15 @@ public class SpecialItemService implements Listener {
                     p.removePotionEffect(PotionEffectType.WITHER);
                     p.addPotionEffect(new PotionEffect(PotionEffectType.NIGHT_VISION, 260, 0, true, false, false));
                 }
+                // Full Hazmat Suit 4/4 bonus: Speed I + Fire Resistance
+                if (hasFullSet(p, "HAZMAT_MASK", "HAZMAT_CHESTPLATE", "HAZMAT_LEGGINGS", "HAZMAT_BOOTS")) {
+                    p.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 70, 0, true, false, true));
+                    p.addPotionEffect(new PotionEffect(PotionEffectType.FIRE_RESISTANCE, 70, 0, true, false, true));
+                }
+                // Full Scrap Armor 4/4 bonus: Resistance I
+                if (hasFullSet(p, "SCRAP_HELMET", "SCRAP_CHESTPLATE", "SCRAP_LEGGINGS", "SCRAP_BOOTS")) {
+                    p.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, 70, 0, true, false, true));
+                }
             }
         }, 40L, 40L);
     }
@@ -592,15 +601,61 @@ public class SpecialItemService implements Listener {
         return item;
     }
 
+    private boolean hasFullSet(Player p, String helm, String chest, String legs, String boots) {
+        return helm.equals(getSpecialId(p.getInventory().getHelmet()))
+                && chest.equals(getSpecialId(p.getInventory().getChestplate()))
+                && legs.equals(getSpecialId(p.getInventory().getLeggings()))
+                && boots.equals(getSpecialId(p.getInventory().getBoots()));
+    }
+
+    private void applyArmorAsset(ItemMeta meta, String assetName, org.bukkit.inventory.EquipmentSlot slot) {
+        org.bukkit.inventory.meta.components.EquippableComponent eq = meta.getEquippable();
+        eq.setSlot(slot);
+        eq.setModel(new NamespacedKey("rustcraft", assetName));
+        meta.setEquippable(eq);
+    }
+
     // 17. HAZMAT MASK (Phase 5)
     public ItemStack createHazmatMask() {
         ItemStack item = new ItemStack(Material.CHAINMAIL_HELMET, 1);
         ItemMeta meta = item.getItemMeta();
         String shortId = stampSpecialMeta(meta, "HAZMAT_MASK");
+        applyArmorAsset(meta, "hazmat", org.bukkit.inventory.EquipmentSlot.HEAD);
         meta.displayName(styled("<rad><bold>☣ Máscara Hazmat</bold></rad>"));
         meta.lore(List.of(
-                styled("<metal>Tipo:</metal> <rad>Protección Química (Casco)</rad>"),
+                styled("<metal>Set:</metal> <rad>Traje Hazmat (Casco)</rad>"),
                 styled("<metal>Pasiva:</metal> <white>Inmunidad a Veneno y Wither + Visión Nocturna</white>"),
+                styled("<metal>Set 4/4:</metal> <warn>Velocidad I + Resistencia al Fuego</warn>"),
+                styled("<dark_gray>ID #" + shortId + " · Fase 5</dark_gray>")
+        ));
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    public ItemStack createHazmatPiece(String id, Material mat, org.bukkit.inventory.EquipmentSlot slot, String title) {
+        ItemStack item = new ItemStack(mat, 1);
+        ItemMeta meta = item.getItemMeta();
+        String shortId = stampSpecialMeta(meta, id);
+        applyArmorAsset(meta, "hazmat", slot);
+        meta.displayName(styled("<rad><bold>☣ " + title + "</bold></rad>"));
+        meta.lore(List.of(
+                styled("<metal>Set:</metal> <rad>Traje Hazmat</rad>"),
+                styled("<metal>Set 4/4:</metal> <warn>Velocidad I + Resistencia al Fuego</warn>"),
+                styled("<dark_gray>ID #" + shortId + " · Fase 5</dark_gray>")
+        ));
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    public ItemStack createScrapPiece(String id, Material mat, org.bukkit.inventory.EquipmentSlot slot, String title) {
+        ItemStack item = new ItemStack(mat, 1);
+        ItemMeta meta = item.getItemMeta();
+        String shortId = stampSpecialMeta(meta, id);
+        applyArmorAsset(meta, "scrap", slot);
+        meta.displayName(styled("<rust><bold>🛡 " + title + "</bold></rust>"));
+        meta.lore(List.of(
+                styled("<metal>Set:</metal> <rust>Armadura de Chatarra Pesada</rust>"),
+                styled("<metal>Set 4/4:</metal> <warn>Resistencia I pasiva en PvP/raids</warn>"),
                 styled("<dark_gray>ID #" + shortId + " · Fase 5</dark_gray>")
         ));
         item.setItemMeta(meta);
@@ -626,6 +681,13 @@ public class SpecialItemService implements Listener {
             case "FLAMETHROWER", "TORCH" -> createFlamethrower();
             case "SHIELD", "RIOT_SHIELD" -> createRiotShield();
             case "HAZMAT", "HAZMAT_MASK" -> createHazmatMask();
+            case "HAZMAT_CHEST", "HAZMAT_CHESTPLATE" -> createHazmatPiece("HAZMAT_CHESTPLATE", Material.CHAINMAIL_CHESTPLATE, org.bukkit.inventory.EquipmentSlot.CHEST, "Peto Hazmat");
+            case "HAZMAT_LEGS", "HAZMAT_LEGGINGS" -> createHazmatPiece("HAZMAT_LEGGINGS", Material.CHAINMAIL_LEGGINGS, org.bukkit.inventory.EquipmentSlot.LEGS, "Pantalones Hazmat");
+            case "HAZMAT_BOOTS" -> createHazmatPiece("HAZMAT_BOOTS", Material.CHAINMAIL_BOOTS, org.bukkit.inventory.EquipmentSlot.FEET, "Botas Hazmat");
+            case "SCRAP_HELMET" -> createScrapPiece("SCRAP_HELMET", Material.IRON_HELMET, org.bukkit.inventory.EquipmentSlot.HEAD, "Casco de Chatarra");
+            case "SCRAP_CHEST", "SCRAP_CHESTPLATE" -> createScrapPiece("SCRAP_CHESTPLATE", Material.IRON_CHESTPLATE, org.bukkit.inventory.EquipmentSlot.CHEST, "Pechera de Chatarra");
+            case "SCRAP_LEGS", "SCRAP_LEGGINGS" -> createScrapPiece("SCRAP_LEGGINGS", Material.IRON_LEGGINGS, org.bukkit.inventory.EquipmentSlot.LEGS, "Grebas de Chatarra");
+            case "SCRAP_BOOTS" -> createScrapPiece("SCRAP_BOOTS", Material.IRON_BOOTS, org.bukkit.inventory.EquipmentSlot.FEET, "Botas de Chatarra");
             default -> null;
         };
     }

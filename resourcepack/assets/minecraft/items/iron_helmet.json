@@ -1,0 +1,19 @@
+{
+    "model":  {
+                  "entries":  [
+                                  {
+                                      "model":  {
+                                                    "model":  "rustcraft:item/scrap_helmet",
+                                                    "type":  "minecraft:model"
+                                                },
+                                      "threshold":  1021
+                                  }
+                              ],
+                  "property":  "minecraft:custom_model_data",
+                  "fallback":  {
+                                   "model":  "minecraft:item/iron_helmet",
+                                   "type":  "minecraft:model"
+                               },
+                  "type":  "minecraft:range_dispatch"
+              }
+}

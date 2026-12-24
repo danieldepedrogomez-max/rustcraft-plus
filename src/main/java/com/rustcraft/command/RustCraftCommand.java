@@ -25,7 +25,9 @@ public class RustCraftCommand implements CommandExecutor, TabCompleter {
     private static final List<String> SPECIAL_ITEMS = List.of(
             "c4", "key", "banner", "berserk", "core",
             "syringe", "flare", "landmine", "radar", "hammer", "lock",
-            "cleaver", "blade", "crossbow", "flamethrower", "shield", "hazmat"
+            "cleaver", "blade", "crossbow", "flamethrower", "shield",
+            "hazmat", "hazmat_chest", "hazmat_legs", "hazmat_boots",
+            "scrap_helmet", "scrap_chest", "scrap_legs", "scrap_boots"
     );
 
     private final JavaPlugin plugin;

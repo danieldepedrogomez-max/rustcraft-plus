@@ -1,0 +1,6 @@
+{
+    "textures":  {
+                     "layer0":  "rustcraft:item/scrap_chestplate"
+                 },
+    "parent":  "minecraft:item/generated"
+}

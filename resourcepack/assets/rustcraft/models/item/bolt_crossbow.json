@@ -1,6 +1,70 @@
 {
-    "textures":  {
-                     "layer0":  "rustcraft:item/bolt_crossbow"
-                 },
-    "parent":  "minecraft:item/handheld"
+  "credit": "RustCraft+ 3D Weapon Model (Blockbench ready)",
+  "textures": {
+    "0": "rustcraft:item/bolt_crossbow",
+    "particle": "rustcraft:item/bolt_crossbow"
+  },
+  "elements": [
+    {
+      "name": "stock",
+      "from": [7.0, 6.2, 3.0],
+      "to": [9.0, 8.2, 14.5],
+      "faces": {
+        "north": {"uv": [6, 5, 10, 8], "texture": "#0"},
+        "east":  {"uv": [6, 5, 10, 8], "texture": "#0"},
+        "south": {"uv": [6, 5, 10, 8], "texture": "#0"},
+        "west":  {"uv": [6, 5, 10, 8], "texture": "#0"},
+        "up":    {"uv": [6, 5, 10, 8], "texture": "#0"},
+        "down":  {"uv": [6, 5, 10, 8], "texture": "#0"}
+      }
+    },
+    {
+      "name": "prod_limbs",
+      "from": [1.5, 6.9, 3.2],
+      "to": [14.5, 8.0, 4.8],
+      "faces": {
+        "north": {"uv": [1, 6, 15, 8], "texture": "#0"},
+        "east":  {"uv": [1, 6, 4, 8],  "texture": "#0"},
+        "south": {"uv": [1, 6, 15, 8], "texture": "#0"},
+        "west":  {"uv": [12, 6, 15, 8], "texture": "#0"},
+        "up":    {"uv": [1, 6, 15, 8], "texture": "#0"},
+        "down":  {"uv": [1, 6, 15, 8], "texture": "#0"}
+      }
+    },
+    {
+      "name": "grip",
+      "from": [7.3, 2.5, 10.2],
+      "to": [8.7, 6.4, 12.0],
+      "faces": {
+        "north": {"uv": [6, 9, 10, 12], "texture": "#0"},
+        "east":  {"uv": [6, 9, 10, 12], "texture": "#0"},
+        "south": {"uv": [6, 9, 10, 12], "texture": "#0"},
+        "west":  {"uv": [6, 9, 10, 12], "texture": "#0"},
+        "up":    {"uv": [6, 9, 10, 12], "texture": "#0"},
+        "down":  {"uv": [6, 9, 10, 12], "texture": "#0"}
+      }
+    },
+    {
+      "name": "rail_sight",
+      "from": [7.4, 8.2, 4.2],
+      "to": [8.6, 9.0, 10.0],
+      "faces": {
+        "north": {"uv": [6, 2, 10, 5], "texture": "#0"},
+        "east":  {"uv": [6, 2, 10, 5], "texture": "#0"},
+        "south": {"uv": [6, 2, 10, 5], "texture": "#0"},
+        "west":  {"uv": [6, 2, 10, 5], "texture": "#0"},
+        "up":    {"uv": [6, 2, 10, 5], "texture": "#0"},
+        "down":  {"uv": [6, 2, 10, 5], "texture": "#0"}
+      }
+    }
+  ],
+  "display": {
+    "thirdperson_righthand": {"rotation": [-80, 0, 0], "translation": [0, 1.5, 1.0], "scale": [0.9, 0.9, 0.9]},
+    "thirdperson_lefthand":  {"rotation": [-80, 0, 0], "translation": [0, 1.5, 1.0], "scale": [0.9, 0.9, 0.9]},
+    "firstperson_righthand": {"rotation": [0, -10, 0], "translation": [1.5, 1.8, -0.5], "scale": [0.85, 0.85, 0.85]},
+    "firstperson_lefthand":  {"rotation": [0, 10, 0], "translation": [1.5, 1.8, -0.5], "scale": [0.85, 0.85, 0.85]},
+    "gui":    {"rotation": [30, 135, 0], "translation": [0, 0, 0], "scale": [0.85, 0.85, 0.85]},
+    "ground": {"rotation": [0, 0, 0], "translation": [0, 2, 0], "scale": [0.6, 0.6, 0.6]},
+    "fixed":  {"rotation": [0, 180, 0], "translation": [0, 0, 0], "scale": [0.9, 0.9, 0.9]}
+  }
 }

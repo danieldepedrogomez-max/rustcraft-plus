@@ -15,7 +15,7 @@ class CustomModelIdsTest {
         List<Integer> ids = CustomModelIds.allModelIds();
         Set<Integer> unique = new HashSet<>(ids);
 
-        assertThat(ids).hasSize(27);
+        assertThat(ids).hasSize(34);
         assertThat(unique).as("No overlapping CustomModelData IDs allowed").hasSameSizeAs(ids);
         assertThat(ids).allMatch(id -> id > 0);
     }
@@ -39,6 +39,13 @@ class CustomModelIdsTest {
         assertThat(CustomModelIds.cmdForSpecialId("FLAMETHROWER")).isEqualTo(CustomModelIds.FLAMETHROWER);
         assertThat(CustomModelIds.cmdForSpecialId("RIOT_SHIELD")).isEqualTo(CustomModelIds.RIOT_SHIELD);
         assertThat(CustomModelIds.cmdForSpecialId("HAZMAT_MASK")).isEqualTo(CustomModelIds.HAZMAT_MASK);
+        assertThat(CustomModelIds.cmdForSpecialId("HAZMAT_CHESTPLATE")).isEqualTo(CustomModelIds.HAZMAT_CHESTPLATE);
+        assertThat(CustomModelIds.cmdForSpecialId("HAZMAT_LEGGINGS")).isEqualTo(CustomModelIds.HAZMAT_LEGGINGS);
+        assertThat(CustomModelIds.cmdForSpecialId("HAZMAT_BOOTS")).isEqualTo(CustomModelIds.HAZMAT_BOOTS);
+        assertThat(CustomModelIds.cmdForSpecialId("SCRAP_HELMET")).isEqualTo(CustomModelIds.SCRAP_HELMET);
+        assertThat(CustomModelIds.cmdForSpecialId("SCRAP_CHESTPLATE")).isEqualTo(CustomModelIds.SCRAP_CHESTPLATE);
+        assertThat(CustomModelIds.cmdForSpecialId("SCRAP_LEGGINGS")).isEqualTo(CustomModelIds.SCRAP_LEGGINGS);
+        assertThat(CustomModelIds.cmdForSpecialId("SCRAP_BOOTS")).isEqualTo(CustomModelIds.SCRAP_BOOTS);
         assertThat(CustomModelIds.cmdForSpecialId("UNKNOWN")).isNull();
         assertThat(CustomModelIds.cmdForSpecialId(null)).isNull();
     }

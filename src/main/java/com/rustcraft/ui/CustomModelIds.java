@@ -32,6 +32,15 @@ public final class CustomModelIds {
     public static final int RIOT_SHIELD     = 1016; // Material.SHIELD
     public static final int HAZMAT_MASK     = 1017; // Material.CHAINMAIL_HELMET
 
+    // Custom Armor Sets (equippable asset_id -> assets/rustcraft/equipment/*.json)
+    public static final int HAZMAT_CHESTPLATE = 1018; // Material.CHAINMAIL_CHESTPLATE
+    public static final int HAZMAT_LEGGINGS   = 1019; // Material.CHAINMAIL_LEGGINGS
+    public static final int HAZMAT_BOOTS      = 1020; // Material.CHAINMAIL_BOOTS
+    public static final int SCRAP_HELMET      = 1021; // Material.IRON_HELMET
+    public static final int SCRAP_CHESTPLATE  = 1022; // Material.IRON_CHESTPLATE
+    public static final int SCRAP_LEGGINGS    = 1023; // Material.IRON_LEGGINGS
+    public static final int SCRAP_BOOTS       = 1024; // Material.IRON_BOOTS
+
     // 10 3D World Block Visuals (dispatched on Material.PAPER inside per-player ItemDisplays)
     public static final int CLAN_CHEST_PROTECTED = 2001;
     public static final int CLAN_CHEST_EXPIRED   = 2002;
@@ -66,6 +75,8 @@ public final class CustomModelIds {
                 C4_EXPLOSIVE, ADVANCED_KEY, CLAN_BANNER, RELIC_BERSERK, DRAGON_EGG_CORE,
                 MEDICAL_SYRINGE, AIRDROP_FLARE, LANDMINE, RAID_RADAR, CLAN_HAMMER, CLAN_LOCK,
                 RUST_CLEAVER, SCRAP_BLADE, BOLT_CROSSBOW, FLAMETHROWER, RIOT_SHIELD, HAZMAT_MASK,
+                HAZMAT_CHESTPLATE, HAZMAT_LEGGINGS, HAZMAT_BOOTS,
+                SCRAP_HELMET, SCRAP_CHESTPLATE, SCRAP_LEGGINGS, SCRAP_BOOTS,
                 CLAN_CHEST_PROTECTED, CLAN_CHEST_EXPIRED, CLAN_CHEST_DRAGON,
                 LOOT_CRATE_MILITARY, LOOT_CRATE_COMMON, C4_PLANTED, PADLOCK_3D, LANDMINE_3D,
                 LOOT_CRATE_MEDICAL, LOOT_CRATE_ELITE
@@ -92,6 +103,13 @@ public final class CustomModelIds {
             case "FLAMETHROWER", "TORCH" -> FLAMETHROWER;
             case "SHIELD", "RIOT_SHIELD" -> RIOT_SHIELD;
             case "HAZMAT", "HAZMAT_MASK" -> HAZMAT_MASK;
+            case "HAZMAT_CHEST", "HAZMAT_CHESTPLATE" -> HAZMAT_CHESTPLATE;
+            case "HAZMAT_LEGS", "HAZMAT_LEGGINGS" -> HAZMAT_LEGGINGS;
+            case "HAZMAT_BOOTS" -> HAZMAT_BOOTS;
+            case "SCRAP_HELMET" -> SCRAP_HELMET;
+            case "SCRAP_CHEST", "SCRAP_CHESTPLATE" -> SCRAP_CHESTPLATE;
+            case "SCRAP_LEGS", "SCRAP_LEGGINGS" -> SCRAP_LEGGINGS;
+            case "SCRAP_BOOTS" -> SCRAP_BOOTS;
             default -> null;
         };
     }
