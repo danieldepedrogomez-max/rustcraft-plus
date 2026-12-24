@@ -120,6 +120,11 @@ public class SpecialItemService implements Listener {
                     p.addPotionEffect(new PotionEffect(PotionEffectType.STRENGTH, 70, 1, true, false, true));
                     p.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 70, 0, true, false, true));
                 }
+                if ("HAZMAT_MASK".equals(getSpecialId(p.getInventory().getHelmet()))) {
+                    p.removePotionEffect(PotionEffectType.POISON);
+                    p.removePotionEffect(PotionEffectType.WITHER);
+                    p.addPotionEffect(new PotionEffect(PotionEffectType.NIGHT_VISION, 260, 0, true, false, false));
+                }
             }
         }, 40L, 40L);
     }
@@ -170,6 +175,21 @@ public class SpecialItemService implements Listener {
         addRecipe("craft_dragon_core", createDragonEggCore(),
                 new String[]{"OEO", "EHE", "ONO"},
                 Map.of('O', Material.OBSIDIAN, 'E', Material.ENDER_EYE, 'H', Material.HEART_OF_THE_SEA, 'N', Material.NETHER_STAR));
+
+        // 8. Rust Cleaver (RUST_CLEAVER — Phase 5 heavy axe)
+        addRecipe("craft_rust_cleaver", createRustCleaver(),
+                new String[]{"IC ", "IS ", " S "},
+                Map.of('I', Material.IRON_BLOCK, 'C', Material.COPPER_INGOT, 'S', Material.STICK));
+
+        // 9. Scrap Blade (SCRAP_BLADE — Phase 5 fast machete)
+        addRecipe("craft_scrap_blade", createScrapBlade(),
+                new String[]{"  I", " CI", "S  "},
+                Map.of('I', Material.IRON_INGOT, 'C', Material.COPPER_INGOT, 'S', Material.STICK));
+
+        // 10. Riot Shield (RIOT_SHIELD — Phase 5 armored shield)
+        addRecipe("craft_riot_shield", createRiotShield(),
+                new String[]{"IGI", "ISI", " I "},
+                Map.of('I', Material.IRON_INGOT, 'G', Material.GLASS_PANE, 'S', Material.SHIELD));
     }
 
     private void addRecipe(String keyName, ItemStack result, String[] shape, Map<Character, Material> ingredients) {
@@ -491,6 +511,102 @@ public class SpecialItemService implements Listener {
         return item;
     }
 
+    // 12. RUST CLEAVER (Phase 5)
+    public ItemStack createRustCleaver() {
+        ItemStack item = new ItemStack(Material.IRON_AXE, 1);
+        ItemMeta meta = item.getItemMeta();
+        String shortId = stampSpecialMeta(meta, "RUST_CLEAVER");
+        meta.displayName(styled("<rust><bold>🪓 Hacha de Chatarra</bold></rust>"));
+        meta.lore(List.of(
+                styled("<metal>Tipo:</metal> <rust>Arma Pesada</rust>"),
+                styled("<metal>Habilidad:</metal> <white>Sangrado/Wither I (3s) al golpear</white>"),
+                styled("<metal>Cooldown:</metal> <warn>10s</warn>"),
+                styled("<dark_gray>ID #" + shortId + " · Fase 5</dark_gray>")
+        ));
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    // 13. SCRAP BLADE (Phase 5)
+    public ItemStack createScrapBlade() {
+        ItemStack item = new ItemStack(Material.IRON_SWORD, 1);
+        ItemMeta meta = item.getItemMeta();
+        String shortId = stampSpecialMeta(meta, "SCRAP_BLADE");
+        meta.displayName(styled("<warn><bold>🗡 Machete Oxidado</bold></warn>"));
+        meta.lore(List.of(
+                styled("<metal>Tipo:</metal> <warn>Arma Rápida</warn>"),
+                styled("<metal>Habilidad:</metal> <white>Lentitud I (2s) al golpear · Velocidad al matar</white>"),
+                styled("<metal>Cooldown:</metal> <warn>8s</warn>"),
+                styled("<dark_gray>ID #" + shortId + " · Fase 5</dark_gray>")
+        ));
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    // 14. BOLT CROSSBOW (Phase 5)
+    public ItemStack createBoltCrossbow() {
+        ItemStack item = new ItemStack(Material.CROSSBOW, 1);
+        ItemMeta meta = item.getItemMeta();
+        String shortId = stampSpecialMeta(meta, "BOLT_CROSSBOW");
+        meta.addEnchant(org.bukkit.enchantments.Enchantment.PIERCING, 2, true);
+        meta.displayName(styled("<rust><bold>🏹 Ballesta de Asedio</bold></rust>"));
+        meta.lore(List.of(
+                styled("<metal>Tipo:</metal> <rust>Arma a Distancia</rust>"),
+                styled("<metal>Habilidad:</metal> <white>Shift+Clic Der. carga virote incendiario</white>"),
+                styled("<metal>Cooldown:</metal> <warn>18s</warn>"),
+                styled("<dark_gray>ID #" + shortId + " · Fase 5</dark_gray>")
+        ));
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    // 15. FLAMETHROWER (Phase 5)
+    public ItemStack createFlamethrower() {
+        ItemStack item = new ItemStack(Material.BLAZE_POWDER, 1);
+        ItemMeta meta = item.getItemMeta();
+        String shortId = stampSpecialMeta(meta, "FLAMETHROWER");
+        meta.displayName(styled("<blood><bold>🔥 Soplete de Asalto</bold></blood>"));
+        meta.lore(List.of(
+                styled("<metal>Tipo:</metal> <blood>Asalto Térmico</blood>"),
+                styled("<metal>Efecto:</metal> <white>Cono de llamas (6m) que quema enemigos</white>"),
+                styled("<metal>Uso:</metal> <warn>Clic derecho (Cooldown 12s · Sin romper bloques)</warn>"),
+                styled("<dark_gray>ID #" + shortId + " · Fase 5</dark_gray>")
+        ));
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    // 16. RIOT SHIELD (Phase 5)
+    public ItemStack createRiotShield() {
+        ItemStack item = new ItemStack(Material.SHIELD, 1);
+        ItemMeta meta = item.getItemMeta();
+        String shortId = stampSpecialMeta(meta, "RIOT_SHIELD");
+        meta.displayName(styled("<metal><bold>🛡 Escudo Antidisturbios</bold></metal>"));
+        meta.lore(List.of(
+                styled("<metal>Tipo:</metal> <metal>Defensa Táctica</metal>"),
+                styled("<metal>Habilidad:</metal> <white>Bloquear un golpe cuerpo a cuerpo empuja al atacante</white>"),
+                styled("<metal>Cooldown:</metal> <warn>6s</warn>"),
+                styled("<dark_gray>ID #" + shortId + " · Fase 5</dark_gray>")
+        ));
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    // 17. HAZMAT MASK (Phase 5)
+    public ItemStack createHazmatMask() {
+        ItemStack item = new ItemStack(Material.CHAINMAIL_HELMET, 1);
+        ItemMeta meta = item.getItemMeta();
+        String shortId = stampSpecialMeta(meta, "HAZMAT_MASK");
+        meta.displayName(styled("<rad><bold>☣ Máscara Hazmat</bold></rad>"));
+        meta.lore(List.of(
+                styled("<metal>Tipo:</metal> <rad>Protección Química (Casco)</rad>"),
+                styled("<metal>Pasiva:</metal> <white>Inmunidad a Veneno y Wither + Visión Nocturna</white>"),
+                styled("<dark_gray>ID #" + shortId + " · Fase 5</dark_gray>")
+        ));
+        item.setItemMeta(meta);
+        return item;
+    }
+
     public ItemStack createByType(String type, String clanName) {
         return switch (type.toUpperCase(Locale.ROOT)) {
             case "C4", "C4_EXPLOSIVE" -> createC4Explosive();
@@ -504,6 +620,12 @@ public class SpecialItemService implements Listener {
             case "RADAR", "RAID_RADAR" -> createRaidRadar();
             case "HAMMER", "CLAN_HAMMER" -> createClanHammer();
             case "LOCK", "CLAN_LOCK", "PADLOCK" -> createClanLock();
+            case "CLEAVER", "RUST_CLEAVER" -> createRustCleaver();
+            case "BLADE", "SCRAP_BLADE" -> createScrapBlade();
+            case "CROSSBOW", "BOLT_CROSSBOW" -> createBoltCrossbow();
+            case "FLAMETHROWER", "TORCH" -> createFlamethrower();
+            case "SHIELD", "RIOT_SHIELD" -> createRiotShield();
+            case "HAZMAT", "HAZMAT_MASK" -> createHazmatMask();
             default -> null;
         };
     }
@@ -719,6 +841,56 @@ public class SpecialItemService implements Listener {
                     item.subtract(1);
                 }
             }
+            case "FLAMETHROWER" -> {
+                if (!rightClickAny) return;
+                event.setCancelled(true);
+                if (!checkCooldown(player, "FLAMETHROWER", 12)) return;
+                Location eye = player.getEyeLocation();
+                org.bukkit.util.Vector dir = eye.getDirection().normalize();
+                for (double d = 1.0; d <= 6.0; d += 0.8) {
+                    Location point = eye.clone().add(dir.clone().multiply(d));
+                    eye.getWorld().spawnParticle(Particle.FLAME, point, 4, 0.25, 0.25, 0.25, 0.02);
+                    eye.getWorld().spawnParticle(Particle.SMOKE, point, 2, 0.2, 0.2, 0.2, 0.01);
+                }
+                Clan ownClan = clanService.getClanByPlayer(player.getUniqueId());
+                for (org.bukkit.entity.Entity e : player.getNearbyEntities(6.5, 4.0, 6.5)) {
+                    if (!(e instanceof org.bukkit.entity.LivingEntity target) || e.equals(player)) continue;
+                    org.bukkit.util.Vector toTarget = target.getLocation().toVector().subtract(player.getLocation().toVector());
+                    if (toTarget.lengthSquared() < 0.01) continue;
+                    if (toTarget.normalize().dot(dir) < 0.55) continue;
+                    if (target instanceof Player tp && ownClan != null && ownClan.isMember(tp.getUniqueId())) continue;
+                    target.setFireTicks(80);
+                    target.damage(4.0, player);
+                }
+                player.getWorld().playSound(player.getLocation(), Sound.ITEM_FIRECHARGE_USE, 1.0f, 0.85f);
+            }
+            case "BOLT_CROSSBOW" -> {
+                if (!rightClickAny || !player.isSneaking()) return;
+                if (!checkCooldown(player, "BOLT_CROSSBOW_LOAD", 18)) return;
+                itemCooldowns.put(player.getUniqueId() + "_INCENDIARY_READY", System.currentTimeMillis() + 30_000L);
+                player.getWorld().playSound(player.getLocation(), Sound.ITEM_CROSSBOW_LOADING_END, 1.0f, 0.9f);
+                player.getWorld().spawnParticle(Particle.FLAME, player.getEyeLocation().add(player.getLocation().getDirection()), 8, 0.15, 0.15, 0.15, 0.02);
+            }
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onBoltCrossbowShoot(org.bukkit.event.entity.EntityShootBowEvent event) {
+        if (!(event.getEntity() instanceof Player shooter)) return;
+        if (!"BOLT_CROSSBOW".equals(getSpecialId(event.getBow()))) return;
+        String readyKey = shooter.getUniqueId() + "_INCENDIARY_READY";
+        Long expires = itemCooldowns.remove(readyKey);
+        if (expires != null && System.currentTimeMillis() <= expires) {
+            event.getProjectile().setFireTicks(120);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onScrapBladeKill(org.bukkit.event.entity.EntityDeathEvent event) {
+        Player killer = event.getEntity().getKiller();
+        if (killer == null) return;
+        if ("SCRAP_BLADE".equals(getSpecialId(killer.getInventory().getItemInMainHand()))) {
+            killer.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 80, 0, true, false, true));
         }
     }
 
@@ -730,9 +902,42 @@ public class SpecialItemService implements Listener {
     public void onBerserkCombat(EntityDamageByEntityEvent event) {
         if (event.getDamager() instanceof Player attacker) {
             checkAndApplyBerserk(attacker);
+            String heldId = getSpecialId(attacker.getInventory().getItemInMainHand());
+            if ("RUST_CLEAVER".equals(heldId) && event.getEntity() instanceof org.bukkit.entity.LivingEntity target) {
+                String key = attacker.getUniqueId() + "_RUST_CLEAVER";
+                long now = System.currentTimeMillis();
+                if (now >= itemCooldowns.getOrDefault(key, 0L)) {
+                    itemCooldowns.put(key, now + 10_000L);
+                    target.addPotionEffect(new PotionEffect(PotionEffectType.WITHER, 60, 0, true, true, true));
+                    attacker.getWorld().playSound(target.getLocation(), Sound.ENTITY_IRON_GOLEM_HURT, 0.8f, 0.7f);
+                }
+            } else if ("SCRAP_BLADE".equals(heldId) && event.getEntity() instanceof org.bukkit.entity.LivingEntity target) {
+                String key = attacker.getUniqueId() + "_SCRAP_BLADE";
+                long now = System.currentTimeMillis();
+                if (now >= itemCooldowns.getOrDefault(key, 0L)) {
+                    itemCooldowns.put(key, now + 8_000L);
+                    target.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 40, 0, true, true, true));
+                }
+            }
         }
         if (event.getEntity() instanceof Player defender) {
             checkAndApplyBerserk(defender);
+            if (defender.isBlocking() && event.getDamager() instanceof org.bukkit.entity.LivingEntity meleeAttacker) {
+                boolean hasRiot = "RIOT_SHIELD".equals(getSpecialId(defender.getInventory().getItemInOffHand()))
+                        || "RIOT_SHIELD".equals(getSpecialId(defender.getInventory().getItemInMainHand()));
+                if (hasRiot) {
+                    String key = defender.getUniqueId() + "_RIOT_SHIELD";
+                    long now = System.currentTimeMillis();
+                    if (now >= itemCooldowns.getOrDefault(key, 0L)) {
+                        itemCooldowns.put(key, now + 6_000L);
+                        org.bukkit.util.Vector kb = meleeAttacker.getLocation().toVector()
+                                .subtract(defender.getLocation().toVector()).setY(0.35).normalize().multiply(0.9);
+                        meleeAttacker.setVelocity(kb);
+                        meleeAttacker.damage(2.0, defender);
+                        defender.getWorld().playSound(defender.getLocation(), Sound.ITEM_SHIELD_BLOCK, 1.0f, 0.8f);
+                    }
+                }
+            }
         }
     }
 

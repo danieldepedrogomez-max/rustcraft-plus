@@ -1,0 +1,6 @@
+{
+    "textures":  {
+                     "layer0":  "rustcraft:item/bolt_crossbow"
+                 },
+    "parent":  "minecraft:item/handheld"
+}

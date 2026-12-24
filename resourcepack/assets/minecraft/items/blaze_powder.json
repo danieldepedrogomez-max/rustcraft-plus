@@ -1,0 +1,19 @@
+{
+    "model":  {
+                  "entries":  [
+                                  {
+                                      "model":  {
+                                                    "model":  "rustcraft:item/flamethrower",
+                                                    "type":  "minecraft:model"
+                                                },
+                                      "threshold":  1015
+                                  }
+                              ],
+                  "property":  "minecraft:custom_model_data",
+                  "fallback":  {
+                                   "model":  "minecraft:item/blaze_powder",
+                                   "type":  "minecraft:model"
+                               },
+                  "type":  "minecraft:range_dispatch"
+              }
+}

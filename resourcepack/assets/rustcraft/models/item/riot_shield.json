@@ -1,0 +1,6 @@
+{
+    "textures":  {
+                     "layer0":  "rustcraft:item/riot_shield"
+                 },
+    "parent":  "minecraft:item/generated"
+}

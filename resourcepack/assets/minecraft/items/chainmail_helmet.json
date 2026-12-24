@@ -1,0 +1,19 @@
+{
+    "model":  {
+                  "entries":  [
+                                  {
+                                      "model":  {
+                                                    "model":  "rustcraft:item/hazmat_mask",
+                                                    "type":  "minecraft:model"
+                                                },
+                                      "threshold":  1017
+                                  }
+                              ],
+                  "property":  "minecraft:custom_model_data",
+                  "fallback":  {
+                                   "model":  "minecraft:item/chainmail_helmet",
+                                   "type":  "minecraft:model"
+                               },
+                  "type":  "minecraft:range_dispatch"
+              }
+}

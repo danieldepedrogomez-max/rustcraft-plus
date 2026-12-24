@@ -1,0 +1,19 @@
+{
+    "model":  {
+                  "entries":  [
+                                  {
+                                      "model":  {
+                                                    "model":  "rustcraft:item/rust_cleaver",
+                                                    "type":  "minecraft:model"
+                                                },
+                                      "threshold":  1012
+                                  }
+                              ],
+                  "property":  "minecraft:custom_model_data",
+                  "fallback":  {
+                                   "model":  "minecraft:item/iron_axe",
+                                   "type":  "minecraft:model"
+                               },
+                  "type":  "minecraft:range_dispatch"
+              }
+}

@@ -24,6 +24,14 @@ public final class CustomModelIds {
     public static final int CLAN_HAMMER     = 1010; // Material.BRICK (handheld 3D)
     public static final int CLAN_LOCK       = 1011; // Material.IRON_NUGGET
 
+    // Phase 5 Special Weapons & Combat Gear (dispatched on vanilla items with fallback)
+    public static final int RUST_CLEAVER    = 1012; // Material.IRON_AXE
+    public static final int SCRAP_BLADE     = 1013; // Material.IRON_SWORD
+    public static final int BOLT_CROSSBOW   = 1014; // Material.CROSSBOW
+    public static final int FLAMETHROWER    = 1015; // Material.BLAZE_POWDER
+    public static final int RIOT_SHIELD     = 1016; // Material.SHIELD
+    public static final int HAZMAT_MASK     = 1017; // Material.CHAINMAIL_HELMET
+
     // 10 3D World Block Visuals (dispatched on Material.PAPER inside per-player ItemDisplays)
     public static final int CLAN_CHEST_PROTECTED = 2001;
     public static final int CLAN_CHEST_EXPIRED   = 2002;
@@ -57,6 +65,7 @@ public final class CustomModelIds {
         return List.of(
                 C4_EXPLOSIVE, ADVANCED_KEY, CLAN_BANNER, RELIC_BERSERK, DRAGON_EGG_CORE,
                 MEDICAL_SYRINGE, AIRDROP_FLARE, LANDMINE, RAID_RADAR, CLAN_HAMMER, CLAN_LOCK,
+                RUST_CLEAVER, SCRAP_BLADE, BOLT_CROSSBOW, FLAMETHROWER, RIOT_SHIELD, HAZMAT_MASK,
                 CLAN_CHEST_PROTECTED, CLAN_CHEST_EXPIRED, CLAN_CHEST_DRAGON,
                 LOOT_CRATE_MILITARY, LOOT_CRATE_COMMON, C4_PLANTED, PADLOCK_3D, LANDMINE_3D,
                 LOOT_CRATE_MEDICAL, LOOT_CRATE_ELITE
@@ -77,6 +86,12 @@ public final class CustomModelIds {
             case "RADAR", "RAID_RADAR" -> RAID_RADAR;
             case "HAMMER", "CLAN_HAMMER" -> CLAN_HAMMER;
             case "LOCK", "CLAN_LOCK", "PADLOCK" -> CLAN_LOCK;
+            case "CLEAVER", "RUST_CLEAVER" -> RUST_CLEAVER;
+            case "BLADE", "SCRAP_BLADE" -> SCRAP_BLADE;
+            case "CROSSBOW", "BOLT_CROSSBOW" -> BOLT_CROSSBOW;
+            case "FLAMETHROWER", "TORCH" -> FLAMETHROWER;
+            case "SHIELD", "RIOT_SHIELD" -> RIOT_SHIELD;
+            case "HAZMAT", "HAZMAT_MASK" -> HAZMAT_MASK;
             default -> null;
         };
     }

@@ -415,7 +415,7 @@ public class StructureService implements Listener {
                     putRandomEmptySlot(inv, createPotion(random.nextBoolean() ? PotionType.STRONG_REGENERATION : PotionType.STRONG_SWIFTNESS));
                 }
                 if (specialItemService != null && random.nextDouble() <= 0.70) {
-                    String pick = random.nextDouble() <= 0.80 ? "syringe" : "banner";
+                    String pick = random.nextDouble() <= 0.65 ? "syringe" : (random.nextBoolean() ? "hazmat" : "banner");
                     ItemStack drop = specialItemService.createByType(pick, "Medical");
                     if (drop != null) putRandomEmptySlot(inv, drop);
                 }
@@ -425,7 +425,7 @@ public class StructureService implements Listener {
                     putRandomEmptySlot(inv, createEnchantedCombatGear(false));
                 }
                 if (specialItemService != null && random.nextDouble() <= 0.65) {
-                    String[] milDrops = {"c4", "syringe", "radar", "landmine", "flare", "lock", "berserk", "banner"};
+                    String[] milDrops = {"c4", "syringe", "radar", "landmine", "flare", "lock", "berserk", "banner", "cleaver", "blade", "crossbow", "shield"};
                     ItemStack drop = specialItemService.createByType(milDrops[random.nextInt(milDrops.length)], "Military");
                     if (drop != null) putRandomEmptySlot(inv, drop);
                 }
@@ -434,7 +434,7 @@ public class StructureService implements Listener {
                 // Guaranteed enchanted diamond gear + 1-2 high-tier special items!
                 putRandomEmptySlot(inv, createEnchantedCombatGear(true));
                 if (specialItemService != null) {
-                    String[] eliteDrops = {"c4", "flare", "berserk", "core", "radar", "banner", "landmine"};
+                    String[] eliteDrops = {"c4", "flare", "berserk", "core", "radar", "banner", "landmine", "flamethrower", "crossbow", "hazmat", "cleaver"};
                     int count = random.nextDouble() <= 0.45 ? 2 : 1;
                     for (int i = 0; i < count; i++) {
                         ItemStack drop = specialItemService.createByType(eliteDrops[random.nextInt(eliteDrops.length)], "Elite");

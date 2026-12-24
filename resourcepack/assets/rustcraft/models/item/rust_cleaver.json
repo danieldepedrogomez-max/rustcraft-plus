@@ -1,0 +1,6 @@
+{
+    "textures":  {
+                     "layer0":  "rustcraft:item/rust_cleaver"
+                 },
+    "parent":  "minecraft:item/handheld"
+}

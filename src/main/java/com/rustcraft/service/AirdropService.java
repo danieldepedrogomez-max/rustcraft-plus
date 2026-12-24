@@ -124,7 +124,7 @@ public class AirdropService {
             putEmpty(inv, new ItemStack(Material.TNT, 2 + random.nextInt(3)));
             putEmpty(inv, new ItemStack(Material.GOLDEN_APPLE, 2 + random.nextInt(3)));
             if (specialItemService != null) {
-                String[] drops = {"c4", "syringe", "radar", "landmine", "lock", "key", "banner", "berserk", "core"};
+                String[] drops = {"c4", "syringe", "radar", "landmine", "lock", "key", "banner", "berserk", "core", "flamethrower", "hazmat", "crossbow", "cleaver"};
                 String chosen = drops[random.nextInt(drops.length)];
                 ItemStack special = specialItemService.createByType(chosen, "Airdrop");
                 if (special != null) {

@@ -1,0 +1,6 @@
+{
+    "textures":  {
+                     "layer0":  "rustcraft:item/flamethrower"
+                 },
+    "parent":  "minecraft:item/generated"
+}
