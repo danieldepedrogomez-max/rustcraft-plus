@@ -173,7 +173,17 @@ public class ResourcePackService implements Listener {
     }
 
     public boolean hasResourcePack(UUID playerUuid) {
-        return playerUuid != null && loadedPlayers.contains(playerUuid);
+        if (playerUuid == null) return false;
+        if (loadedPlayers.contains(playerUuid)) return true;
+        // Fallback for Paper 26.x pre-join server.properties packs where the status event fired during CONFIGURATION
+        if (isServerManagedPack()) {
+            Player p = Bukkit.getPlayer(playerUuid);
+            if (p != null && p.getResourcePackStatus() == PlayerResourcePackStatusEvent.Status.SUCCESSFULLY_LOADED) {
+                loadedPlayers.add(playerUuid);
+                return true;
+            }
+        }
+        return false;
     }
 
     public boolean useCustomBlockModels(UUID playerUuid) {
