@@ -1,6 +1,121 @@
 {
-    "textures":  {
-                     "layer0":  "rustcraft:item/scrap_helmet"
-                 },
-    "parent":  "minecraft:item/generated"
+  "credit": "RustCraft+ 3D Model (Blockbench ready, 100% opaque atlas)",
+  "textures": {
+    "0": "rustcraft:item/weapons_3d",
+    "particle": "rustcraft:item/weapons_3d"
+  },
+  "elements": [
+    {
+      "name": "dome",
+      "from": [3.0, 4.0, 3.0],
+      "to": [13.0, 13.0, 13.0],
+      "faces": {
+        "north": {"uv": [12, 0, 16, 4], "texture": "#0"},
+        "east":  {"uv": [12, 0, 16, 4], "texture": "#0"},
+        "south": {"uv": [12, 0, 16, 4], "texture": "#0"},
+        "west":  {"uv": [12, 0, 16, 4], "texture": "#0"},
+        "up":    {"uv": [8, 0, 12, 4],  "texture": "#0"},
+        "down":  {"uv": [8, 0, 12, 4],  "texture": "#0"}
+      }
+    },
+    {
+      "name": "crest",
+      "from": [7.0, 13.0, 3.6],
+      "to": [9.0, 14.3, 12.4],
+      "faces": {
+        "north": {"uv": [4, 4, 8, 8], "texture": "#0"},
+        "east":  {"uv": [4, 4, 8, 8], "texture": "#0"},
+        "south": {"uv": [4, 4, 8, 8], "texture": "#0"},
+        "west":  {"uv": [4, 4, 8, 8], "texture": "#0"},
+        "up":    {"uv": [4, 4, 8, 8], "texture": "#0"},
+        "down":  {"uv": [4, 4, 8, 8], "texture": "#0"}
+      }
+    },
+    {
+      "name": "collar",
+      "from": [3.4, 2.6, 3.4],
+      "to": [12.6, 4.2, 12.6],
+      "faces": {
+        "north": {"uv": [8, 0, 12, 4], "texture": "#0"},
+        "east":  {"uv": [8, 0, 12, 4], "texture": "#0"},
+        "south": {"uv": [8, 0, 12, 4], "texture": "#0"},
+        "west":  {"uv": [8, 0, 12, 4], "texture": "#0"},
+        "up":    {"uv": [8, 0, 12, 4], "texture": "#0"},
+        "down":  {"uv": [8, 0, 12, 4], "texture": "#0"}
+      }
+    },
+    {
+      "name": "visor_plate",
+      "from": [3.6, 6.2, 2.1],
+      "to": [12.4, 10.6, 3.2],
+      "faces": {
+        "north": {"uv": [8, 0, 12, 4], "texture": "#0"},
+        "east":  {"uv": [8, 0, 12, 4], "texture": "#0"},
+        "south": {"uv": [8, 0, 12, 4], "texture": "#0"},
+        "west":  {"uv": [8, 0, 12, 4], "texture": "#0"},
+        "up":    {"uv": [8, 0, 12, 4], "texture": "#0"},
+        "down":  {"uv": [8, 0, 12, 4], "texture": "#0"}
+      }
+    },
+    {
+      "name": "visor_slit",
+      "from": [4.4, 7.6, 1.85],
+      "to": [11.6, 9.2, 2.3],
+      "faces": {
+        "north": {"uv": [4, 8, 8, 12], "texture": "#0"},
+        "east":  {"uv": [4, 8, 8, 12], "texture": "#0"},
+        "south": {"uv": [4, 8, 8, 12], "texture": "#0"},
+        "west":  {"uv": [4, 8, 8, 12], "texture": "#0"},
+        "up":    {"uv": [4, 8, 8, 12], "texture": "#0"},
+        "down":  {"uv": [4, 8, 8, 12], "texture": "#0"}
+      }
+    },
+    {
+      "name": "jaw_guard",
+      "from": [5.2, 3.4, 2.0],
+      "to": [10.8, 6.2, 3.2],
+      "faces": {
+        "north": {"uv": [4, 4, 8, 8], "texture": "#0"},
+        "east":  {"uv": [4, 4, 8, 8], "texture": "#0"},
+        "south": {"uv": [4, 4, 8, 8], "texture": "#0"},
+        "west":  {"uv": [4, 4, 8, 8], "texture": "#0"},
+        "up":    {"uv": [4, 4, 8, 8], "texture": "#0"},
+        "down":  {"uv": [4, 4, 8, 8], "texture": "#0"}
+      }
+    },
+    {
+      "name": "ear_left",
+      "from": [2.2, 6.5, 6.5],
+      "to": [3.2, 9.5, 9.5],
+      "faces": {
+        "north": {"uv": [4, 12, 8, 16], "texture": "#0"},
+        "east":  {"uv": [4, 12, 8, 16], "texture": "#0"},
+        "south": {"uv": [4, 12, 8, 16], "texture": "#0"},
+        "west":  {"uv": [4, 12, 8, 16], "texture": "#0"},
+        "up":    {"uv": [4, 12, 8, 16], "texture": "#0"},
+        "down":  {"uv": [4, 12, 8, 16], "texture": "#0"}
+      }
+    },
+    {
+      "name": "ear_right",
+      "from": [12.8, 6.5, 6.5],
+      "to": [13.8, 9.5, 9.5],
+      "faces": {
+        "north": {"uv": [4, 12, 8, 16], "texture": "#0"},
+        "east":  {"uv": [4, 12, 8, 16], "texture": "#0"},
+        "south": {"uv": [4, 12, 8, 16], "texture": "#0"},
+        "west":  {"uv": [4, 12, 8, 16], "texture": "#0"},
+        "up":    {"uv": [4, 12, 8, 16], "texture": "#0"},
+        "down":  {"uv": [4, 12, 8, 16], "texture": "#0"}
+      }
+    }
+  ],
+  "display": {
+    "thirdperson_righthand": {"rotation": [75, 45, 0], "translation": [0, 2.5, 0], "scale": [0.5, 0.5, 0.5]},
+    "firstperson_righthand": {"rotation": [0, 45, 0], "translation": [0, 2.5, 0], "scale": [0.55, 0.55, 0.55]},
+    "gui":    {"rotation": [20, 25, 0], "translation": [0, 0.4, 0], "scale": [0.85, 0.85, 0.85]},
+    "head":   {"rotation": [0, 0, 0], "translation": [0, 0.5, 0], "scale": [1.02, 1.02, 1.02]},
+    "ground": {"rotation": [0, 0, 0], "translation": [0, 2, 0], "scale": [0.55, 0.55, 0.55]},
+    "fixed":  {"rotation": [0, 180, 0], "translation": [0, 0, 0], "scale": [0.9, 0.9, 0.9]}
+  }
 }
