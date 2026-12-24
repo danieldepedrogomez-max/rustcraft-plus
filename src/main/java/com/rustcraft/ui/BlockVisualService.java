@@ -56,6 +56,7 @@ public class BlockVisualService implements Listener {
     private final Map<String, ItemDisplay> lockDisplays = new ConcurrentHashMap<>();
     private final Map<UUID, ItemDisplay> landmineDisplays = new ConcurrentHashMap<>();
     private final Set<ItemDisplay> activeC4Displays = ConcurrentHashMap.newKeySet();
+    private final Set<ItemDisplay> tempAirdropDisplays = ConcurrentHashMap.newKeySet();
     private LockService lockService;
     private com.rustcraft.service.LandmineService landmineService;
 
@@ -100,6 +101,10 @@ public class BlockVisualService implements Listener {
             if (d != null && d.isValid()) d.remove();
         }
         activeC4Displays.clear();
+        for (ItemDisplay d : tempAirdropDisplays) {
+            if (d != null && d.isValid()) d.remove();
+        }
+        tempAirdropDisplays.clear();
     }
 
     public void refreshAll() {
@@ -115,6 +120,18 @@ public class BlockVisualService implements Listener {
         if (!configService.isRpCustomBlockModels()) {
             if (!clanChestDisplays.isEmpty()) removeAllClanDisplays();
             if (!lootCrateDisplays.isEmpty()) removeAllLootDisplays();
+            if (!lockDisplays.isEmpty()) removeAllLockDisplays();
+            return;
+        }
+        // Avoid spawning ItemDisplays or sampling neighbor brightness when zero online players have the RP loaded
+        boolean anyRpOnline = false;
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            if (resourcePackService == null || resourcePackService.useCustomBlockModels(p.getUniqueId())) {
+                anyRpOnline = true;
+                break;
+            }
+        }
+        if (!anyRpOnline) {
             return;
         }
 
@@ -192,7 +209,9 @@ public class BlockVisualService implements Listener {
         if (blockLoc == null || blockLoc.getWorld() == null || !configService.isRpCustomBlockModels()) return;
         Location center = blockLoc.clone().add(0.5, 0.5, 0.5);
         ItemDisplay display = spawnPerPlayerBlockDisplay(blockLoc.getWorld(), center, CustomModelIds.LOOT_CRATE_MILITARY, 1.002f);
+        tempAirdropDisplays.add(display);
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            tempAirdropDisplays.remove(display);
             if (display.isValid()) display.remove();
         }, durationSeconds * 20L);
     }

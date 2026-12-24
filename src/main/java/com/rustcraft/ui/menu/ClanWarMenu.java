@@ -95,8 +95,8 @@ public class ClanWarMenu extends Menu {
                         (es ? "<metal>Tiempo restante:</metal> <warn>" : "<metal>Time remaining:</metal> <warn>")
                                 + ResupplyService.formatRemainingTime(rem) + "</warn>",
                         Bars.miniBar(ratio, 10),
-                        es ? "<metal>El ganador sube de nivel y saquea tesorería.</metal>"
-                           : "<metal>Winner levels up and plunders treasury.</metal>"
+                        es ? "<metal>El ganador gana XP y saquea tesorería.</metal>"
+                           : "<metal>Winner earns XP and plunders treasury.</metal>"
                 )
                 .glow(true)
                 .hideAll()

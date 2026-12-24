@@ -160,6 +160,17 @@ public class LandmineService {
         }
     }
 
+    public void purgeClan(UUID clanId) {
+        if (clanId == null) return;
+        for (PlacedMine mine : new ArrayList<>(activeMines.values())) {
+            if (clanId.equals(mine.clanId())) {
+                activeMines.remove(mine.id());
+                if (repository != null) repository.deleteLandmine(mine.id());
+                if (blockVisualService != null) blockVisualService.removeLandmineVisual(mine.id());
+            }
+        }
+    }
+
     private void detonate(PlacedMine mine, Player victim) {
         activeMines.remove(mine.id());
         if (repository != null) repository.deleteLandmine(mine.id());
@@ -173,8 +184,13 @@ public class LandmineService {
             world.playSound(loc, Sound.ENTITY_GENERIC_EXPLODE, 1.0f, 1.2f);
         }
 
-        // Tactical explosion without breaking clan territory blocks
-        victim.damage(10.0);
+        // Tactical explosion without breaking clan territory blocks (credit placer if online)
+        Player placer = Bukkit.getPlayer(mine.placerUuid());
+        if (placer != null && placer.isOnline()) {
+            victim.damage(10.0, placer);
+        } else {
+            victim.damage(10.0);
+        }
         victim.setVelocity(new Vector(0, 0.65, 0));
         localizationService.sendMessage(victim, "landmine-triggered");
     }

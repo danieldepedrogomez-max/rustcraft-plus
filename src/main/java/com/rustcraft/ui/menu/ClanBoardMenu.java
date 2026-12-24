@@ -70,22 +70,23 @@ public class ClanBoardMenu extends Menu {
         // Left side: Announcements
         List<ClanAnnouncement> anns = new ArrayList<>(clan.getAnnouncements().values());
         anns.sort(Comparator.comparing(ClanAnnouncement::isPinned).reversed()
-                .thenComparingLong(ClanAnnouncement::getCreatedAt).reversed());
+                .thenComparing(ClanAnnouncement::getCreatedAt, Comparator.reverseOrder()));
         SimpleDateFormat sdf = new SimpleDateFormat("dd/MM HH:mm");
 
         int[] leftSlots = {10, 11, 12, 19, 20, 21, 28, 29, 30, 37, 38, 39};
         for (int i = 0; i < anns.size() && i < leftSlots.length; i++) {
             ClanAnnouncement a = anns.get(i);
             List<String> lore = new ArrayList<>();
-            if (!a.getBody().isBlank()) lore.add("<metal>Info:</metal> <white>" + a.getBody() + "</white>");
-            lore.add("<metal>Por " + a.getAuthorName() + " · " + sdf.format(new Date(a.getCreatedAt())) + "</metal>");
+            if (!a.getBody().isBlank()) lore.add("<metal>Info:</metal> <white>" + net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().escapeTags(a.getBody()) + "</white>");
+            lore.add((es ? "<metal>Por " : "<metal>By ") + a.getAuthorName() + " · " + sdf.format(new Date(a.getCreatedAt())) + "</metal>");
             if (canPost) {
                 lore.add("");
                 lore.add(es ? "<warn>Clic izq.: Fijar/Desfijar · Shift+Der: Borrar</warn>"
                             : "<warn>Left: Pin/Unpin · Shift+Right: Delete</warn>");
             }
+            String safeAnnTitle = net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().escapeTags(a.getTitle());
             setItem(leftSlots[i], ItemBuilder.of(a.isPinned() ? Material.GLOWSTONE_DUST : Material.PAPER)
-                    .name((a.isPinned() ? "<warn>📌 " : "<rust>") + "<bold>" + a.getTitle() + "</bold>" + (a.isPinned() ? "</warn>" : "</rust>"))
+                    .name((a.isPinned() ? "<warn>📌 " : "<rust>") + "<bold>" + safeAnnTitle + "</bold>" + (a.isPinned() ? "</warn>" : "</rust>"))
                     .lore(lore)
                     .glow(a.isPinned())
                     .hideAll()
@@ -106,7 +107,7 @@ public class ClanBoardMenu extends Menu {
         for (int i = 0; i < rules.size() && i < rightSlots.length; i++) {
             ClanRule r = rules.get(i);
             List<String> lore = new ArrayList<>();
-            lore.add("<white>" + r.getText() + "</white>");
+            lore.add("<white>" + net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().escapeTags(r.getText()) + "</white>");
             if (canEditRules) {
                 lore.add("");
                 lore.add(es ? "<blood>Shift+Clic der.: Eliminar regla</blood>" : "<blood>Shift+Right-click: Delete rule</blood>");

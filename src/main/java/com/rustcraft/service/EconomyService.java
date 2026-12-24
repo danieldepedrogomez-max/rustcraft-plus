@@ -391,9 +391,14 @@ public class EconomyService {
         }
 
         double total = unitPrice * toSell;
+        if (!vaultHook.deposit(player, total)) {
+            // Refund items if Vault deposit failed
+            player.getInventory().addItem(new ItemStack(material, toSell));
+            localizationService.sendMessage(player, "economy-vault-required");
+            return false;
+        }
         marketCalculator.recordSell(material.name(), toSell);
         persistMarketState(material.name());
-        vaultHook.deposit(player, total);
         localizationService.sendMessage(player, "shop-sold",
                 "{AMOUNT}", String.valueOf(toSell),
                 "{ITEM}", material.name(),
@@ -493,7 +498,12 @@ public class EconomyService {
 
     public void claimBounty(Player killer, Player victim) {
         if (killer == null || victim == null || killer.getUniqueId().equals(victim.getUniqueId())) return;
-        // Prevent clanmates from farming bounties on each other
+        // Prevent clanmates or same-IP alts from farming bounties on each other
+        if (killer.getAddress() != null && victim.getAddress() != null
+                && killer.getAddress().getAddress() != null && victim.getAddress().getAddress() != null
+                && killer.getAddress().getAddress().getHostAddress().equals(victim.getAddress().getAddress().getHostAddress())) {
+            return;
+        }
         Clan killerClan = clanService.getClanByPlayer(killer.getUniqueId());
         Clan victimClan = clanService.getClanByPlayer(victim.getUniqueId());
         if (killerClan != null && victimClan != null && killerClan.getId().equals(victimClan.getId())) {

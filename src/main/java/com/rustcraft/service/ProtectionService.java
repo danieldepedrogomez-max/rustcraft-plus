@@ -256,9 +256,10 @@ public class ProtectionService {
     }
 
     /**
-     * Centralized explosion filter: protects Clan Chest and containers.
+     * Centralized explosion filter: protects Clan Chest, containers, locked doors, Dragon Egg, and offline bases.
      */
     public void filterExplosion(List<Block> blockList) {
+        long now = System.currentTimeMillis();
         Iterator<Block> it = blockList.iterator();
         while (it.hasNext()) {
             Block b = it.next();
@@ -277,8 +278,18 @@ public class ProtectionService {
                     it.remove();
                     continue;
                 }
+                // Padlocked doors / trapdoors / gates are protected from casual explosions
+                if (lockService != null && lockService.getLock(loc) != null) {
+                    it.remove();
+                    continue;
+                }
                 // Dragon egg base protection
                 if (clan.isDragonEggProtected() || type == Material.DRAGON_EGG) {
+                    it.remove();
+                    continue;
+                }
+                // Respect offline-raid-allowed for explosions too
+                if (clan.isProtectionActive(now) && !configService.isOfflineRaidAllowed() && !isAnyClanMemberOnline(clan)) {
                     it.remove();
                 }
             }
@@ -286,23 +297,55 @@ public class ProtectionService {
     }
 
     /**
-     * Piston movement check.
+     * Piston movement check (validates source blocks, destination blocks, and piston head target).
      */
-    public boolean canPistonMove(Block piston, List<Block> affectedBlocks) {
+    public boolean canPistonMove(Block piston, List<Block> affectedBlocks, org.bukkit.block.BlockFace direction) {
         Location pistonLoc = piston.getLocation();
         Clan pistonClan = clanService.getClanAtLocation(pistonLoc);
+
+        Block headTarget = piston.getRelative(direction);
+        Clan headClan = clanService.getClanAtLocation(headTarget.getLocation());
+        if (headClan != null && (pistonClan == null || !pistonClan.getId().equals(headClan.getId()))) {
+            return false;
+        }
 
         for (Block b : affectedBlocks) {
             Location bLoc = b.getLocation();
             if (clanService.isClanChest(bLoc) || clanService.isClanChestTop(bLoc) || b.getType() == Material.DRAGON_EGG) {
-                return false; // Clan Chest and Dragon Egg cannot be moved by pistons
+                return false;
             }
             Clan bClan = clanService.getClanAtLocation(bLoc);
             if (bClan != null && (pistonClan == null || !pistonClan.getId().equals(bClan.getId()))) {
-                return false; // Cannot push into or manipulate enemy clan territory
+                return false;
+            }
+            Block dest = b.getRelative(direction);
+            Clan destClan = clanService.getClanAtLocation(dest.getLocation());
+            if (destClan != null && (pistonClan == null || !pistonClan.getId().equals(destClan.getId()))) {
+                return false;
             }
         }
         return true;
+    }
+
+    public boolean canPistonMove(Block piston, List<Block> affectedBlocks) {
+        return canPistonMove(piston, affectedBlocks, org.bukkit.block.BlockFace.SELF);
+    }
+
+    public boolean canModifyAt(Player player, Location loc) {
+        if (player == null || loc == null) return true;
+        if (player.hasPermission("rustcraft.admin.bypass")) return true;
+        Clan clan = clanService.getClanAtLocation(loc);
+        if (clan == null) return true;
+        Clan playerClan = clanService.getClanByPlayer(player.getUniqueId());
+        if (playerClan != null && playerClan.getId().equals(clan.getId())) return true;
+        if (!clan.isProtectionActive(System.currentTimeMillis())) return true;
+        return false;
+    }
+
+    public boolean isTerritoryProtectedForFireOrMob(Location loc) {
+        Clan clan = clanService.getClanAtLocation(loc);
+        if (clan == null) return false;
+        return clan.isDragonEggProtected() || clan.isProtectionActive(System.currentTimeMillis());
     }
 
     /**

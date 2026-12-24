@@ -73,7 +73,7 @@ public class RustCraftExpansion extends PlaceholderExpansion {
             case "clan_upkeep_cycles" -> {
                 if (clan == null || plugin.getResupplyService() == null) yield "0";
                 if (clan.isDragonEggProtected()) yield "∞";
-                yield String.valueOf(plugin.getResupplyService().getNeedsReport(clan).fullCyclesCovered());
+                yield String.valueOf(plugin.getResupplyService().getCachedFullCycles(clan.getId()));
             }
             case "clan_base_blocks" -> {
                 if (clan == null || plugin.getResupplyService() == null) yield "0";
@@ -112,9 +112,9 @@ public class RustCraftExpansion extends PlaceholderExpansion {
             }
             case "territory_here" -> {
                 Player online = player.getPlayer();
-                if (online == null) yield es ? "Tierra salvaje" : "Wilderness";
+                if (online == null) yield "Neutral";
                 Clan atLoc = plugin.getClanService().getClanAtLocation(online.getLocation());
-                yield atLoc != null ? "[" + atLoc.getTag() + "] " + atLoc.getName() : (es ? "Tierra salvaje" : "Wilderness");
+                yield atLoc != null ? "[" + atLoc.getTag() + "] " + atLoc.getName() : "Neutral";
             }
             case "upkeep_time_left" -> {
                 if (clan == null) yield "—";

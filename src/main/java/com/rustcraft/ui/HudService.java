@@ -109,6 +109,7 @@ public class HudService implements Listener {
 
     public void onPlayerQuit(Player player) {
         lastTerritoryClan.remove(player.getUniqueId());
+        hudMutedPlayers.remove(player.getUniqueId());
         hideAllBossBarsFor(player);
     }
 

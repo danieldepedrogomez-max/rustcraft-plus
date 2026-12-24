@@ -49,9 +49,13 @@ public class AirdropService {
     public void callAirdrop(Player caller, Location flareLoc) {
         if (flareLoc == null || flareLoc.getWorld() == null) return;
         World world = flareLoc.getWorld();
+        if (world.getEnvironment() != World.Environment.NORMAL) {
+            if (caller != null) localizationService.sendMessage(caller, "airdrop-overworld-only");
+            return;
+        }
         int dropX = flareLoc.getBlockX();
         int dropZ = flareLoc.getBlockZ();
-        int surfaceY = world.getHighestBlockYAt(dropX, dropZ) + 1;
+        int surfaceY = Math.min(world.getMaxHeight() - 2, world.getHighestBlockYAt(dropX, dropZ) + 1);
         Location dropLoc = new Location(world, dropX + 0.5, surfaceY, dropZ + 0.5);
 
         for (Player p : Bukkit.getOnlinePlayers()) {
@@ -115,16 +119,16 @@ public class AirdropService {
         if (block.getState() instanceof Container container) {
             Inventory inv = container.getInventory();
             inv.clear();
-            inv.setItem(random.nextInt(inv.getSize()), new ItemStack(Material.DIAMOND, 2 + random.nextInt(4)));
-            inv.setItem(random.nextInt(inv.getSize()), new ItemStack(Material.IRON_INGOT, 8 + random.nextInt(12)));
-            inv.setItem(random.nextInt(inv.getSize()), new ItemStack(Material.TNT, 2 + random.nextInt(3)));
-            inv.setItem(random.nextInt(inv.getSize()), new ItemStack(Material.GOLDEN_APPLE, 2 + random.nextInt(3)));
+            putEmpty(inv, new ItemStack(Material.DIAMOND, 2 + random.nextInt(4)));
+            putEmpty(inv, new ItemStack(Material.IRON_INGOT, 8 + random.nextInt(12)));
+            putEmpty(inv, new ItemStack(Material.TNT, 2 + random.nextInt(3)));
+            putEmpty(inv, new ItemStack(Material.GOLDEN_APPLE, 2 + random.nextInt(3)));
             if (specialItemService != null) {
                 String[] drops = {"c4", "syringe", "radar", "landmine", "lock", "key", "banner", "berserk", "core"};
                 String chosen = drops[random.nextInt(drops.length)];
                 ItemStack special = specialItemService.createByType(chosen, "Airdrop");
                 if (special != null) {
-                    inv.setItem(random.nextInt(inv.getSize()), special);
+                    putEmpty(inv, special);
                 }
             }
         }
@@ -145,6 +149,18 @@ public class AirdropService {
         if (blockVisualService != null) {
             blockVisualService.spawnTemporaryMilitaryCrate(block.getLocation(), 180);
         }
+    }
+
+    private void putEmpty(Inventory inv, ItemStack item) {
+        int size = inv.getSize();
+        for (int tries = 0; tries < 12; tries++) {
+            int slot = random.nextInt(size);
+            if (inv.getItem(slot) == null) {
+                inv.setItem(slot, item);
+                return;
+            }
+        }
+        inv.addItem(item);
     }
 
     private void removeBar(BossBar bar) {

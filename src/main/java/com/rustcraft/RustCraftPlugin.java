@@ -140,6 +140,9 @@ public final class RustCraftPlugin extends JavaPlugin {
         // Cross-wire visual & tactical hooks
         this.clanService.setHudService(hudService);
         this.clanService.setWorldEffectsService(worldEffectsService);
+        this.clanService.setLockService(lockService);
+        this.clanService.setLandmineService(landmineService);
+        this.clanService.setResupplyService(resupplyService);
         this.progressionService.setHudService(hudService);
         this.progressionService.setWorldEffectsService(worldEffectsService);
         this.lockService.setHudService(hudService);

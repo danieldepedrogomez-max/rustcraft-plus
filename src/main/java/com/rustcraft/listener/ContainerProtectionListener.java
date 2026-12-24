@@ -104,6 +104,22 @@ public class ContainerProtectionListener implements Listener {
     }
 
     /**
+     * Prevents hoppers / hopper minecarts from extracting items out of padlocked containers or the Clan Barrel.
+     */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onHopperMove(org.bukkit.event.inventory.InventoryMoveItemEvent event) {
+        Location srcLoc = event.getSource().getLocation();
+        if (srcLoc == null) return;
+        if (clanService != null && clanService.isClanChest(srcLoc)) {
+            event.setCancelled(true);
+            return;
+        }
+        if (lockService != null && lockService.getLock(srcLoc) != null) {
+            event.setCancelled(true);
+        }
+    }
+
+    /**
      * Immediately recalculates full protection duration from ALL materials inside the Clan Barrel
      * the moment a clan member closes the barrel (live Rust TC feedback!).
      */

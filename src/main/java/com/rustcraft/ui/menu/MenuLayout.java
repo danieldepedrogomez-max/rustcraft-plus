@@ -24,7 +24,7 @@ public final class MenuLayout {
     public static final int MAIN_TASKS = 29;
     public static final int MAIN_BOARD = 31;
     public static final int MAIN_SETTINGS = 33;
-    public static final int MAIN_DRAGON_EGG = 35;
+    public static final int MAIN_DRAGON_EGG = 34;
     public static final int MAIN_TP = 48;
     public static final int MAIN_CLOSE = 49;
     public static final int MAIN_HELP = 50;

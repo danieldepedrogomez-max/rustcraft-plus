@@ -59,4 +59,46 @@ class TerritoryIndexTest {
         assertThat(index.findAt("world", 25, 64, -25)).isNull();
         assertThat(index.findAt("world", 100, 64, 100)).isSameAs(tb);
     }
+
+    @Test
+    void overlappingLookupsResolveDeterministicallyByClosestCenterThenUuid() {
+        UUID idA = UUID.fromString("00000000-0000-0000-0000-000000000001");
+        UUID idB = UUID.fromString("00000000-0000-0000-0000-000000000002");
+        Territory ta = new Territory(idA, "world", 0, 64, 0, 40);
+        Territory tb = new Territory(idB, "world", 50, 64, 0, 40);
+
+        TerritoryIndex indexAB = new TerritoryIndex();
+        indexAB.add(ta);
+        indexAB.add(tb);
+
+        TerritoryIndex indexBA = new TerritoryIndex();
+        indexBA.add(tb);
+        indexBA.add(ta);
+
+        // Closer to ta (x=15 vs distance 35 from tb)
+        assertThat(indexAB.findAt("world", 15, 64, 0)).isSameAs(ta);
+        assertThat(indexBA.findAt("world", 15, 64, 0)).isSameAs(ta);
+
+        // Closer to tb (x=35 vs distance 15 from tb)
+        assertThat(indexAB.findAt("world", 35, 64, 0)).isSameAs(tb);
+        assertThat(indexBA.findAt("world", 35, 64, 0)).isSameAs(tb);
+
+        // Exact tie at x=25 -> smaller UUID (idA) always wins regardless of insertion order
+        assertThat(indexAB.findAt("world", 25, 64, 0)).isSameAs(ta);
+        assertThat(indexBA.findAt("world", 25, 64, 0)).isSameAs(ta);
+    }
+
+    @Test
+    void maxRadiusWithoutOverlappingRespectsMinGap() {
+        Territory self = new Territory(UUID.randomUUID(), "world", 0, 64, 0, 20);
+        Territory neighbor = new Territory(UUID.randomUUID(), "world", 100, 64, 0, 20);
+        Territory otherWorld = new Territory(UUID.randomUUID(), "world_nether", 10, 64, 0, 20);
+
+        int maxR = self.maxRadiusWithoutOverlapping(neighbor, 10);
+        assertThat(maxR).isEqualTo(69);
+        assertThat(neighbor.wouldOverlap("world", 0, 0, maxR + 10)).isFalse();
+        assertThat(neighbor.wouldOverlap("world", 0, 0, maxR + 1 + 10)).isTrue();
+
+        assertThat(self.maxRadiusWithoutOverlapping(otherWorld, 10)).isEqualTo(Integer.MAX_VALUE);
+    }
 }

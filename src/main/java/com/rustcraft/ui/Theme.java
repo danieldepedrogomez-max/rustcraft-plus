@@ -27,6 +27,7 @@ public final class Theme {
     public static final String DEFAULT_MONEY = "#E8C547";
 
     private static final Map<String, String> palette = new ConcurrentHashMap<>();
+    private static volatile TagResolver cachedResolver;
 
     static {
         resetDefaults();
@@ -35,6 +36,7 @@ public final class Theme {
     private Theme() {}
 
     public static void resetDefaults() {
+        palette.clear();
         palette.put("rust", DEFAULT_RUST);
         palette.put("metal", DEFAULT_METAL);
         palette.put("rad", DEFAULT_RAD);
@@ -42,6 +44,7 @@ public final class Theme {
         palette.put("blood", DEFAULT_BLOOD);
         palette.put("relic", DEFAULT_RELIC);
         palette.put("money", DEFAULT_MONEY);
+        cachedResolver = null;
     }
 
     public static void setColor(String token, String hex) {
@@ -49,7 +52,19 @@ public final class Theme {
         String clean = hex.trim();
         if (clean.matches("^#[0-9a-fA-F]{6}$")) {
             palette.put(token.toLowerCase(Locale.ROOT), clean.toUpperCase(Locale.ROOT));
+            cachedResolver = null;
         }
+    }
+
+    private static void rebuildResolver() {
+        TagResolver.Builder builder = TagResolver.builder();
+        for (Map.Entry<String, String> entry : palette.entrySet()) {
+            TextColor tc = TextColor.fromHexString(entry.getValue());
+            if (tc != null) {
+                builder.tag(entry.getKey(), Tag.styling(tc));
+            }
+        }
+        cachedResolver = builder.build();
     }
 
     public static String hex(String token) {
@@ -74,14 +89,12 @@ public final class Theme {
      * <rust>, <metal>, <rad>, <warn>, <blood>, <relic>, <money>.
      */
     public static TagResolver paletteResolver() {
-        TagResolver.Builder builder = TagResolver.builder();
-        for (Map.Entry<String, String> entry : palette.entrySet()) {
-            TextColor tc = TextColor.fromHexString(entry.getValue());
-            if (tc != null) {
-                builder.tag(entry.getKey(), Tag.styling(tc));
-            }
+        TagResolver r = cachedResolver;
+        if (r == null) {
+            rebuildResolver();
+            r = cachedResolver;
         }
-        return builder.build();
+        return r;
     }
 
     /**

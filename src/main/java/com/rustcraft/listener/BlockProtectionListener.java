@@ -43,14 +43,54 @@ public class BlockProtectionListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onPistonExtend(BlockPistonExtendEvent event) {
-        if (!protectionService.canPistonMove(event.getBlock(), event.getBlocks())) {
+        if (!protectionService.canPistonMove(event.getBlock(), event.getBlocks(), event.getDirection())) {
             event.setCancelled(true);
         }
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onPistonRetract(BlockPistonRetractEvent event) {
-        if (!protectionService.canPistonMove(event.getBlock(), event.getBlocks())) {
+        if (!protectionService.canPistonMove(event.getBlock(), event.getBlocks(), event.getDirection())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onBucketEmpty(org.bukkit.event.player.PlayerBucketEmptyEvent event) {
+        if (!protectionService.canModifyAt(event.getPlayer(), event.getBlock().getLocation())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onBucketFill(org.bukkit.event.player.PlayerBucketFillEvent event) {
+        if (!protectionService.canModifyAt(event.getPlayer(), event.getBlock().getLocation())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onBlockIgnite(BlockIgniteEvent event) {
+        if (event.getPlayer() != null) {
+            if (!protectionService.canModifyAt(event.getPlayer(), event.getBlock().getLocation())) {
+                event.setCancelled(true);
+            }
+        } else if (protectionService.isTerritoryProtectedForFireOrMob(event.getBlock().getLocation())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onBlockBurn(BlockBurnEvent event) {
+        if (protectionService.isTerritoryProtectedForFireOrMob(event.getBlock().getLocation())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onEntityChangeBlock(org.bukkit.event.entity.EntityChangeBlockEvent event) {
+        if (event.getEntity() instanceof org.bukkit.entity.Player) return;
+        if (protectionService.isTerritoryProtectedForFireOrMob(event.getBlock().getLocation())) {
             event.setCancelled(true);
         }
     }

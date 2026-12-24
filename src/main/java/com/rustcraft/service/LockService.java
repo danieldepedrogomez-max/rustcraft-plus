@@ -83,6 +83,14 @@ public class LockService {
                 }
             }
         }
+        // Handle 2-block tall doors (Bisected): check the sibling UP/DOWN half
+        if (b.getBlockData() instanceof org.bukkit.block.data.Bisected bisected) {
+            Block other = bisected.getHalf() == org.bukkit.block.data.Bisected.Half.TOP
+                    ? b.getRelative(org.bukkit.block.BlockFace.DOWN)
+                    : b.getRelative(org.bukkit.block.BlockFace.UP);
+            ContainerLock found = locks.get(ContainerLock.keyFor(other.getWorld().getName(), other.getX(), other.getY(), other.getZ()));
+            if (found != null) return found;
+        }
         return null;
     }
 
@@ -131,7 +139,8 @@ public class LockService {
         if (lock == null) return false;
 
         Clan clan = clanService.getClanById(lock.clanId());
-        boolean allowed = lock.ownerUuid().equals(player.getUniqueId())
+        boolean stillMember = clan != null && clan.isMember(player.getUniqueId());
+        boolean allowed = (stillMember && lock.ownerUuid().equals(player.getUniqueId()))
                 || (clan != null && clan.hasPermission(player.getUniqueId(), ClanPermission.PLACE_LOCKS));
         if (!allowed) {
             localizationService.sendMessage(player, "lock-access-denied");
@@ -169,13 +178,25 @@ public class LockService {
     public boolean canAccess(Player player, ContainerLock lock) {
         if (lock == null) return true;
         if (player == null) return false;
-        if (lock.ownerUuid().equals(player.getUniqueId())) return true;
         Clan clan = clanService.getClanById(lock.clanId());
         if (clan == null) {
             removeLock(lock);
             return true;
         }
+        if (!clan.isMember(player.getUniqueId())) {
+            return false;
+        }
+        if (lock.ownerUuid().equals(player.getUniqueId())) return true;
         return clan.hasPermission(player.getUniqueId(), ClanPermission.OPEN_LOCKED_CHESTS);
+    }
+
+    public void purgeClan(UUID clanId) {
+        if (clanId == null) return;
+        for (ContainerLock lock : new ArrayList<>(locks.values())) {
+            if (clanId.equals(lock.clanId())) {
+                removeLock(lock);
+            }
+        }
     }
 
     public Collection<ContainerLock> getAllLocks() {

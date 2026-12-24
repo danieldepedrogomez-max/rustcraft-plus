@@ -76,7 +76,6 @@ public class SpecialItemService implements Listener {
     private final NamespacedKey specialIdKey;
     private final NamespacedKey instanceUuidKey;
     private final List<NamespacedKey> registeredRecipeKeys = new ArrayList<>();
-    private final Set<String> registeredInstances = ConcurrentHashMap.newKeySet();
     private final Map<String, Long> itemCooldowns = new ConcurrentHashMap<>();
     private final Map<String, Long> logThrottle = new ConcurrentHashMap<>();
     private final Object fileWriteLock = new Object();
@@ -231,10 +230,26 @@ public class SpecialItemService implements Listener {
         this.suspiciousLogFile = new File(dataDir, "suspicious_activity.log");
     }
 
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onCrafterCraft(org.bukkit.event.block.CrafterCraftEvent event) {
+        if (isSpecialItem(event.getResult())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler
+    public void onPlayerQuit(org.bukkit.event.player.PlayerQuitEvent event) {
+        String prefix = event.getPlayer().getUniqueId().toString() + "_";
+        itemCooldowns.keySet().removeIf(k -> k.startsWith(prefix));
+    }
+
     public void logSuspicious(String message) {
         long now = System.currentTimeMillis();
         Long lastLogged = logThrottle.get(message);
         if (lastLogged != null && (now - lastLogged) < 10000L) return;
+        if (logThrottle.size() > 128) {
+            logThrottle.entrySet().removeIf(e -> (now - e.getValue()) >= 60_000L);
+        }
         logThrottle.put(message, now);
 
         logger.warning("[ANTI-EXPLOIT] " + message);
@@ -264,7 +279,6 @@ public class SpecialItemService implements Listener {
         }
         meta.getPersistentDataContainer().set(specialIdKey, PersistentDataType.STRING, specialId);
         meta.getPersistentDataContainer().set(instanceUuidKey, PersistentDataType.STRING, uuid);
-        registeredInstances.add(uuid);
         return uuid.substring(0, 8).toUpperCase(Locale.ROOT);
     }
 
@@ -557,14 +571,28 @@ public class SpecialItemService implements Listener {
                 Location placeLoc = targetBlock.getLocation().add(0.5, 0, 0.5);
                 if (placeLoc.getWorld() != null) {
                     TNTPrimed tnt = placeLoc.getWorld().spawn(placeLoc, TNTPrimed.class);
-                    tnt.setFuseTicks(80);
+                    tnt.setSource(player);
+                    if (tnt.getFuseTicks() < 80) {
+                        tnt.setFuseTicks(80);
+                    }
                     tnt.setYield(6.0f);
                     if (worldEffectsService != null) worldEffectsService.attachC4Effects(tnt);
                     if (blockVisualService != null) blockVisualService.attachC4Model(tnt);
                     if (hudService != null) hudService.playSoundAt(placeLoc, "c4-plant", 1.0f);
-                    // C4 blows up padlocks within 3.5 blocks upon detonation
+                    // C4 blows up padlocks within 3.5 blocks upon detonation ONLY if not protected (Dragon Egg / offline)
                     if (lockService != null) {
-                        Bukkit.getScheduler().runTaskLater(plugin, () -> lockService.removeLocksInRadius(tnt.getLocation(), 3.5), 80L);
+                        int fuseDelay = Math.max(1, tnt.getFuseTicks());
+                        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                            Location boom = tnt.getLocation();
+                            Clan targetClan = clanService.getClanAtLocation(boom);
+                            if (targetClan != null && (targetClan.isDragonEggProtected()
+                                    || (protectionService != null
+                                        && targetClan.isProtectionActive(System.currentTimeMillis())
+                                        && !protectionService.isAnyClanMemberOnline(targetClan)))) {
+                                return;
+                            }
+                            lockService.removeLocksInRadius(boom, 3.5);
+                        }, fuseDelay);
                     }
                     if (localizationService != null) localizationService.sendMessage(player, "special-c4-planted");
                 }
@@ -636,6 +664,7 @@ public class SpecialItemService implements Listener {
                 double radiusSq = 45.0 * 45.0;
                 for (Player other : Bukkit.getOnlinePlayers()) {
                     if (other.getUniqueId().equals(player.getUniqueId())) continue;
+                    if (other.getGameMode() == org.bukkit.GameMode.SPECTATOR || !player.canSee(other)) continue;
                     if (!other.getWorld().equals(player.getWorld())) continue;
                     if (other.getLocation().distanceSquared(player.getLocation()) > radiusSq) continue;
                     if (ownClan != null && ownClan.isMember(other.getUniqueId())) continue;
@@ -739,6 +768,10 @@ public class SpecialItemService implements Listener {
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onInventoryClick(InventoryClickEvent event) {
         if (!(event.getWhoClicked() instanceof Player player)) return;
+        ItemStack hotbar = event.getHotbarButton() >= 0 ? player.getInventory().getItem(event.getHotbarButton()) : null;
+        if (!isSpecialItem(event.getCurrentItem()) && !isSpecialItem(event.getCursor()) && !isSpecialItem(hotbar)) {
+            return;
+        }
         Set<String> seenUuids = new HashSet<>();
         scanInventoryForDuplicates(player, player.getInventory(), seenUuids);
         Inventory top = event.getView().getTopInventory();

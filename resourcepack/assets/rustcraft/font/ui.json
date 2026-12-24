@@ -1,0 +1,130 @@
+{
+  "providers": [
+    {
+      "type": "bitmap",
+      "file": "rustcraft:font/badge_admin.png",
+      "ascent": 8,
+      "height": 9,
+      "chars": ["\uE101"]
+    },
+    {
+      "type": "bitmap",
+      "file": "rustcraft:font/badge_owner.png",
+      "ascent": 8,
+      "height": 9,
+      "chars": ["\uE107"]
+    },
+    {
+      "type": "bitmap",
+      "file": "rustcraft:font/badge_mod.png",
+      "ascent": 8,
+      "height": 9,
+      "chars": ["\uE102"]
+    },
+    {
+      "type": "bitmap",
+      "file": "rustcraft:font/badge_vip.png",
+      "ascent": 8,
+      "height": 9,
+      "chars": ["\uE103"]
+    },
+    {
+      "type": "bitmap",
+      "file": "rustcraft:font/badge_elite.png",
+      "ascent": 8,
+      "height": 9,
+      "chars": ["\uE108"]
+    },
+    {
+      "type": "bitmap",
+      "file": "rustcraft:font/badge_leyenda.png",
+      "ascent": 8,
+      "height": 9,
+      "chars": ["\uE109"]
+    },
+    {
+      "type": "bitmap",
+      "file": "rustcraft:font/badge_veterano.png",
+      "ascent": 8,
+      "height": 9,
+      "chars": ["\uE104"]
+    },
+    {
+      "type": "bitmap",
+      "file": "rustcraft:font/badge_soldado.png",
+      "ascent": 8,
+      "height": 9,
+      "chars": ["\uE105"]
+    },
+    {
+      "type": "bitmap",
+      "file": "rustcraft:font/badge_recluta.png",
+      "ascent": 8,
+      "height": 9,
+      "chars": ["\uE106"]
+    },
+    {
+      "type": "bitmap",
+      "file": "rustcraft:font/pipirodmc_banner.png",
+      "ascent": 26,
+      "height": 32,
+      "chars": ["\uE110"]
+    },
+    {
+      "type": "bitmap",
+      "file": "rustcraft:font/sb_logo_pipirodmc.png",
+      "ascent": 21,
+      "height": 25,
+      "chars": ["\uE111"]
+    },
+    {
+      "type": "bitmap",
+      "file": "rustcraft:font/sb_icon_calendar.png",
+      "ascent": 8,
+      "height": 9,
+      "chars": ["\uE120"]
+    },
+    {
+      "type": "bitmap",
+      "file": "rustcraft:font/sb_icon_coin.png",
+      "ascent": 8,
+      "height": 9,
+      "chars": ["\uE121"]
+    },
+    {
+      "type": "bitmap",
+      "file": "rustcraft:font/sb_icon_clan.png",
+      "ascent": 8,
+      "height": 9,
+      "chars": ["\uE122"]
+    },
+    {
+      "type": "bitmap",
+      "file": "rustcraft:font/sb_icon_zone.png",
+      "ascent": 8,
+      "height": 9,
+      "chars": ["\uE123"]
+    },
+    {
+      "type": "bitmap",
+      "file": "rustcraft:font/sb_icon_players.png",
+      "ascent": 8,
+      "height": 9,
+      "chars": ["\uE124"]
+    },
+    {
+      "type": "bitmap",
+      "file": "rustcraft:font/sb_subbadge_survival.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": ["\uE125"]
+    },
+    {
+      "type": "bitmap",
+      "file": "rustcraft:font/sb_footer_ip.png",
+      "ascent": 9,
+      "height": 11,
+      "chars": ["\uE126"]
+    }
+  ]
+}

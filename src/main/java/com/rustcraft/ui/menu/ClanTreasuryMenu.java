@@ -109,6 +109,11 @@ public class ClanTreasuryMenu extends Menu {
                 .lore(es ? "<metal>Deposita en la tesorería del clan</metal>" : "<metal>Deposit into clan treasury</metal>")
                 .hideAll()
                 .build(), (p, c) -> {
+            if (!p.hasPermission("rustcraft.clan.deposit")) {
+                manager.getLocalizationService().sendMessage(p, "no-permission");
+                manager.playErrorSound(p);
+                return;
+            }
             if (manager.getEconomyService().depositToClan(p, amount)) {
                 manager.playConfirmSound(p);
                 refresh();
@@ -127,7 +132,10 @@ public class ClanTreasuryMenu extends Menu {
                         : (es ? "<blood>Requiere permiso WITHDRAW en tu rol</blood>" : "<blood>Requires WITHDRAW role permission</blood>"))
                 .hideAll()
                 .build(), (p, c) -> {
-            if (!allowed) {
+            if (!allowed || !p.hasPermission("rustcraft.clan.withdraw")) {
+                if (!p.hasPermission("rustcraft.clan.withdraw")) {
+                    manager.getLocalizationService().sendMessage(p, "no-permission");
+                }
                 manager.playErrorSound(p);
                 return;
             }

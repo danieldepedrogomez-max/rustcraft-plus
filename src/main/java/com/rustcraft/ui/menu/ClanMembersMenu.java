@@ -75,7 +75,8 @@ public class ClanMembersMenu extends Menu {
                 roleBadge = es ? "<blood>👑 Líder</blood>" : "<blood>👑 Leader</blood>";
             } else if (m.getCustomRoleId() != null && clan.getCustomRole(m.getCustomRoleId()) != null) {
                 CustomClanRole cr = clan.getCustomRole(m.getCustomRoleId());
-                roleBadge = "<" + cr.getColorHex() + ">🏷 " + cr.getName() + "</" + cr.getColorHex() + ">";
+                String safeRole = net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().escapeTags(cr.getName());
+                roleBadge = "<" + cr.getColorHex() + ">🏷 " + safeRole + "</" + cr.getColorHex() + ">";
             } else if (m.getRole() == ClanRole.OFFICER) {
                 roleBadge = es ? "<warn>⭐ Oficial</warn>" : "<warn>⭐ Officer</warn>";
             } else {

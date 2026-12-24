@@ -110,8 +110,18 @@ public class ClanSettingsMenu extends Menu {
                 p.closeInventory();
                 manager.getLocalizationService().sendMessage(p, "gui-prompt-disband", "{CLAN}", clan.getName());
                 manager.getChatPromptManager().prompt(p, 20, input -> {
-                    if (input.equals(clan.getName())) {
-                        manager.getClanService().disbandClan(p, clan);
+                    Clan active = manager.getClanService().getClanByPlayer(p.getUniqueId());
+                    if (active == null || !active.getId().equals(clan.getId())) {
+                        manager.getLocalizationService().sendMessage(p, "clan-not-in-clan");
+                        return;
+                    }
+                    ClanMember currentActor = active.getMember(p.getUniqueId());
+                    if (currentActor == null || currentActor.getRole() != ClanRole.LEADER) {
+                        manager.getLocalizationService().sendMessage(p, "no-permission");
+                        return;
+                    }
+                    if (input.equals(active.getName())) {
+                        manager.getClanService().disbandClan(p, active);
                     } else {
                         manager.getLocalizationService().sendMessage(p, "gui-prompt-disband-mismatch");
                         manager.playErrorSound(p);

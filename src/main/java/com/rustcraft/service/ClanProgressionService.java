@@ -165,14 +165,28 @@ public class ClanProgressionService {
     }
 
     public int recalculateTerritoryRadius(Clan clan) {
-        int effective = getEffectiveRadius(clan);
+        int desired = getEffectiveRadius(clan);
         Territory t = clan.getTerritory();
-        if (t != null) {
-            t.setRadius(effective);
-            clanService.refreshTerritoryIndex(clan);
-            repository.saveTerritory(t);
+        if (t == null) {
+            return desired;
         }
-        return effective;
+        int previous = t.getRadius();
+        ClanService.RadiusCapResult cap = clanService.capExpansionRadius(clan, desired);
+        int applied = cap.allowedRadius();
+        t.setRadius(applied);
+        clanService.refreshTerritoryIndex(clan);
+        repository.saveTerritory(t);
+
+        if (cap.wasCapped() && applied < desired) {
+            clanService.broadcastToClan(clan, "territory-expansion-capped",
+                    "{RADIUS}", String.valueOf(applied),
+                    "{DESIRED}", String.valueOf(desired),
+                    "{CLAN}", cap.blockingClanName());
+        }
+        if (applied != previous && worldEffectsService != null) {
+            worldEffectsService.updateHologram(clan);
+        }
+        return applied;
     }
 
     public int getEffectiveMaxMembers(Clan clan) {

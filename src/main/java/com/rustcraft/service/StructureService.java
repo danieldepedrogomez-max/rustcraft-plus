@@ -291,18 +291,21 @@ public class StructureService implements Listener {
                     return;
                 }
 
-                worldStructures.add(new long[]{cx, cz});
-                structureTypesByChunk.computeIfAbsent(worldName.toLowerCase(Locale.ROOT), k -> new ConcurrentHashMap<>())
-                        .put(TerritoryIndex.chunkKey(cx, cz), chosen);
-                SqliteClanRepository.StructureRecord record = new SqliteClanRepository.StructureRecord(worldName, cx, cz, chosen.name());
-                structureRecords.add(record);
-                if (repository != null) {
-                    repository.saveGeneratedStructure(worldName, cx, cz, chosen.name());
-                }
-
                 StructureType finalChosen = chosen;
                 plugin.getServer().getScheduler().runTask(plugin, () -> {
-                    generateStructure(world, blockX, blockZ, finalChosen);
+                    if (!generateStructure(world, blockX, blockZ, finalChosen)) {
+                        return;
+                    }
+                    synchronized (worldStructures) {
+                        worldStructures.add(new long[]{cx, cz});
+                    }
+                    structureTypesByChunk.computeIfAbsent(worldName.toLowerCase(Locale.ROOT), k -> new ConcurrentHashMap<>())
+                            .put(TerritoryIndex.chunkKey(cx, cz), finalChosen);
+                    SqliteClanRepository.StructureRecord record = new SqliteClanRepository.StructureRecord(worldName, cx, cz, finalChosen.name());
+                    structureRecords.add(record);
+                    if (repository != null) {
+                        repository.saveGeneratedStructure(worldName, cx, cz, finalChosen.name());
+                    }
                     if (clanService != null && clanService.getDynmapHook() != null) {
                         clanService.getDynmapHook().addStructureMarker(record);
                     }
@@ -313,7 +316,7 @@ public class StructureService implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onPlayerOpenLootChest(PlayerInteractEvent event) {
-        if (event.getAction() != Action.RIGHT_CLICK_BLOCK || event.getClickedBlock() == null) return;
+        if (event.getAction() != Action.RIGHT_CLICK_BLOCK || event.getHand() != org.bukkit.inventory.EquipmentSlot.HAND || event.getClickedBlock() == null) return;
         Block b = event.getClickedBlock();
         if (b.getType() != Material.CHEST && b.getType() != Material.BARREL && b.getType() != Material.TRAPPED_CHEST) return;
 
@@ -493,12 +496,13 @@ public class StructureService implements Listener {
         return gear;
     }
 
-    private void generateStructure(World world, int x, int z, StructureType type) {
+    private boolean generateStructure(World world, int x, int z, StructureType type) {
         int highestY = world.getHighestBlockYAt(x, z);
-        if (highestY <= world.getMinHeight() + 12 || highestY > world.getMaxHeight() - 24) return;
+        if (highestY <= world.getMinHeight() + 12 || highestY > world.getMaxHeight() - 24) return false;
         Block surface = world.getBlockAt(x, highestY, z);
-        if (surface.isLiquid()) return;
+        if (surface.isLiquid()) return false;
         buildStructureAt(world, x, highestY, z, type);
+        return true;
     }
 
     private void buildStructureAt(World world, int x, int y, int z, StructureType type) {

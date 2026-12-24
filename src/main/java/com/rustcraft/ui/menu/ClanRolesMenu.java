@@ -89,8 +89,9 @@ public class ClanRolesMenu extends Menu {
                     lore.add("");
                     lore.add(es ? "<warn>▶ Clic para editar permisos</warn>" : "<warn>▶ Click to edit permissions</warn>");
                 }
+                String safeName = net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().escapeTags(role.getName());
                 setItem(slots[i], ItemBuilder.of(Material.NAME_TAG)
-                        .name("<" + role.getColorHex() + "><bold>🏷 " + role.getName() + "</bold></" + role.getColorHex() + ">")
+                        .name("<" + role.getColorHex() + "><bold>🏷 " + safeName + "</bold></" + role.getColorHex() + ">")
                         .lore(lore)
                         .hideAll()
                         .build(), canManage ? (p, c) -> new RoleEditMenu(manager, p, clan, role).open() : null);
@@ -123,8 +124,9 @@ public class ClanRolesMenu extends Menu {
 
         @Override
         public Component getTitle() {
+            String safeRole = net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().escapeTags(role.getName());
             return manager.getLocalizationService().parse(
-                    "<" + role.getColorHex() + "><bold>🏷 " + role.getName() + "</bold></" + role.getColorHex() + ">"
+                    "<" + role.getColorHex() + "><bold>🏷 " + safeRole + "</bold></" + role.getColorHex() + ">"
             );
         }
 
@@ -170,14 +172,15 @@ public class ClanRolesMenu extends Menu {
                 }
             });
 
+            String safeRole = net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().escapeTags(role.getName());
             setItem(52, ItemBuilder.of(Material.TNT)
                     .name(es ? "<blood><bold>✖ Eliminar Rol</bold></blood>" : "<blood><bold>✖ Delete Role</bold></blood>")
                     .hideAll()
                     .build(), (p, c) -> manager.openConfirm(
                     p,
-                    es ? "<blood>¿Borrar rol " + role.getName() + "?</blood>" : "<blood>Delete role " + role.getName() + "?</blood>",
+                    es ? "<blood>¿Borrar rol " + safeRole + "?</blood>" : "<blood>Delete role " + safeRole + "?</blood>",
                     Material.TNT,
-                    "<blood>" + role.getName() + "</blood>",
+                    "<blood>" + safeRole + "</blood>",
                     List.of(es ? "<metal>Los miembros con este rol volverán a Miembro base.</metal>"
                                : "<metal>Members with this role revert to base Member.</metal>"),
                     () -> {

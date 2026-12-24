@@ -83,7 +83,41 @@
           "type": "minecraft:model",
           "model": "minecraft:item/paper"
         }
-      }
+      },
+      {
+        "threshold": 9001.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "rustcraft:item/ui_invisible"
+        }
+      },
+      {
+        "threshold": 9002.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "minecraft:item/paper"
+        }
+      },
+      { "threshold": 9101.0, "model": { "type": "minecraft:model", "model": "rustcraft:item/gui_icon_clanes" } },
+      { "threshold": 9102.0, "model": { "type": "minecraft:model", "model": "rustcraft:item/gui_icon_mercado" } },
+      { "threshold": 9103.0, "model": { "type": "minecraft:model", "model": "rustcraft:item/gui_icon_jobs" } },
+      { "threshold": 9104.0, "model": { "type": "minecraft:model", "model": "rustcraft:item/gui_icon_salas" } },
+      { "threshold": 9105.0, "model": { "type": "minecraft:model", "model": "rustcraft:item/gui_icon_kits" } },
+      { "threshold": 9106.0, "model": { "type": "minecraft:model", "model": "rustcraft:item/gui_icon_rangos" } },
+      { "threshold": 9107.0, "model": { "type": "minecraft:model", "model": "rustcraft:item/gui_icon_trade" } },
+      { "threshold": 9108.0, "model": { "type": "minecraft:model", "model": "rustcraft:item/gui_icon_ayuda" } },
+      { "threshold": 9109.0, "model": { "type": "minecraft:model", "model": "rustcraft:item/gui_icon_arena" } },
+      { "threshold": 9110.0, "model": { "type": "minecraft:model", "model": "rustcraft:item/gui_icon_reglas" } },
+      { "threshold": 9111.0, "model": { "type": "minecraft:model", "model": "rustcraft:item/gui_icon_voz" } },
+      { "threshold": 9112.0, "model": { "type": "minecraft:model", "model": "rustcraft:item/gui_icon_lobby" } },
+      { "threshold": 9113.0, "model": { "type": "minecraft:model", "model": "minecraft:item/paper" } },
+      { "threshold": 9121.0, "model": { "type": "minecraft:model", "model": "rustcraft:item/gui_rank_recluta" } },
+      { "threshold": 9122.0, "model": { "type": "minecraft:model", "model": "rustcraft:item/gui_rank_soldado" } },
+      { "threshold": 9123.0, "model": { "type": "minecraft:model", "model": "rustcraft:item/gui_rank_veterano" } },
+      { "threshold": 9124.0, "model": { "type": "minecraft:model", "model": "rustcraft:item/gui_rank_vip" } },
+      { "threshold": 9125.0, "model": { "type": "minecraft:model", "model": "rustcraft:item/gui_rank_elite" } },
+      { "threshold": 9126.0, "model": { "type": "minecraft:model", "model": "rustcraft:item/gui_rank_leyenda" } },
+      { "threshold": 9127.0, "model": { "type": "minecraft:model", "model": "minecraft:item/paper" } }
     ]
   }
 }

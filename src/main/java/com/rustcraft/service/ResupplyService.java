@@ -50,6 +50,7 @@ public class ResupplyService {
 
     private final Set<UUID> warnedExpiringSoon = ConcurrentHashMap.newKeySet();
     private final Map<UUID, BaseUpkeepCalculator.BaseFootprint> cachedFootprints = new ConcurrentHashMap<>();
+    private final Map<UUID, Integer> cachedFullCycles = new ConcurrentHashMap<>();
     /** End timestamp of the clan's already-paid current upkeep cycle (prevents losing time right after consuming 1 cycle). */
     private final Map<UUID, Long> paidCycleEndsAt = new ConcurrentHashMap<>();
 
@@ -126,6 +127,18 @@ public class ResupplyService {
         }
     }
 
+    public void purgeClan(UUID clanId) {
+        if (clanId == null) return;
+        warnedExpiringSoon.remove(clanId);
+        cachedFootprints.remove(clanId);
+        cachedFullCycles.remove(clanId);
+        paidCycleEndsAt.remove(clanId);
+    }
+
+    public int getCachedFullCycles(UUID clanId) {
+        return clanId != null ? cachedFullCycles.getOrDefault(clanId, 0) : 0;
+    }
+
     public void checkAllClansResupply() {
         long now = System.currentTimeMillis();
         long cycleMillis = configService.getResupplyCycleSeconds() * 1000L;
@@ -138,16 +151,19 @@ public class ResupplyService {
             triggerAsyncFootprintScan(clan);
             BaseUpkeepCalculator.BaseFootprint footprint = cachedFootprints.getOrDefault(
                     clan.getId(), new BaseUpkeepCalculator.BaseFootprint(0, 0, 0, 0));
-            BigDecimal territoryVal = calculateTerritoryValue(clan);
-            clan.setCachedTerritoryValue(territoryVal);
 
             if (clan.isDragonEggProtected()) continue;
 
             Map<String, Integer> costPerCycle = getDynamicCostPerCycle(clan, footprint);
             Map<String, Integer> barrelContents = getChestContents(territory);
+            // If the Clan Barrel's chunk is unloaded, skip upkeep evaluation to avoid falsely wiping protection!
+            if (barrelContents == null) continue;
+            BigDecimal territoryVal = valuationService.calculateTotalValue(barrelContents);
+            clan.setCachedTerritoryValue(territoryVal);
             BaseUpkeepCalculator.UpkeepCoverage coverage = BaseUpkeepCalculator.calculateCoverage(
                     costPerCycle, barrelContents, configService.getResupplyCycleSeconds()
             );
+            cachedFullCycles.put(clan.getId(), coverage.fullCyclesCovered());
 
             // Initialize already-paid cycle window without wiping pre-existing protection on server restart
             long paidUntil = paidCycleEndsAt.computeIfAbsent(clan.getId(), id -> {
@@ -176,7 +192,10 @@ public class ResupplyService {
                         progressionService.awardXp(clan, 10L, null);
                     }
                     // Recalculate remaining stock coverage after consuming 1 cycle
-                    barrelContents = getChestContents(territory);
+                    Map<String, Integer> refreshed = getChestContents(territory);
+                    if (refreshed != null) {
+                        barrelContents = refreshed;
+                    }
                     coverage = BaseUpkeepCalculator.calculateCoverage(
                             costPerCycle, barrelContents, configService.getResupplyCycleSeconds()
                     );
@@ -220,6 +239,11 @@ public class ResupplyService {
         BaseUpkeepCalculator.BaseFootprint footprint = getOrScanFootprint(clan, false);
         Map<String, Integer> costPerCycle = getDynamicCostPerCycle(clan, footprint);
         Map<String, Integer> contents = getChestContents(clan.getTerritory());
+        if (contents == null) {
+            return BaseUpkeepCalculator.calculateCoverage(
+                    costPerCycle, Collections.emptyMap(), configService.getResupplyCycleSeconds()
+            );
+        }
         BaseUpkeepCalculator.UpkeepCoverage coverage = BaseUpkeepCalculator.calculateCoverage(
                 costPerCycle, contents, configService.getResupplyCycleSeconds()
         );
@@ -345,12 +369,16 @@ public class ResupplyService {
         return BaseUpkeepCalculator.calculateCostPerCycle(baseRequiredItems, footprint, discount);
     }
 
+    /**
+     * Returns the item counts inside the Clan Barrel, or {@code null} if the chunk/world is not currently loaded
+     * so callers do not confuse an unloaded barrel with an empty barrel.
+     */
     public Map<String, Integer> getChestContents(Territory territory) {
-        if (territory == null) return Collections.emptyMap();
+        if (territory == null) return null;
         World world = Bukkit.getWorld(territory.getWorld());
-        if (world == null) return Collections.emptyMap();
+        if (world == null) return null;
         if (!world.isChunkLoaded(Math.floorDiv(territory.getCenterX(), 16), Math.floorDiv(territory.getCenterZ(), 16))) {
-            return Collections.emptyMap();
+            return null;
         }
         Block block = world.getBlockAt(territory.getCenterX(), territory.getCenterY(), territory.getCenterZ());
         if (block.getState() instanceof Container container) {
@@ -435,12 +463,17 @@ public class ResupplyService {
         BaseUpkeepCalculator.BaseFootprint fp = getOrScanFootprint(clan, false);
         Map<String, Integer> costPerCycle = getDynamicCostPerCycle(clan, fp);
         Map<String, Integer> current = getChestContents(clan.getTerritory());
+        boolean chunkLoaded = current != null;
+        Map<String, Integer> safeCurrent = chunkLoaded ? current : Collections.emptyMap();
         BaseUpkeepCalculator.UpkeepCoverage coverage = BaseUpkeepCalculator.calculateCoverage(
-                costPerCycle, current, configService.getResupplyCycleSeconds()
+                costPerCycle, safeCurrent, configService.getResupplyCycleSeconds()
         );
 
-        BigDecimal val = valuationService.calculateTotalValue(current);
-        clan.setCachedTerritoryValue(val);
+        if (chunkLoaded) {
+            BigDecimal val = valuationService.calculateTotalValue(safeCurrent);
+            clan.setCachedTerritoryValue(val);
+            cachedFullCycles.put(clan.getId(), coverage.fullCyclesCovered());
+        }
 
         long now = System.currentTimeMillis();
         long cycleMillis = configService.getResupplyCycleSeconds() * 1000L;
@@ -449,7 +482,7 @@ public class ResupplyService {
         long paidRemaining = Math.max(0L, paidUntil - now);
         long effectiveMillis = clan.isDragonEggProtected()
                 ? Long.MAX_VALUE
-                : paidRemaining + coverage.totalCoveredMillis();
+                : (chunkLoaded ? paidRemaining + coverage.totalCoveredMillis() : Math.max(0L, clan.getResupplyExpiresAt() - now));
         boolean isActive = clan.isDragonEggProtected() || effectiveMillis > 0;
 
         return new ResupplyNeedsReport(
@@ -457,7 +490,7 @@ public class ResupplyService {
                 clan.isDragonEggProtected(),
                 clan.isDragonEggProtected() ? "∞" : formatRemainingTime(effectiveMillis),
                 costPerCycle,
-                current,
+                safeCurrent,
                 coverage.missingForOneCycle(),
                 fp,
                 coverage.fullCyclesCovered(),
@@ -467,7 +500,8 @@ public class ResupplyService {
     }
 
     public BigDecimal calculateTerritoryValue(Clan clan) {
-        return valuationService.calculateTotalValue(getChestContents(clan.getTerritory()));
+        Map<String, Integer> contents = getChestContents(clan.getTerritory());
+        return contents != null ? valuationService.calculateTotalValue(contents) : clan.getCachedTerritoryValue();
     }
 
     public TerritoryValuationService getValuationService() { return valuationService; }

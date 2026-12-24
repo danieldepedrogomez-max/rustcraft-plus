@@ -38,6 +38,9 @@ public class ClanService {
     private HudService hudService;
     private WorldEffectsService worldEffectsService;
     private ClanProgressionService progressionService;
+    private LockService lockService;
+    private LandmineService landmineService;
+    private ResupplyService resupplyService;
     private final TerritoryIndex territoryIndex = new TerritoryIndex();
 
     private final Map<UUID, Clan> clansById = new ConcurrentHashMap<>();
@@ -83,6 +86,22 @@ public class ClanService {
         this.progressionService = progressionService;
     }
 
+    public ClanProgressionService getProgressionService() {
+        return progressionService;
+    }
+
+    public void setLockService(LockService lockService) {
+        this.lockService = lockService;
+    }
+
+    public void setLandmineService(LandmineService landmineService) {
+        this.landmineService = landmineService;
+    }
+
+    public void setResupplyService(ResupplyService resupplyService) {
+        this.resupplyService = resupplyService;
+    }
+
     public DynmapHook getDynmapHook() {
         return dynmapHook;
     }
@@ -93,6 +112,52 @@ public class ClanService {
         if (clan.getTerritory() != null) {
             territoryIndex.add(clan.getTerritory());
         }
+    }
+
+    /**
+     * Result of clamping a clan's desired territory radius against neighboring clans.
+     */
+    public record RadiusCapResult(int allowedRadius, String blockingClanName) {
+        public boolean wasCapped() {
+            return blockingClanName != null;
+        }
+    }
+
+    /**
+     * Caps {@code desiredRadius} so {@code clan}'s territory never overlaps another clan's territory
+     * (preserving {@code min-distance-between-clans}). When expanding, never shrinks below the clan's
+     * current radius if legacy data already placed two clans too close.
+     */
+    public RadiusCapResult capExpansionRadius(Clan clan, int desiredRadius) {
+        Territory self = clan != null ? clan.getTerritory() : null;
+        if (self == null) {
+            return new RadiusCapResult(Math.max(1, desiredRadius), null);
+        }
+        int current = self.getRadius();
+        int target = Math.max(1, desiredRadius);
+        if (target <= current) {
+            return new RadiusCapResult(target, null);
+        }
+
+        int minGap = configService.getMinDistanceBetweenClans();
+        int capped = target;
+        String blockingClan = null;
+
+        for (Clan other : clansById.values()) {
+            if (other.getId().equals(clan.getId())) continue;
+            Territory ot = other.getTerritory();
+            if (ot == null) continue;
+            int maxAllowed = self.maxRadiusWithoutOverlapping(ot, minGap);
+            if (maxAllowed < capped) {
+                capped = maxAllowed;
+                blockingClan = other.getName();
+            }
+        }
+
+        if (blockingClan != null) {
+            return new RadiusCapResult(Math.max(current, capped), blockingClan);
+        }
+        return new RadiusCapResult(target, null);
     }
 
     public void initialize() {
@@ -212,9 +277,29 @@ public class ClanService {
     }
 
     public boolean disbandClan(Player actor, Clan clan) {
+        if (clan == null || !clansById.containsKey(clan.getId())) {
+            return false;
+        }
+        if (actor != null) {
+            ClanMember m = clan.getMember(actor.getUniqueId());
+            if (m == null || m.getRole() != ClanRole.LEADER) {
+                localizationService.sendMessage(actor, "no-permission");
+                return false;
+            }
+        }
         if (warService != null) {
             warService.handleClanDisbanded(clan);
         }
+        if (lockService != null) {
+            lockService.purgeClan(clan.getId());
+        }
+        if (landmineService != null) {
+            landmineService.purgeClan(clan.getId());
+        }
+        if (resupplyService != null) {
+            resupplyService.purgeClan(clan.getId());
+        }
+        invitations.values().forEach(map -> map.remove(clan.getId()));
         if (dynmapHook != null) {
             dynmapHook.removeTerritory(clan);
         }

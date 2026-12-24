@@ -123,7 +123,17 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
         }
 
         String sub = args[0].toLowerCase(Locale.ROOT);
-        String subPerm = "rustcraft.clan." + (sub.equals("c") ? "chat" : sub);
+        String canonical = switch (sub) {
+            case "c" -> "chat";
+            case "gui" -> "menu";
+            case "tienda" -> "shop";
+            case "mejoras", "tree" -> "upgrades";
+            case "tareas" -> "tasks";
+            case "anuncios", "reglas", "announcements", "rules" -> "board";
+            case "resourcepack" -> "pack";
+            default -> sub;
+        };
+        String subPerm = "rustcraft.clan." + canonical;
         if (player.isPermissionSet(subPerm) && !player.hasPermission(subPerm)) {
             localizationService.sendMessage(player, "no-permission");
             return true;
@@ -380,7 +390,9 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
         localizationService.sendRawMessage(player, "info-leader",
                 "{LEADER}", clan.getLeader().map(ClanMember::getName).orElse("—"),
                 "{MEMBERS}", String.valueOf(clan.getMemberCount()),
-                "{MAX}", String.valueOf(configService.getMaxMembers()));
+                "{MAX}", String.valueOf(clanService.getProgressionService() != null
+                        ? clanService.getProgressionService().getEffectiveMaxMembers(clan)
+                        : configService.getMaxMembers()));
         localizationService.sendRawMessage(player, "info-stats",
                 "{KILLS}", String.valueOf(clan.getKills()),
                 "{WINS}", String.valueOf(clan.getWarWins()),

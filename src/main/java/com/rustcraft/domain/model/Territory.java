@@ -98,6 +98,22 @@ public class Territory {
         return Math.abs(this.centerX - targetX) <= minDistance && Math.abs(this.centerZ - targetZ) <= minDistance;
     }
 
+    /**
+     * Computes the maximum radius this territory can expand to without overlapping {@code other}
+     * (keeping at least {@code minGap} blocks strictly between borders).
+     * Returns {@link Integer#MAX_VALUE} if {@code other} is null or in another world.
+     */
+    public int maxRadiusWithoutOverlapping(Territory other, int minGap) {
+        if (other == null || !this.world.equalsIgnoreCase(other.world)) {
+            return Integer.MAX_VALUE;
+        }
+        int chebyshevDistance = Math.max(
+                Math.abs(this.centerX - other.centerX),
+                Math.abs(this.centerZ - other.centerZ)
+        );
+        return chebyshevDistance - other.radius - Math.max(0, minGap) - 1;
+    }
+
     public boolean isChestLocation(String targetWorld, int x, int y, int z) {
         return this.world.equalsIgnoreCase(targetWorld)
                 && this.centerX == x

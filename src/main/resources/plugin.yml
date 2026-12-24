@@ -20,7 +20,7 @@ commands:
     description: Comandos administrativos de RustCraft+.
     aliases: [rc, rust]
     permission: rustcraft.admin
-    usage: /rustcraft <reload>
+    usage: /rustcraft <reload|give|structure|xp|stats>
 
 permissions:
   rustcraft.clan.use:

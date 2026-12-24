@@ -92,11 +92,18 @@ public class TerritoryIndex {
         List<Territory> candidates = worldMap.get(key);
         if (candidates == null || candidates.isEmpty()) return null;
 
+        Territory best = null;
+        int bestDist = Integer.MAX_VALUE;
         for (Territory t : candidates) {
-            if (t.contains(world, blockX, blockY, blockZ)) {
-                return t;
+            if (!t.contains(world, blockX, blockY, blockZ)) continue;
+            int dist = Math.max(Math.abs(t.getCenterX() - blockX), Math.abs(t.getCenterZ() - blockZ));
+            if (best == null
+                    || dist < bestDist
+                    || (dist == bestDist && t.getClanId().compareTo(best.getClanId()) < 0)) {
+                best = t;
+                bestDist = dist;
             }
         }
-        return null;
+        return best;
     }
 }

@@ -53,7 +53,10 @@ public class ResourcePackService implements Listener {
     public void reload() {
         String url = configService.getRpUrl();
         String sha1 = configService.getRpSha1();
-        if (configService.isRpEnabled() && isConfigured(url, sha1)) {
+        if (isServerManagedPack()) {
+            this.currentPackUuid = null;
+            logger.info("[ResourcePack] Managed natively by server.properties (pre-join loading enabled; tracking status for 3D models & sounds).");
+        } else if (configService.isRpEnabled() && isConfigured(url, sha1)) {
             this.currentPackUuid = UUID.nameUUIDFromBytes(("rustcraft-rp:" + url + ":" + sha1).getBytes(StandardCharsets.UTF_8));
             logger.info("[ResourcePack] Enabled (" + (configService.isRpRequired() ? "required" : "optional") + "): " + url);
         } else {
@@ -62,6 +65,11 @@ public class ResourcePackService implements Listener {
                 logger.warning("[ResourcePack] Enabled in config.yml, but 'resource-pack.url' or 40-char 'sha1' is missing/invalid. Delivery skipped.");
             }
         }
+    }
+
+    private boolean isServerManagedPack() {
+        String serverPack = Bukkit.getResourcePack();
+        return serverPack != null && !serverPack.isBlank();
     }
 
     public boolean isActive() {
@@ -76,6 +84,10 @@ public class ResourcePackService implements Listener {
 
     public boolean sendPack(Player player) {
         if (player == null || !player.isOnline()) return false;
+        if (isServerManagedPack()) {
+            localizationService.sendMessage(player, "rp-loaded");
+            return true;
+        }
         if (!isActive()) {
             localizationService.sendMessage(player, "rp-not-configured");
             return false;
@@ -107,7 +119,7 @@ public class ResourcePackService implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onPlayerJoin(PlayerJoinEvent event) {
-        if (!isActive()) return;
+        if (!isActive() || isServerManagedPack()) return;
         Player player = event.getPlayer();
         // Slight delay (20 ticks) so login handshake & world join settle cleanly before prompting
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
@@ -119,7 +131,7 @@ public class ResourcePackService implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onResourcePackStatus(PlayerResourcePackStatusEvent event) {
-        if (currentPackUuid != null && !currentPackUuid.equals(event.getID())) {
+        if (!isServerManagedPack() && (currentPackUuid == null || !currentPackUuid.equals(event.getID()))) {
             return;
         }
         Player player = event.getPlayer();

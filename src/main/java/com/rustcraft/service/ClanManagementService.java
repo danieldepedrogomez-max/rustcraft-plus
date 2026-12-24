@@ -192,6 +192,9 @@ public class ClanManagementService {
         }
 
         if (task.isRequireReview() && !clan.hasPermission(member.getUniqueId(), ClanPermission.REVIEW_TASKS)) {
+            if (task.getStatus() == ClanTask.Status.PENDING_REVIEW) {
+                return false;
+            }
             task.setStatus(ClanTask.Status.PENDING_REVIEW);
             repository.saveTask(task);
             clanService.broadcastToClan(clan, "task-submitted-review",
@@ -240,6 +243,9 @@ public class ClanManagementService {
         return true;
     }
 
+    private final Map<UUID, Long> lastTaskXpByClan = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final long TASK_XP_COOLDOWN_MS = 60_000L; // Max 1 XP-granting task completion per minute per clan
+
     private void finalizeTask(Clan clan, ClanTask task, String completedBy) {
         task.setStatus(ClanTask.Status.COMPLETED);
         repository.saveTask(task);
@@ -264,7 +270,14 @@ public class ClanManagementService {
                 "{REWARD}", localizationService.formatMoney(task.getReward()));
 
         if (progressionService != null) {
-            progressionService.awardXp(clan, 25L, task.getTitle());
+            long now = System.currentTimeMillis();
+            boolean eligibleAge = (now - task.getCreatedAt()) >= 15_000L;
+            Long lastXp = lastTaskXpByClan.get(clan.getId());
+            boolean offCooldown = lastXp == null || (now - lastXp) >= TASK_XP_COOLDOWN_MS;
+            if (eligibleAge && offCooldown) {
+                lastTaskXpByClan.put(clan.getId(), now);
+                progressionService.awardXp(clan, 25L, task.getTitle());
+            }
         }
     }
 

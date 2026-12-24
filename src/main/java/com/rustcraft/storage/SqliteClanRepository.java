@@ -353,7 +353,7 @@ public class SqliteClanRepository {
     public CompletableFuture<Map<UUID, com.rustcraft.domain.model.ClanWar>> loadAllWars() {
         return databaseManager.supplyAsync(() -> {
             Map<UUID, com.rustcraft.domain.model.ClanWar> wars = new HashMap<>();
-            String sql = "SELECT id, attacker_clan_id, defender_clan_id, started_at, duration_millis, attacker_kills, defender_kills, active FROM rc_wars;";
+            String sql = "SELECT id, attacker_clan_id, defender_clan_id, started_at, duration_millis, attacker_kills, defender_kills, active FROM rc_wars WHERE active = 1;";
             try (Connection conn = databaseManager.getConnection();
                  PreparedStatement ps = conn.prepareStatement(sql);
                  ResultSet rs = ps.executeQuery()) {

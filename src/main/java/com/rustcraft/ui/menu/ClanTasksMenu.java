@@ -68,7 +68,7 @@ public class ClanTasksMenu extends Menu {
 
         List<ClanTask> sorted = new ArrayList<>(clan.getTasks().values());
         sorted.sort(Comparator.comparingInt((ClanTask t) -> statusOrder(t.getStatus()))
-                .thenComparingLong(ClanTask::getCreatedAt).reversed());
+                .thenComparing(ClanTask::getCreatedAt, Comparator.reverseOrder()));
 
         int[] slots = {
                 10, 11, 12, 13, 14, 15, 16,
@@ -101,12 +101,12 @@ public class ClanTasksMenu extends Menu {
                 List<String> lore = new ArrayList<>();
                 lore.add((es ? "<metal>Estado:</metal> " : "<metal>Status:</metal> ") + statusBadge);
                 if (!task.getDescription().isBlank()) {
-                    lore.add("<metal>Info:</metal> <white>" + task.getDescription() + "</white>");
+                    lore.add("<metal>Info:</metal> <white>" + net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().escapeTags(task.getDescription()) + "</white>");
                 }
                 lore.add((es ? "<metal>Recompensa:</metal> " : "<metal>Reward:</metal> ")
-                        + (task.getReward() > 0 ? "<money>" + manager.getLocalizationService().formatMoney(task.getReward()) + "</money>" : "<metal>Sin recompensa</metal>"));
+                        + (task.getReward() > 0 ? "<money>" + manager.getLocalizationService().formatMoney(task.getReward()) + "</money>" : (es ? "<metal>Sin recompensa</metal>" : "<metal>No reward</metal>")));
                 lore.add((es ? "<metal>Revisión líder:</metal> " : "<metal>Review:</metal> ")
-                        + (task.isRequireReview() ? "<warn>Sí</warn>" : "<metal>No</metal>"));
+                        + (task.isRequireReview() ? (es ? "<warn>Sí</warn>" : "<warn>Yes</warn>") : "<metal>No</metal>"));
                 String assignees = task.getAssigneeNames().isEmpty() ? "—" : String.join(", ", task.getAssigneeNames());
                 lore.add((es ? "<metal>Asignados:</metal> <white>" : "<metal>Assigned:</metal> <white>") + assignees + "</white>");
                 lore.add("");
@@ -122,8 +122,9 @@ public class ClanTasksMenu extends Menu {
                     lore.add(es ? "<dark_gray>Shift+Clic der.: Eliminar</dark_gray>" : "<dark_gray>Shift+Right: Delete</dark_gray>");
                 }
 
+                String safeTitle = net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().escapeTags(task.getTitle());
                 setItem(slots[i], ItemBuilder.of(mat)
-                        .name("<warn><bold>" + task.getTitle() + "</bold></warn>")
+                        .name("<warn><bold>" + safeTitle + "</bold></warn>")
                         .lore(lore)
                         .glow(task.getStatus() == ClanTask.Status.PENDING_REVIEW)
                         .hideAll()

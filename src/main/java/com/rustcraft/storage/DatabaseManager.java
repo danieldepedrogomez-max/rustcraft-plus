@@ -32,7 +32,7 @@ public class DatabaseManager {
         config.setPoolName("RustCraft-SQLite-Pool");
         config.setDriverClassName("org.sqlite.JDBC");
         config.setJdbcUrl("jdbc:sqlite:" + dbFile.getAbsolutePath());
-        config.setConnectionInitSql("PRAGMA foreign_keys = ON;");
+        config.setConnectionInitSql("PRAGMA foreign_keys = ON; PRAGMA synchronous = NORMAL;");
         // SQLite has a single writer lock; a small pool with serialized async executor prevents SQLITE_BUSY on Raspberry Pi SD cards
         config.setMaximumPoolSize(2);
         config.setMinimumIdle(1);
@@ -58,7 +58,7 @@ public class DatabaseManager {
         config.setPoolName("RustCraft-Test-Pool");
         config.setDriverClassName("org.sqlite.JDBC");
         config.setJdbcUrl(jdbcUrl);
-        config.setConnectionInitSql("PRAGMA foreign_keys = ON;");
+        config.setConnectionInitSql("PRAGMA foreign_keys = ON; PRAGMA synchronous = NORMAL;");
         config.setMaximumPoolSize(2);
         config.setMinimumIdle(1);
         config.setConnectionTimeout(5000);
