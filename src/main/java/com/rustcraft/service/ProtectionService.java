@@ -26,11 +26,16 @@ public class ProtectionService {
     private LockService lockService;
     private ClanProgressionService progressionService;
     private StructureService structureService;
+    private SpecialItemService specialItemService;
 
     public ProtectionService(ClanService clanService, ConfigService configService, LocalizationService localizationService) {
         this.clanService = clanService;
         this.configService = configService;
         this.localizationService = localizationService;
+    }
+
+    public void setSpecialItemService(SpecialItemService specialItemService) {
+        this.specialItemService = specialItemService;
     }
 
     public void setStructureService(StructureService structureService) {
@@ -58,7 +63,20 @@ public class ProtectionService {
      */
     public boolean canBreakBlock(Player player, Block block) {
         Location loc = block.getLocation();
+
+        // 0. Clan Chest & its upper Tool Cupboard hitbox are ALWAYS invulnerable (even in Creative / OP)
+        if (clanService.isClanChest(loc) || clanService.isClanChestTop(loc)) {
+            localizationService.sendMessage(player, "chest-break-denied");
+            return false;
+        }
+
         if (player.hasPermission("rustcraft.admin.bypass")) {
+            if (lockService != null) {
+                ContainerLock lock = lockService.getLock(loc);
+                if (lock != null) {
+                    removeAndDropLock(lock, loc);
+                }
+            }
             return true;
         }
         if (isProtectedByStructure(player, loc)) {
@@ -69,13 +87,13 @@ public class ProtectionService {
 
         // Outside any clan territory -> permitted
         if (clanAtLoc == null) {
+            if (lockService != null) {
+                ContainerLock orphanLock = lockService.getLock(loc);
+                if (orphanLock != null) {
+                    removeAndDropLock(orphanLock, loc);
+                }
+            }
             return true;
-        }
-
-        // 1. Clan Chest & its upper Tool Cupboard hitbox are completely invulnerable
-        if (clanService.isClanChest(loc) || clanService.isClanChestTop(loc)) {
-            localizationService.sendMessage(player, "chest-break-denied");
-            return false;
         }
 
         Clan playerClan = clanService.getClanByPlayer(player.getUniqueId());
@@ -89,7 +107,7 @@ public class ProtectionService {
                         localizationService.sendMessage(player, "lock-access-denied");
                         return false;
                     }
-                    lockService.removeLock(lock);
+                    removeAndDropLock(lock, loc);
                 }
             }
             if (block.getType() == Material.DRAGON_EGG && clanAtLoc.isDragonEggProtected()) {
@@ -107,7 +125,7 @@ public class ProtectionService {
             if (lockService != null) {
                 ContainerLock expiredLock = lockService.getLock(loc);
                 if (expiredLock != null) {
-                    lockService.removeLock(expiredLock);
+                    removeAndDropLock(expiredLock, loc);
                 }
             }
             return true;
@@ -156,6 +174,14 @@ public class ProtectionService {
         }
 
         return true;
+    }
+
+    private void removeAndDropLock(ContainerLock lock, Location loc) {
+        if (lockService == null || lock == null) return;
+        lockService.removeLock(lock);
+        if (specialItemService != null && loc != null && loc.getWorld() != null) {
+            loc.getWorld().dropItemNaturally(loc.clone().add(0.5, 0.5, 0.5), specialItemService.createClanLock());
+        }
     }
 
     /**

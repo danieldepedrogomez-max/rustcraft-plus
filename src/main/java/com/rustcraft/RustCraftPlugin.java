@@ -111,6 +111,7 @@ public final class RustCraftPlugin extends JavaPlugin {
         this.resupplyService.setEconomyService(economyService);
 
         this.specialItemService = new SpecialItemService(this, clanService, protectionService, localizationService);
+        this.protectionService.setSpecialItemService(specialItemService);
         this.economyService.setSpecialItemService(specialItemService);
 
         this.structureService = new StructureService(this, configService, clanService, clanRepository);
