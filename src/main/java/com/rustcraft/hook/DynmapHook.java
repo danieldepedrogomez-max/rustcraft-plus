@@ -152,9 +152,10 @@ public class DynmapHook {
             // Clan Chest point marker
             Object chestIcon = getMarkerIcon("chest");
             if (chestIcon != null) {
+                Class<?> markerIconCls = Class.forName("org.dynmap.markers.MarkerIcon");
                 Method createMarker = markerSet.getClass().getMethod("createMarker",
                         String.class, String.class, boolean.class, String.class,
-                        double.class, double.class, double.class, chestIcon.getClass().getInterfaces()[0], boolean.class);
+                        double.class, double.class, double.class, markerIconCls, boolean.class);
                 createMarker.invoke(markerSet, "chest_" + clan.getId(),
                         "Cofre [" + clan.getTag() + "] " + clan.getName(), false,
                         t.getWorld(), t.getCenterX() + 0.5, (double) t.getCenterY(), t.getCenterZ() + 0.5,
@@ -230,11 +231,8 @@ public class DynmapHook {
 
     private String formatStructureName(String typeName) {
         if (typeName == null) return "Structure";
-        try {
-            return StructureType.valueOf(typeName.toUpperCase(Locale.ROOT)).getDisplayName();
-        } catch (IllegalArgumentException e) {
-            return typeName;
-        }
+        StructureType parsed = StructureType.parse(typeName);
+        return parsed != null ? parsed.getDisplayName() : typeName;
     }
 
     private Object getMarkerIcon(String iconName) {

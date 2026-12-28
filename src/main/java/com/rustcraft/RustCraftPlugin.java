@@ -5,6 +5,7 @@ import com.rustcraft.command.RustCraftCommand;
 import com.rustcraft.hook.DynmapHook;
 import com.rustcraft.hook.PlaceholderApiHook;
 import com.rustcraft.hook.WorldEditHook;
+import com.rustcraft.hook.WorldGuardHook;
 import com.rustcraft.listener.BlockProtectionListener;
 import com.rustcraft.listener.ClanChatListener;
 import com.rustcraft.listener.ContainerProtectionListener;
@@ -18,6 +19,7 @@ import com.rustcraft.ui.HudService;
 import com.rustcraft.ui.ResourcePackService;
 import com.rustcraft.ui.WorldEffectsService;
 import com.rustcraft.ui.menu.ChatPromptManager;
+import com.rustcraft.ui.menu.ExternalMenuBridgeListener;
 import com.rustcraft.ui.menu.MenuManager;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.PluginManager;
@@ -48,12 +50,15 @@ public final class RustCraftPlugin extends JavaPlugin {
     private BlockVisualService blockVisualService;
     private ChatPromptManager chatPromptManager;
     private MenuManager menuManager;
+    private ExternalMenuBridgeListener externalMenuBridgeListener;
     private DynmapHook dynmapHook;
     private WorldEditHook worldEditHook;
+    private WorldGuardHook worldGuardHook;
     private MetricsService metricsService;
 
     private boolean vaultHooked = false;
     private boolean worldEditHooked = false;
+    private boolean worldGuardHooked = false;
     private boolean placeholderApiHooked = false;
 
     @Override
@@ -112,6 +117,7 @@ public final class RustCraftPlugin extends JavaPlugin {
         this.structureService.setSpecialItemService(specialItemService);
         this.structureService.setLocalizationService(localizationService);
         this.structureService.setProgressionService(progressionService);
+        this.protectionService.setStructureService(structureService);
 
         // 4. Visual, HUD, World Effects, Resource Pack, Tactical & GUI Services
         this.resourcePackService = new ResourcePackService(this, configService, localizationService);
@@ -194,6 +200,9 @@ public final class RustCraftPlugin extends JavaPlugin {
         pm.registerEvents(resourcePackService, this);
         pm.registerEvents(blockVisualService, this);
         pm.registerEvents(menuManager, this);
+        this.externalMenuBridgeListener = new ExternalMenuBridgeListener(this, configService);
+        pm.registerEvents(externalMenuBridgeListener, this);
+        this.externalMenuBridgeListener.start();
 
         // 7. Commands Registration
         ClanCommand clanCommand = new ClanCommand(
@@ -221,6 +230,7 @@ public final class RustCraftPlugin extends JavaPlugin {
     public void onDisable() {
         getLogger().info("Disabling RustCraft+...");
 
+        if (externalMenuBridgeListener != null) externalMenuBridgeListener.stop();
         if (menuManager != null) menuManager.stop();
         if (airdropService != null) airdropService.stop();
         if (landmineService != null) landmineService.stop();
@@ -253,10 +263,19 @@ public final class RustCraftPlugin extends JavaPlugin {
         if (worldEditHooked) {
             this.structureService.setWorldEditHook(worldEditHook);
             int schems = worldEditHook.countInstalledSchematics();
-            getLogger().info("[Hooks] WorldEdit detected! Schematic overrides enabled (" + schems
-                    + " .schem files found in plugins/RustCraftPlus/schematics/; procedural fallback active for missing types).");
+            getLogger().info("[Hooks] WorldEdit detected! Schematic engine enabled (" + schems
+                    + " .schem files loaded from plugins/RustCraftPlus/schematics/).");
         } else {
-            getLogger().info("[Hooks] WorldEdit not found. Using built-in procedural structure generator.");
+            getLogger().warning("[Hooks] WorldEdit not found! Schematic structure engine disabled.");
+        }
+
+        this.worldGuardHook = new WorldGuardHook(this);
+        this.worldGuardHooked = this.worldGuardHook.initialize();
+        if (worldGuardHooked) {
+            this.structureService.setWorldGuardHook(worldGuardHook);
+            getLogger().info("[Hooks] WorldGuard detected! Monument protection enabled.");
+        } else {
+            getLogger().info("[Hooks] WorldGuard not found. Monument region protection disabled.");
         }
 
         if (pm.isPluginEnabled("PlaceholderAPI")) {
@@ -292,6 +311,7 @@ public final class RustCraftPlugin extends JavaPlugin {
     public LandmineService getLandmineService() { return landmineService; }
     public AirdropService getAirdropService() { return airdropService; }
     public WorldEditHook getWorldEditHook() { return worldEditHook; }
+    public WorldGuardHook getWorldGuardHook() { return worldGuardHook; }
     public HudService getHudService() { return hudService; }
     public WorldEffectsService getWorldEffectsService() { return worldEffectsService; }
     public ResourcePackService getResourcePackService() { return resourcePackService; }
@@ -301,5 +321,6 @@ public final class RustCraftPlugin extends JavaPlugin {
     public MetricsService getMetricsService() { return metricsService; }
     public boolean isVaultHooked() { return vaultHooked; }
     public boolean isWorldEditHooked() { return worldEditHooked; }
+    public boolean isWorldGuardHooked() { return worldGuardHooked; }
     public boolean isPlaceholderApiHooked() { return placeholderApiHooked; }
 }

@@ -3,16 +3,13 @@ package com.rustcraft.ui.menu;
 import com.rustcraft.domain.model.Clan;
 import com.rustcraft.domain.model.ClanMember;
 import com.rustcraft.domain.model.ClanRole;
+import com.rustcraft.ui.Theme;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
 /**
- * 27-slot Clan Settings panel:
- * - Toggle Clan/Global chat
- * - Toggle personal HUD alerts
- * - Show territory border particles
- * - Disband Clan (Leader only, double confirmation via exact clan name in chat)
+ * 27-slot Clan Settings panel aligned with PipirodMC Industrial UI.
  */
 public class ClanSettingsMenu extends Menu {
     private final Clan clan;
@@ -31,25 +28,26 @@ public class ClanSettingsMenu extends Menu {
     public Component getTitle() {
         boolean es = manager.isSpanish();
         return manager.getLocalizationService().parse(
-                es ? "<metal><bold>⚙ Ajustes · " + clan.getTag() + "</bold></metal>"
-                   : "<metal><bold>⚙ Settings · " + clan.getTag() + "</bold></metal>"
+                Theme.clanTitle(clan.getTag(), es ? "Ajustes" : "Settings")
         );
     }
 
     @Override
     public void render() {
         boolean es = manager.isSpanish();
-        fillBorder(Material.GRAY_STAINED_GLASS_PANE);
+        fillIndustrialFrame();
 
-        // Chat Mode Toggle
+        // Chat Mode Toggle (slot 10)
         boolean clanChat = manager.getClanService().isClanChatActive(viewer.getUniqueId());
         setItem(MenuLayout.SETTINGS_CHAT_MODE, ItemBuilder.of(clanChat ? Material.LIME_CONCRETE : Material.LIGHT_GRAY_CONCRETE)
-                .name(es ? "<warn><bold>💬 Modo de Chat</bold></warn>" : "<warn><bold>💬 Chat Mode</bold></warn>")
+                .name(es ? "<warn><bold>MODO DE CHAT</bold></warn>" : "<warn><bold>CHAT MODE</bold></warn>")
                 .lore(
-                        (es ? "<metal>Actual:</metal> " : "<metal>Current:</metal> ")
+                        es ? "<dark_gray>▪ Canal de Comunicación</dark_gray>" : "<dark_gray>▪ Chat Channel</dark_gray>",
+                        "",
+                        (es ? "<metal>▪ Actual:</metal> " : "<metal>▪ Current:</metal> ")
                                 + (clanChat ? "<rad>Chat de Clan</rad>" : "<warn>Chat Global</warn>"),
                         "",
-                        es ? "<rad>▶ Clic para alternar</rad>" : "<rad>▶ Click to toggle</rad>"
+                        es ? "<yellow>▸ Clic para alternar</yellow>" : "<yellow>▸ Click to toggle</yellow>"
                 )
                 .glow(clanChat)
                 .hideAll()
@@ -59,18 +57,20 @@ public class ClanSettingsMenu extends Menu {
             refresh();
         });
 
-        // Personal HUD Toggle
+        // Personal HUD Toggle (slot 12)
         boolean hudEnabled = manager.getHudService() == null || !manager.getHudService().isHudMuted(viewer.getUniqueId());
         setItem(MenuLayout.SETTINGS_HUD_TOGGLE, ItemBuilder.of(hudEnabled ? Material.ENDER_EYE : Material.ENDER_PEARL)
-                .name(es ? "<rad><bold>👁 Avisos de HUD</bold></rad>" : "<rad><bold>👁 HUD Alerts</bold></rad>")
+                .name(es ? "<rad><bold>AVISOS DE HUD</bold></rad>" : "<rad><bold>HUD ALERTS</bold></rad>")
                 .lore(
-                        (es ? "<metal>Estado:</metal> " : "<metal>Status:</metal> ")
+                        es ? "<dark_gray>▪ Interfaz en Pantalla</dark_gray>" : "<dark_gray>▪ On-Screen HUD</dark_gray>",
+                        "",
+                        (es ? "<metal>▪ Estado:</metal> " : "<metal>▪ Status:</metal> ")
                                 + (hudEnabled ? (es ? "<rad>Activado</rad>" : "<rad>Enabled</rad>")
                                               : (es ? "<blood>Silenciado</blood>" : "<blood>Muted</blood>")),
-                        es ? "<metal>Controla BossBar, ActionBar y Titles propios</metal>"
-                           : "<metal>Controls your personal BossBar, ActionBar & Titles</metal>",
+                        es ? "<metal>Controla BossBar, ActionBar y Titles.</metal>"
+                           : "<metal>Controls BossBar, ActionBar & Titles.</metal>",
                         "",
-                        es ? "<rad>▶ Clic para alternar</rad>" : "<rad>▶ Click to toggle</rad>"
+                        es ? "<yellow>▸ Clic para alternar</yellow>" : "<yellow>▸ Click to toggle</yellow>"
                 )
                 .glow(hudEnabled)
                 .hideAll()
@@ -82,11 +82,17 @@ public class ClanSettingsMenu extends Menu {
             refresh();
         });
 
-        // Border Particles
+        // Border Particles (slot 14)
         setItem(MenuLayout.SETTINGS_BORDER, ItemBuilder.of(Material.GLOWSTONE_DUST)
-                .name(es ? "<rust><bold>✦ Ver Frontera</bold></rust>" : "<rust><bold>✦ Show Border</bold></rust>")
-                .lore(es ? "<metal>Dibuja partículas en tu perímetro durante 10s</metal>"
-                         : "<metal>Draws border particles for 10 seconds</metal>")
+                .name(es ? "<rust><bold>VER FRONTERA</bold></rust>" : "<rust><bold>SHOW BORDER</bold></rust>")
+                .lore(
+                        es ? "<dark_gray>▪ Perímetro Territorial</dark_gray>" : "<dark_gray>▪ Territory Perimeter</dark_gray>",
+                        "",
+                        es ? "<metal>Dibuja partículas en tu frontera 10s.</metal>"
+                           : "<metal>Draws border particles for 10s.</metal>",
+                        "",
+                        es ? "<yellow>▸ Clic para activar</yellow>" : "<yellow>▸ Click to activate</yellow>"
+                )
                 .hideAll()
                 .build(), (p, c) -> {
             p.closeInventory();
@@ -95,12 +101,14 @@ public class ClanSettingsMenu extends Menu {
             }
         });
 
-        // Disband Clan (Leader only, double confirmation by typing clan name)
+        // Disband Clan (slot 16 — Leader only)
         ClanMember actor = clan.getMember(viewer.getUniqueId());
         if (actor != null && actor.getRole() == ClanRole.LEADER) {
             setItem(MenuLayout.SETTINGS_DISBAND, ItemBuilder.of(Material.TNT)
-                    .name(es ? "<blood><bold>☠ Disolver Clan</bold></blood>" : "<blood><bold>☠ Disband Clan</bold></blood>")
+                    .name(es ? "<blood><bold>DISOLVER CLAN</bold></blood>" : "<blood><bold>DISBAND CLAN</bold></blood>")
                     .lore(
+                            es ? "<dark_gray>▪ Zona Peligrosa</dark_gray>" : "<dark_gray>▪ Danger Zone</dark_gray>",
+                            "",
                             es ? "<blood>¡Acción irreversible!</blood>" : "<blood>Irreversible action!</blood>",
                             es ? "<metal>Libera el territorio y elimina el clan.</metal>" : "<metal>Releases territory and deletes the clan.</metal>",
                             es ? "<warn>Pedirá escribir el nombre exacto en chat.</warn>" : "<warn>Requires typing exact clan name in chat.</warn>"
@@ -130,9 +138,8 @@ public class ClanSettingsMenu extends Menu {
             });
         }
 
-        setItem(MenuLayout.SETTINGS_BACK, ItemBuilder.of(Material.ARROW)
-                .name(es ? "<warn>« Volver</warn>" : "<warn>« Back</warn>")
-                .hideAll()
-                .build(), (p, c) -> new ClanMainMenu(manager, p, clan).open());
+        setFooterDock(() -> new ClanMainMenu(manager, viewer, clan).open(),
+                es ? "<warn><bold>« Volver al Clan</bold></warn>" : "<warn><bold>« Back to Clan</bold></warn>",
+                true, true);
     }
 }

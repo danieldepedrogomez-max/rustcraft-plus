@@ -114,6 +114,29 @@ public class Territory {
         return chebyshevDistance - other.radius - Math.max(0, minGap) - 1;
     }
 
+    /**
+     * Computes the maximum square radius this territory can expand to without touching
+     * an axis-aligned bounding box [boxMinX..boxMaxX, boxMinZ..boxMaxZ] plus {@code minGap} blocks.
+     * Returns {@link Integer#MAX_VALUE} if in a different world.
+     */
+    public int maxRadiusWithoutOverlappingBox(String targetWorld, int boxMinX, int boxMaxX,
+                                              int boxMinZ, int boxMaxZ, int minGap) {
+        if (targetWorld == null || !this.world.equalsIgnoreCase(targetWorld)) {
+            return Integer.MAX_VALUE;
+        }
+        int pad = Math.max(0, minGap);
+        int loX = Math.min(boxMinX, boxMaxX) - pad;
+        int hiX = Math.max(boxMinX, boxMaxX) + pad;
+        int loZ = Math.min(boxMinZ, boxMaxZ) - pad;
+        int hiZ = Math.max(boxMinZ, boxMaxZ) + pad;
+
+        int dx = (this.centerX < loX) ? (loX - this.centerX)
+                : (this.centerX > hiX ? (this.centerX - hiX) : 0);
+        int dz = (this.centerZ < loZ) ? (loZ - this.centerZ)
+                : (this.centerZ > hiZ ? (this.centerZ - hiZ) : 0);
+        return Math.max(dx, dz) - 1;
+    }
+
     public boolean isChestLocation(String targetWorld, int x, int y, int z) {
         return this.world.equalsIgnoreCase(targetWorld)
                 && this.centerX == x

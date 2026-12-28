@@ -18,13 +18,13 @@ import java.util.concurrent.ConcurrentHashMap;
  * Pure Java / Adventure API (no Bukkit runtime dependency) for easy unit testing.
  */
 public final class Theme {
-    public static final String DEFAULT_RUST  = "#C0582B";
-    public static final String DEFAULT_METAL = "#8A8D91";
-    public static final String DEFAULT_RAD   = "#9BE15D";
-    public static final String DEFAULT_WARN  = "#F2B233";
-    public static final String DEFAULT_BLOOD = "#B3261E";
-    public static final String DEFAULT_RELIC = "#B57EDC";
-    public static final String DEFAULT_MONEY = "#E8C547";
+    public static final String DEFAULT_RUST  = "#E85D04";
+    public static final String DEFAULT_METAL = "#94A3B8";
+    public static final String DEFAULT_RAD   = "#22C55E";
+    public static final String DEFAULT_WARN  = "#F48C06";
+    public static final String DEFAULT_BLOOD = "#EF4444";
+    public static final String DEFAULT_RELIC = "#A855F7";
+    public static final String DEFAULT_MONEY = "#FACC15";
 
     private static final Map<String, String> palette = new ConcurrentHashMap<>();
     private static volatile TagResolver cachedResolver;
@@ -161,5 +161,22 @@ public final class Theme {
 
     public static String separator() {
         return "<gradient:" + rust() + ":" + metal() + ">▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬</gradient>";
+    }
+
+    /**
+     * Standardized PipirodMC inventory header:
+     * #E85D04 PIPIRODMC | #F48C06 <section>
+     */
+    public static String menuTitle(String section) {
+        return "<rust><bold>PIPIRODMC</bold></rust> <dark_gray>|</dark_gray> <warn>" + section + "</warn>";
+    }
+
+    /**
+     * Standardized PipirodMC clan inventory header:
+     * #E85D04 CLAN | #F48C06 <section> · [TAG]
+     */
+    public static String clanTitle(String tag, String section) {
+        String safeTag = (tag == null || tag.isBlank()) ? "" : " <dark_gray>·</dark_gray> <metal>[" + tag + "]</metal>";
+        return "<rust><bold>PIPIRODMC</bold></rust> <dark_gray>|</dark_gray> <warn>" + section + "</warn>" + safeTag;
     }
 }

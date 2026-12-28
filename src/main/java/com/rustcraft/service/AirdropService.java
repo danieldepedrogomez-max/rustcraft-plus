@@ -46,12 +46,37 @@ public class AirdropService {
         this.blockVisualService = blockVisualService;
     }
 
-    public void callAirdrop(Player caller, Location flareLoc) {
-        if (flareLoc == null || flareLoc.getWorld() == null) return;
+    public boolean callAirdrop(Player caller, Location flareLoc) {
+        if (flareLoc == null || flareLoc.getWorld() == null) return false;
         World world = flareLoc.getWorld();
         if (world.getEnvironment() != World.Environment.NORMAL) {
             if (caller != null) localizationService.sendMessage(caller, "airdrop-overworld-only");
-            return;
+            return false;
+        }
+        int safeRadius = Math.max(0, plugin.getConfig().getInt("protection.spawn-safe-radius", 72));
+        Location spawn = world.getSpawnLocation();
+        if (!com.rustcraft.domain.service.StructureDistributionValidator.isOutsideSpawnExclusion(
+                flareLoc.getBlockX(), flareLoc.getBlockZ(), spawn.getBlockX(), spawn.getBlockZ(), safeRadius)) {
+            if (caller != null) {
+                caller.sendMessage(localizationService.parse(
+                        "<#E85D04><bold>PIPIRODMC</bold></#E85D04> <#64748B>»</#64748B> <#EF4444>No puedes lanzar un Airdrop dentro de la Zona Segura del Spawn."));
+            }
+            return false;
+        }
+        if (plugin instanceof com.rustcraft.RustCraftPlugin rc) {
+            if (rc.getStructureService() != null && rc.getStructureService().isInsideProtectedStructure(flareLoc, 2)) {
+                if (caller != null) localizationService.sendMessage(caller, "structure-protected");
+                return false;
+            }
+            if (rc.getClanService() != null) {
+                com.rustcraft.domain.model.Clan atLoc = rc.getClanService().getClanAtLocation(flareLoc);
+                com.rustcraft.domain.model.Clan callerClan = caller != null ? rc.getClanService().getClanByPlayer(caller.getUniqueId()) : null;
+                if (atLoc != null && (callerClan == null || !atLoc.getId().equals(callerClan.getId()))
+                        && atLoc.isProtectionActive(System.currentTimeMillis())) {
+                    if (caller != null) localizationService.sendMessage(caller, "protection-denied", "{CLAN}", atLoc.getName());
+                    return false;
+                }
+            }
         }
         int dropX = flareLoc.getBlockX();
         int dropZ = flareLoc.getBlockZ();
@@ -94,9 +119,6 @@ public class AirdropService {
                     "{X}", String.valueOf(dropX),
                     "{Z}", String.valueOf(dropZ),
                     "{SECONDS}", String.valueOf(rem)));
-            for (Player p : Bukkit.getOnlinePlayers()) {
-                p.showBossBar(bar);
-            }
 
             // Orange/red flare smoke column rising into the sky
             if (configService.isUiParticlesEnabled()) {
@@ -108,12 +130,19 @@ public class AirdropService {
             }
         }, 0L, 20L);
         activeTasks.add(holder[0]);
+        return true;
     }
 
     private void spawnSupplyCrate(Location dropLoc) {
         World world = dropLoc.getWorld();
         if (world == null) return;
-        Block block = world.getBlockAt(dropLoc.getBlockX(), dropLoc.getBlockY(), dropLoc.getBlockZ());
+        int x = dropLoc.getBlockX();
+        int z = dropLoc.getBlockZ();
+        int y = Math.min(world.getMaxHeight() - 2, world.getHighestBlockYAt(x, z) + 1);
+        Block block = world.getBlockAt(x, y, z);
+        if (!block.getType().isAir() && !block.isReplaceable()) {
+            return;
+        }
         block.setType(Material.BARREL);
 
         if (block.getState() instanceof Container container) {

@@ -77,7 +77,13 @@ public class SqliteClanRepository {
                         UUID uuid = UUID.fromString(rs.getString("uuid"));
                         String name = rs.getString("name");
                         UUID clanId = UUID.fromString(rs.getString("clan_id"));
-                        ClanRole role = ClanRole.valueOf(rs.getString("role"));
+                        ClanRole role;
+                        try {
+                            role = ClanRole.valueOf(rs.getString("role"));
+                        } catch (IllegalArgumentException ex) {
+                            logger.warning("Invalid clan role '" + rs.getString("role") + "' for member " + uuid + "; defaulting to MEMBER.");
+                            role = ClanRole.MEMBER;
+                        }
                         String customRoleStr = rs.getString("custom_role_id");
                         UUID customRoleId = (customRoleStr != null && !customRoleStr.isBlank()) ? UUID.fromString(customRoleStr) : null;
                         long joinedAt = rs.getLong("joined_at");
@@ -134,6 +140,13 @@ public class SqliteClanRepository {
                         UUID clanId = UUID.fromString(rs.getString("clan_id"));
                         Clan clan = clans.get(clanId);
                         if (clan != null) {
+                            ClanTask.Status taskStatus;
+                            try {
+                                taskStatus = ClanTask.Status.valueOf(rs.getString("status"));
+                            } catch (IllegalArgumentException ex) {
+                                logger.warning("Invalid task status '" + rs.getString("status") + "' for task; defaulting to OPEN.");
+                                taskStatus = ClanTask.Status.OPEN;
+                            }
                             ClanTask task = new ClanTask(
                                     UUID.fromString(rs.getString("id")),
                                     clanId,
@@ -143,7 +156,7 @@ public class SqliteClanRepository {
                                     rs.getString("creator_name"),
                                     rs.getDouble("reward"),
                                     rs.getBoolean("require_review"),
-                                    ClanTask.Status.valueOf(rs.getString("status")),
+                                    taskStatus,
                                     rs.getLong("created_at")
                             );
                             task.loadSerializedAssignees(rs.getString("assignees"));
@@ -483,6 +496,194 @@ public class SqliteClanRepository {
         });
     }
 
+    public CompletableFuture<List<StructureInstance>> loadAllStructureInstances() {
+        return databaseManager.supplyAsync(() -> {
+            List<StructureInstance> list = new ArrayList<>();
+            String sql = """
+                SELECT id, world, category, type, variant, x, y, z, chunk_x, chunk_z, rotation,
+                       min_x, min_y, min_z, max_x, max_y, max_z, wg_region, undo_file, created_at
+                FROM rc_structure_instances
+                ORDER BY id ASC;
+            """;
+            try (Connection conn = databaseManager.getConnection();
+                 PreparedStatement ps = conn.prepareStatement(sql);
+                 ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    StructureCategory cat;
+                    try {
+                        cat = StructureCategory.valueOf(rs.getString("category").toUpperCase(Locale.ROOT));
+                    } catch (Exception e) {
+                        cat = StructureCategory.SMALL;
+                    }
+                    list.add(new StructureInstance(
+                            rs.getLong("id"),
+                            rs.getString("world"),
+                            cat,
+                            rs.getString("type"),
+                            rs.getString("variant"),
+                            rs.getInt("x"),
+                            rs.getInt("y"),
+                            rs.getInt("z"),
+                            rs.getInt("chunk_x"),
+                            rs.getInt("chunk_z"),
+                            rs.getInt("rotation"),
+                            rs.getInt("min_x"),
+                            rs.getInt("min_y"),
+                            rs.getInt("min_z"),
+                            rs.getInt("max_x"),
+                            rs.getInt("max_y"),
+                            rs.getInt("max_z"),
+                            rs.getString("wg_region"),
+                            rs.getString("undo_file"),
+                            rs.getLong("created_at")
+                    ));
+                }
+            } catch (SQLException e) {
+                logger.log(Level.SEVERE, "Failed to load structure instances from SQLite", e);
+            }
+            return list;
+        });
+    }
+
+    public CompletableFuture<Long> saveStructureInstance(StructureInstance inst) {
+        return databaseManager.supplyAsync(() -> {
+            String sql = """
+                INSERT INTO rc_structure_instances
+                (world, category, type, variant, x, y, z, chunk_x, chunk_z, rotation,
+                 min_x, min_y, min_z, max_x, max_y, max_z, wg_region, undo_file, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+            """;
+            try (Connection conn = databaseManager.getConnection();
+                 PreparedStatement ps = conn.prepareStatement(sql, java.sql.Statement.RETURN_GENERATED_KEYS)) {
+                ps.setString(1, inst.world());
+                ps.setString(2, inst.category().name());
+                ps.setString(3, inst.type());
+                ps.setString(4, inst.variant() != null ? inst.variant() : "default");
+                ps.setInt(5, inst.x());
+                ps.setInt(6, inst.y());
+                ps.setInt(7, inst.z());
+                ps.setInt(8, inst.chunkX());
+                ps.setInt(9, inst.chunkZ());
+                ps.setInt(10, inst.rotation());
+                ps.setInt(11, inst.minX());
+                ps.setInt(12, inst.minY());
+                ps.setInt(13, inst.minZ());
+                ps.setInt(14, inst.maxX());
+                ps.setInt(15, inst.maxY());
+                ps.setInt(16, inst.maxZ());
+                ps.setString(17, inst.wgRegion());
+                ps.setString(18, inst.undoFile());
+                ps.setLong(19, inst.createdAt());
+                ps.executeUpdate();
+                try (ResultSet keys = ps.getGeneratedKeys()) {
+                    if (keys.next()) {
+                        return keys.getLong(1);
+                    }
+                }
+            } catch (SQLException e) {
+                logger.log(Level.SEVERE, "Failed to insert structure instance " + inst.type(), e);
+            }
+            return -1L;
+        });
+    }
+
+    public CompletableFuture<Void> updateStructureInstanceRegion(long id, String wgRegion) {
+        return databaseManager.runAsync(() -> {
+            String sql = "UPDATE rc_structure_instances SET wg_region = ? WHERE id = ?;";
+            try (Connection conn = databaseManager.getConnection();
+                 PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setString(1, wgRegion);
+                ps.setLong(2, id);
+                ps.executeUpdate();
+            } catch (SQLException e) {
+                logger.log(Level.SEVERE, "Failed to update WG region for structure #" + id, e);
+            }
+        });
+    }
+
+    public CompletableFuture<Void> deleteStructureInstance(long id) {
+        return databaseManager.runAsync(() -> {
+            try (Connection conn = databaseManager.getConnection();
+                 PreparedStatement ps = conn.prepareStatement("DELETE FROM rc_structure_instances WHERE id = ?;")) {
+                ps.setLong(1, id);
+                ps.executeUpdate();
+            } catch (SQLException e) {
+                logger.log(Level.SEVERE, "Failed to delete structure instance #" + id, e);
+            }
+        });
+    }
+
+    public CompletableFuture<Void> deleteGeneratedStructure(String world, int chunkX, int chunkZ) {
+        return databaseManager.runAsync(() -> {
+            try (Connection conn = databaseManager.getConnection();
+                 PreparedStatement ps = conn.prepareStatement("DELETE FROM rc_structures WHERE world = ? AND chunk_x = ? AND chunk_z = ?;")) {
+                ps.setString(1, world);
+                ps.setInt(2, chunkX);
+                ps.setInt(3, chunkZ);
+                ps.executeUpdate();
+            } catch (SQLException e) {
+                logger.log(Level.SEVERE, "Failed to delete legacy structure record at " + world + " (" + chunkX + "," + chunkZ + ")", e);
+            }
+        });
+    }
+
+    public record LootSlotRecord(long structureId, String world, int x, int y, int z) {}
+
+    public CompletableFuture<Map<Long, List<LootSlotRecord>>> loadAllStructureLootSlots() {
+        return databaseManager.supplyAsync(() -> {
+            Map<Long, List<LootSlotRecord>> map = new HashMap<>();
+            String sql = "SELECT structure_id, world, x, y, z FROM rc_structure_loot_slots;";
+            try (Connection conn = databaseManager.getConnection();
+                 PreparedStatement ps = conn.prepareStatement(sql);
+                 ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    long sid = rs.getLong("structure_id");
+                    map.computeIfAbsent(sid, k -> new ArrayList<>())
+                            .add(new LootSlotRecord(sid, rs.getString("world"), rs.getInt("x"), rs.getInt("y"), rs.getInt("z")));
+                }
+            } catch (SQLException e) {
+                logger.log(Level.SEVERE, "Failed to load structure loot slots from SQLite", e);
+            }
+            return map;
+        });
+    }
+
+    public CompletableFuture<Void> saveStructureLootSlots(long structureId, List<LootSlotRecord> slots) {
+        return databaseManager.runAsync(() -> {
+            if (slots == null || slots.isEmpty()) return;
+            String sql = """
+                INSERT OR REPLACE INTO rc_structure_loot_slots (structure_id, world, x, y, z)
+                VALUES (?, ?, ?, ?, ?);
+            """;
+            try (Connection conn = databaseManager.getConnection();
+                 PreparedStatement ps = conn.prepareStatement(sql)) {
+                for (LootSlotRecord s : slots) {
+                    ps.setLong(1, structureId);
+                    ps.setString(2, s.world());
+                    ps.setInt(3, s.x());
+                    ps.setInt(4, s.y());
+                    ps.setInt(5, s.z());
+                    ps.addBatch();
+                }
+                ps.executeBatch();
+            } catch (SQLException e) {
+                logger.log(Level.SEVERE, "Failed to save loot slots for structure #" + structureId, e);
+            }
+        });
+    }
+
+    public CompletableFuture<Void> deleteStructureLootSlots(long structureId) {
+        return databaseManager.runAsync(() -> {
+            try (Connection conn = databaseManager.getConnection();
+                 PreparedStatement ps = conn.prepareStatement("DELETE FROM rc_structure_loot_slots WHERE structure_id = ?;")) {
+                ps.setLong(1, structureId);
+                ps.executeUpdate();
+            } catch (SQLException e) {
+                logger.log(Level.SEVERE, "Failed to delete loot slots for structure #" + structureId, e);
+            }
+        });
+    }
+
     // ==================== UPGRADES ====================
 
     public CompletableFuture<Void> saveUpgrade(UUID clanId, ClanUpgradeType type, int level) {
@@ -507,6 +708,12 @@ public class SqliteClanRepository {
     // ==================== CUSTOM ROLES ====================
 
     public CompletableFuture<Void> saveCustomRole(CustomClanRole role) {
+        final String id = role.getId().toString();
+        final String clanId = role.getClanId().toString();
+        final String name = role.getName();
+        final String colorHex = role.getColorHex();
+        final int priority = role.getPriority();
+        final String serializedPerms = role.serializePermissions();
         return databaseManager.runAsync(() -> {
             String sql = """
                 INSERT INTO rc_clan_roles (id, clan_id, name, color, priority, permissions)
@@ -519,29 +726,39 @@ public class SqliteClanRepository {
             """;
             try (Connection conn = databaseManager.getConnection();
                  PreparedStatement ps = conn.prepareStatement(sql)) {
-                ps.setString(1, role.getId().toString());
-                ps.setString(2, role.getClanId().toString());
-                ps.setString(3, role.getName());
-                ps.setString(4, role.getColorHex());
-                ps.setInt(5, role.getPriority());
-                ps.setString(6, role.serializePermissions());
+                ps.setString(1, id);
+                ps.setString(2, clanId);
+                ps.setString(3, name);
+                ps.setString(4, colorHex);
+                ps.setInt(5, priority);
+                ps.setString(6, serializedPerms);
                 ps.executeUpdate();
             } catch (SQLException e) {
-                logger.log(Level.SEVERE, "Failed to save custom role " + role.getName(), e);
+                logger.log(Level.SEVERE, "Failed to save custom role " + name, e);
             }
         });
     }
 
     public CompletableFuture<Void> deleteCustomRole(UUID roleId) {
+        final String id = roleId.toString();
         return databaseManager.runAsync(() -> {
             try (Connection conn = databaseManager.getConnection()) {
-                try (PreparedStatement clear = conn.prepareStatement("UPDATE rc_members SET custom_role_id = NULL WHERE custom_role_id = ?;")) {
-                    clear.setString(1, roleId.toString());
-                    clear.executeUpdate();
-                }
-                try (PreparedStatement ps = conn.prepareStatement("DELETE FROM rc_clan_roles WHERE id = ?;")) {
-                    ps.setString(1, roleId.toString());
-                    ps.executeUpdate();
+                conn.setAutoCommit(false);
+                try {
+                    try (PreparedStatement clear = conn.prepareStatement("UPDATE rc_members SET custom_role_id = NULL WHERE custom_role_id = ?;")) {
+                        clear.setString(1, id);
+                        clear.executeUpdate();
+                    }
+                    try (PreparedStatement ps = conn.prepareStatement("DELETE FROM rc_clan_roles WHERE id = ?;")) {
+                        ps.setString(1, id);
+                        ps.executeUpdate();
+                    }
+                    conn.commit();
+                } catch (SQLException ex) {
+                    try { conn.rollback(); } catch (SQLException ignored) {}
+                    throw ex;
+                } finally {
+                    try { conn.setAutoCommit(true); } catch (SQLException ignored) {}
                 }
             } catch (SQLException e) {
                 logger.log(Level.SEVERE, "Failed to delete custom role " + roleId, e);
@@ -552,6 +769,17 @@ public class SqliteClanRepository {
     // ==================== TASKS ====================
 
     public CompletableFuture<Void> saveTask(ClanTask task) {
+        final String id = task.getId().toString();
+        final String clanId = task.getClanId().toString();
+        final String title = task.getTitle();
+        final String description = task.getDescription();
+        final String creatorUuid = task.getCreatorUuid().toString();
+        final String creatorName = task.getCreatorName();
+        final String serializedAssignees = task.serializeAssignees();
+        final double reward = task.getReward();
+        final boolean requireReview = task.isRequireReview();
+        final String status = task.getStatus().name();
+        final long createdAt = task.getCreatedAt();
         return databaseManager.runAsync(() -> {
             String sql = """
                 INSERT INTO rc_clan_tasks (id, clan_id, title, description, creator_uuid, creator_name, assignees, reward, require_review, status, created_at)
@@ -562,20 +790,20 @@ public class SqliteClanRepository {
             """;
             try (Connection conn = databaseManager.getConnection();
                  PreparedStatement ps = conn.prepareStatement(sql)) {
-                ps.setString(1, task.getId().toString());
-                ps.setString(2, task.getClanId().toString());
-                ps.setString(3, task.getTitle());
-                ps.setString(4, task.getDescription());
-                ps.setString(5, task.getCreatorUuid().toString());
-                ps.setString(6, task.getCreatorName());
-                ps.setString(7, task.serializeAssignees());
-                ps.setDouble(8, task.getReward());
-                ps.setBoolean(9, task.isRequireReview());
-                ps.setString(10, task.getStatus().name());
-                ps.setLong(11, task.getCreatedAt());
+                ps.setString(1, id);
+                ps.setString(2, clanId);
+                ps.setString(3, title);
+                ps.setString(4, description);
+                ps.setString(5, creatorUuid);
+                ps.setString(6, creatorName);
+                ps.setString(7, serializedAssignees);
+                ps.setDouble(8, reward);
+                ps.setBoolean(9, requireReview);
+                ps.setString(10, status);
+                ps.setLong(11, createdAt);
                 ps.executeUpdate();
             } catch (SQLException e) {
-                logger.log(Level.SEVERE, "Failed to save clan task " + task.getTitle(), e);
+                logger.log(Level.SEVERE, "Failed to save clan task " + title, e);
             }
         });
     }

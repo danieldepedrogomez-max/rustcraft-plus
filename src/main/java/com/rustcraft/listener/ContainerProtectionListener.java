@@ -59,14 +59,14 @@ public class ContainerProtectionListener implements Listener {
             if (landmineService != null && landmineService.tryDisarmNear(player, clicked.getLocation())) {
                 event.setCancelled(true);
                 if (specialItemService != null) {
-                    player.getInventory().addItem(specialItemService.createLandmine());
+                    giveOrDrop(player, specialItemService.createLandmine());
                 }
                 return;
             }
             if (lockService != null && LockService.isLockable(clicked) && lockService.getLock(clicked.getLocation()) != null) {
                 event.setCancelled(true);
                 if (lockService.removeLockByPlayer(player, clicked) && specialItemService != null) {
-                    player.getInventory().addItem(specialItemService.createClanLock());
+                    giveOrDrop(player, specialItemService.createClanLock());
                 }
                 return;
             }
@@ -120,6 +120,25 @@ public class ContainerProtectionListener implements Listener {
     }
 
     /**
+     * Prevents redstone signals (levers, pressure plates, buttons, observers) from opening locked doors/trapdoors/gates.
+     */
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onRedstoneLockedDoor(org.bukkit.event.block.BlockRedstoneEvent event) {
+        if (lockService == null || event.getNewCurrent() == event.getOldCurrent()) return;
+        Block b = event.getBlock();
+        if (LockService.isLockable(b) && lockService.getLock(b.getLocation()) != null) {
+            event.setNewCurrent(event.getOldCurrent());
+        }
+    }
+
+    private void giveOrDrop(Player player, ItemStack stack) {
+        if (stack == null) return;
+        for (ItemStack extra : player.getInventory().addItem(stack).values()) {
+            player.getWorld().dropItemNaturally(player.getLocation(), extra);
+        }
+    }
+
+    /**
      * Immediately recalculates full protection duration from ALL materials inside the Clan Barrel
      * the moment a clan member closes the barrel (live Rust TC feedback!).
      */
@@ -141,6 +160,17 @@ public class ContainerProtectionListener implements Listener {
                 || type == Material.TRAPPED_CHEST
                 || type == Material.BARREL
                 || type == Material.SHULKER_BOX
-                || type.name().endsWith("_SHULKER_BOX");
+                || type.name().endsWith("_SHULKER_BOX")
+                || type == Material.FURNACE
+                || type == Material.BLAST_FURNACE
+                || type == Material.SMOKER
+                || type == Material.HOPPER
+                || type == Material.DISPENSER
+                || type == Material.DROPPER
+                || type == Material.BREWING_STAND
+                || type == Material.CRAFTER
+                || type == Material.DECORATED_POT
+                || type == Material.CHISELED_BOOKSHELF
+                || type == Material.LECTERN;
     }
 }

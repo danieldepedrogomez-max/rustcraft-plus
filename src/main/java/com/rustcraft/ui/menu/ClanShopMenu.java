@@ -3,6 +3,8 @@ package com.rustcraft.ui.menu;
 import com.rustcraft.domain.model.Clan;
 import com.rustcraft.domain.service.DynamicMarketCalculator;
 import com.rustcraft.service.EconomyService;
+import com.rustcraft.ui.CustomModelIds;
+import com.rustcraft.ui.Theme;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -31,21 +33,21 @@ public class ClanShopMenu extends Menu {
     public Component getTitle() {
         boolean es = manager.isSpanish();
         return manager.getLocalizationService().parse(
-                es ? "<rad><bold>🛒 Mercado · " + clan.getTag() + "</bold></rad>"
-                   : "<rad><bold>🛒 Market · " + clan.getTag() + "</bold></rad>"
+                Theme.clanTitle(clan.getTag(), es ? "Mercado y Arsenal" : "Market & Armory")
         );
     }
 
     @Override
     public void render() {
         boolean es = manager.isSpanish();
-        fillBorder(Material.GRAY_STAINED_GLASS_PANE);
+        fillIndustrialFrame();
 
         DynamicMarketCalculator market = manager.getEconomyService().getMarketCalculator();
         boolean vaultOk = manager.getEconomyService().isVaultAvailable();
 
-        setItem(4, ItemBuilder.of(Material.EMERALD_BLOCK)
-                .name(es ? "<rad><bold>🛒 Mercado</bold></rad>" : "<rad><bold>🛒 Market</bold></rad>")
+        setItem(4, ItemBuilder.of(Material.EMERALD)
+                .customModelData(CustomModelIds.UI_CLAN_MARKET)
+                .name(es ? "<rad><bold>MERCADO DEL CLAN</bold></rad>" : "<rad><bold>CLAN MARKET</bold></rad>")
                 .lore(
                         (es ? "<metal>Nivel del clan:</metal> <warn>" : "<metal>Clan level:</metal> <warn>") + clan.getLevel() + "</warn>",
                         vaultOk ? (es ? "<rad>✔ Vault activo (tendencia persistente)</rad>" : "<rad>✔ Vault active (persistent pricing)</rad>")
@@ -128,9 +130,8 @@ public class ClanShopMenu extends Menu {
             });
         }
 
-        setItem(MenuLayout.LIST_BACK, ItemBuilder.of(Material.ARROW)
-                .name(es ? "<warn>« Volver</warn>" : "<warn>« Back</warn>")
-                .hideAll()
-                .build(), (p, c) -> new ClanMainMenu(manager, p, clan).open());
+        setFooterDock(() -> new ClanMainMenu(manager, viewer, clan).open(),
+                es ? "<warn><bold>« Volver al Clan</bold></warn>" : "<warn><bold>« Back to Clan</bold></warn>",
+                true, true);
     }
 }

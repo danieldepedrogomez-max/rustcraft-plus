@@ -3,6 +3,7 @@ package com.rustcraft.ui.menu;
 import com.rustcraft.domain.model.Clan;
 import com.rustcraft.domain.model.ClanPermission;
 import com.rustcraft.domain.model.ClanTask;
+import com.rustcraft.ui.Theme;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -33,15 +34,14 @@ public class ClanTasksMenu extends Menu {
     public Component getTitle() {
         boolean es = manager.isSpanish();
         return manager.getLocalizationService().parse(
-                es ? "<warn><bold>📋 Tareas del Clan · " + clan.getTag() + "</bold></warn>"
-                   : "<warn><bold>📋 Clan Tasks · " + clan.getTag() + "</bold></warn>"
+                Theme.clanTitle(clan.getTag(), es ? "Tareas" : "Tasks")
         );
     }
 
     @Override
     public void render() {
         boolean es = manager.isSpanish();
-        fillBorder(Material.GRAY_STAINED_GLASS_PANE);
+        fillIndustrialFrame();
 
         boolean canCreate = clan.hasPermission(viewer.getUniqueId(), ClanPermission.MANAGE_TASKS);
         boolean canReview = clan.hasPermission(viewer.getUniqueId(), ClanPermission.REVIEW_TASKS);
@@ -152,10 +152,9 @@ public class ClanTasksMenu extends Menu {
             }
         }
 
-        setItem(MenuLayout.LIST_BACK, ItemBuilder.of(Material.ARROW)
-                .name(es ? "<warn>« Volver</warn>" : "<warn>« Back</warn>")
-                .hideAll()
-                .build(), (p, c) -> new ClanMainMenu(manager, p, clan).open());
+        setFooterDock(() -> new ClanMainMenu(manager, viewer, clan).open(),
+                es ? "<warn><bold>« Volver al Clan</bold></warn>" : "<warn><bold>« Back to Clan</bold></warn>",
+                true, true);
     }
 
     private void promptCreateTask(Player player, boolean requireReview) {

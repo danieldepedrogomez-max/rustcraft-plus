@@ -97,8 +97,13 @@ public class ClanChatListener implements Listener {
                     .replace("{CLAN_TAG}", clan.getTag())
                     .replace("{CLAN_NAME}", clan.getName())
                     .replace("{ROLE}", role)
-                    .replace("{PLAYER}", playerName)
-                    .replace("{MESSAGE}", message);
+                    .replace("{PLAYER}", playerName);
+            int msgIdx = legacy.indexOf("{MESSAGE}");
+            if (msgIdx >= 0) {
+                Component before = LegacyComponentSerializer.legacyAmpersand().deserialize(legacy.substring(0, msgIdx));
+                Component after = LegacyComponentSerializer.legacyAmpersand().deserialize(legacy.substring(msgIdx + "{MESSAGE}".length()));
+                return Component.empty().append(before).append(Component.text(message)).append(after);
+            }
             return LegacyComponentSerializer.legacyAmpersand().deserialize(legacy);
         }
 

@@ -4,14 +4,19 @@ import com.rustcraft.domain.model.Clan;
 import com.rustcraft.domain.model.LootCrateTier;
 import com.rustcraft.domain.model.LootEntry;
 import com.rustcraft.domain.model.LootTable;
+import com.rustcraft.domain.model.StructureCategory;
+import com.rustcraft.domain.model.StructureInstance;
 import com.rustcraft.domain.model.StructureType;
 import com.rustcraft.domain.service.StructureDistributionValidator;
 import com.rustcraft.hook.WorldEditHook;
+import com.rustcraft.hook.WorldGuardHook;
 import com.rustcraft.storage.SqliteClanRepository;
 import com.rustcraft.ui.BlockVisualService;
 import com.rustcraft.ui.HudService;
 import com.rustcraft.ui.TerritoryIndex;
 import com.rustcraft.ui.WorldEffectsService;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.Bukkit;
 import org.bukkit.Chunk;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -20,16 +25,9 @@ import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.Container;
-import org.bukkit.block.data.Bisected;
+import org.bukkit.block.Sign;
 import org.bukkit.block.data.Directional;
-import org.bukkit.block.data.FaceAttachable;
-import org.bukkit.block.data.MultipleFacing;
-import org.bukkit.block.data.type.Door;
-import org.bukkit.block.data.type.Lantern;
-import org.bukkit.block.data.type.Slab;
-import org.bukkit.block.data.type.Stairs;
-import org.bukkit.block.data.type.Switch;
-import org.bukkit.block.data.type.Wall;
+import org.bukkit.block.sign.Side;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -46,16 +44,28 @@ import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.potion.PotionType;
 
+import java.io.File;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 import java.util.logging.Logger;
 import java.util.random.RandomGenerator;
 
 /**
- * Generates 10 detailed Rust-style monuments (or WorldEdit .schem overrides) with
- * a 4-tier loot crate system: COMMON (Scrap), MEDICAL, MILITARY (Keycard), and ELITE (Armored Vault).
+ * Schematic-driven post-apocalyptic structure engine for PipirodMC (Paper 26.3):
+ * - Loads .schem variants via WorldEdit 7.4.6 with random/explicit 0/90/180/270 deg rotations
+ * - Validates terrain (no water, no extreme slopes) and adapts foundations automatically
+ * - Converts loot marker blocks (*_GLAZED_TERRACOTTA) & [LOOT:<TIER>] signs into tiered BARREL crates
+ * - Scales loot by radial distance from spawn while keeping respawn & ADVANCED_KEY mechanics
+ * - Protects Block 2 monuments via WorldGuard (no build/break, PvP & chests allowed)
+ * - Persists exact positions, bounds, WG regions & undo snapshots in SQLite (rustcraft.db)
  */
 public class StructureService implements Listener {
+
+    private static final int[] CARDINAL_ROTATIONS = {0, 90, 180, 270};
+
+    public record PasteResult(boolean success, StructureInstance instance, int cratesConverted, String message) {}
+
     private final JavaPlugin plugin;
     private final ConfigService configService;
     private final ClanService clanService;
@@ -65,7 +75,10 @@ public class StructureService implements Listener {
 
     private final NamespacedKey lootTierKey;
     private final NamespacedKey lootNextRefillKey;
+    private final NamespacedKey lootStructureIdKey;
+    private final NamespacedKey lootActiveKey;
     private final NamespacedKey discoveredStructuresKey;
+
     private HudService hudService;
     private WorldEffectsService worldEffectsService;
     private BlockVisualService blockVisualService;
@@ -73,10 +86,16 @@ public class StructureService implements Listener {
     private LocalizationService localizationService;
     private ClanProgressionService progressionService;
     private WorldEditHook worldEditHook;
+    private WorldGuardHook worldGuardHook;
 
     private final Map<StructureType, Double> structureChances = new EnumMap<>(StructureType.class);
     private final Map<String, List<long[]>> generatedChunksByWorld = new ConcurrentHashMap<>();
+    private final Map<String, List<int[]>> generatedCoordsByWorld = new ConcurrentHashMap<>();
     private final Map<String, Map<Long, StructureType>> structureTypesByChunk = new ConcurrentHashMap<>();
+    private final Map<String, Map<Long, List<StructureInstance>>> structuresByChunk = new ConcurrentHashMap<>();
+    private final Map<Long, List<SqliteClanRepository.LootSlotRecord>> lootSlotsByStructure = new ConcurrentHashMap<>();
+    private final Map<Long, Long> smallNextCycleMillis = new ConcurrentHashMap<>();
+    private final List<StructureInstance> structureInstances = Collections.synchronizedList(new ArrayList<>());
     private final List<SqliteClanRepository.StructureRecord> structureRecords = Collections.synchronizedList(new ArrayList<>());
 
     private final Map<String, LootChestState> lootChests = new ConcurrentHashMap<>();
@@ -85,8 +104,31 @@ public class StructureService implements Listener {
     private final Map<LootCrateTier, LootTable> lootTables = new EnumMap<>(LootCrateTier.class);
     private final Map<LootCrateTier, Long> respawnMillisByTier = new EnumMap<>(LootCrateTier.class);
 
+    // Config parameters
     private int minDistanceChunks;
+    private int minDistanceBlocks;
+    private int minDistanceFromMonuments;
     private int maxPerRegion;
+    private int spawnExclusionRadius;
+    private int worldBorderRadius;
+    private int maxSlope;
+    private int foundationMaxDepth;
+    private int monumentPasteBlocksPerTick;
+    private int ring1Radius;
+    private int ring2Radius;
+    private double ring1Mult;
+    private double ring2Mult;
+    private double ring3Mult;
+    private boolean randomGenerationEnabled;
+    private boolean protectSmallStructures;
+    private long smallRefillMillis;
+    private int smallMaxActiveCrates;
+    private double smallCountWeight1;
+    private double smallCountWeight2;
+    private double smallCountWeight3;
+    private double smallTierCommonWeight;
+    private double smallTierMedicalWeight;
+    private double smallTierMilitaryWeight;
 
     public StructureService(JavaPlugin plugin, ConfigService configService, ClanService clanService, SqliteClanRepository repository) {
         this.plugin = plugin;
@@ -96,6 +138,8 @@ public class StructureService implements Listener {
         this.logger = plugin.getLogger();
         this.lootTierKey = new NamespacedKey(plugin, "rc_loot_tier");
         this.lootNextRefillKey = new NamespacedKey(plugin, "rc_loot_next_refill");
+        this.lootStructureIdKey = new NamespacedKey(plugin, "rc_loot_structure_id");
+        this.lootActiveKey = new NamespacedKey(plugin, "rc_loot_active");
         this.discoveredStructuresKey = new NamespacedKey(plugin, "rc_discovered_structures");
         initialize();
         reload();
@@ -112,78 +156,81 @@ public class StructureService implements Listener {
     public void setLocalizationService(LocalizationService localizationService) { this.localizationService = localizationService; }
     public void setProgressionService(ClanProgressionService progressionService) { this.progressionService = progressionService; }
     public void setWorldEditHook(WorldEditHook worldEditHook) { this.worldEditHook = worldEditHook; }
-
-    public Location spawnStructureAt(Location loc, StructureType type) {
-        if (loc == null || loc.getWorld() == null || type == null) return null;
-        World world = loc.getWorld();
-        int bx = loc.getBlockX();
-        int bz = loc.getBlockZ();
-        int cx = Math.floorDiv(bx, 16);
-        int cz = Math.floorDiv(bz, 16);
-        int highestY = world.getHighestBlockYAt(bx, bz);
-        if (highestY <= world.getMinHeight() + 12 || highestY > world.getMaxHeight() - 24) {
-            highestY = Math.max(world.getMinHeight() + 14, loc.getBlockY());
-        }
-
-        buildStructureAt(world, bx, highestY, bz, type);
-
-        String worldName = world.getName();
-        generatedChunksByWorld.computeIfAbsent(worldName, k -> Collections.synchronizedList(new ArrayList<>()))
-                .add(new long[]{cx, cz});
-        structureTypesByChunk.computeIfAbsent(worldName.toLowerCase(Locale.ROOT), k -> new ConcurrentHashMap<>())
-                .put(TerritoryIndex.chunkKey(cx, cz), type);
-        SqliteClanRepository.StructureRecord rec = new SqliteClanRepository.StructureRecord(worldName, cx, cz, type.name());
-        structureRecords.add(rec);
-        if (repository != null) {
-            repository.saveGeneratedStructure(worldName, cx, cz, type.name());
-        }
-        if (clanService != null && clanService.getDynmapHook() != null) {
-            clanService.getDynmapHook().addStructureMarker(rec);
-        }
-        return new Location(world, bx + 0.5, highestY + 2.0, bz + 0.5);
-    }
-
-    public Location getStructureTeleportLocation(int oneBasedIndex) {
-        List<SqliteClanRepository.StructureRecord> all = getGeneratedStructureRecords();
-        if (oneBasedIndex < 1 || oneBasedIndex > all.size()) return null;
-        SqliteClanRepository.StructureRecord rec = all.get(oneBasedIndex - 1);
-        World world = org.bukkit.Bukkit.getWorld(rec.world());
-        if (world == null) return null;
-        int bx = rec.chunkX() * 16 + 8;
-        int bz = rec.chunkZ() * 16 + 8;
-        int y = world.getHighestBlockYAt(bx, bz) + 2;
-        return new Location(world, bx + 0.5, y, bz + 0.5);
-    }
+    public void setWorldGuardHook(WorldGuardHook worldGuardHook) { this.worldGuardHook = worldGuardHook; }
 
     private void initialize() {
-        if (repository != null) {
-            List<SqliteClanRepository.StructureRecord> loaded = repository.loadGeneratedStructureRecords().join();
-            if (loaded != null) {
-                for (SqliteClanRepository.StructureRecord rec : loaded) {
+        if (repository == null) return;
+
+        // 1. Load full structure instances from rc_structure_instances
+        List<StructureInstance> loadedInstances = repository.loadAllStructureInstances().join();
+        if (loadedInstances != null) {
+            for (StructureInstance inst : loadedInstances) {
+                indexInstanceInMemory(inst);
+            }
+        }
+
+        // 1b. Load loot barrel candidate slots per structure
+        Map<Long, List<SqliteClanRepository.LootSlotRecord>> loadedSlots = repository.loadAllStructureLootSlots().join();
+        if (loadedSlots != null) {
+            lootSlotsByStructure.putAll(loadedSlots);
+        }
+
+        // 2. Also load legacy rc_structures chunks not already indexed
+        List<SqliteClanRepository.StructureRecord> legacy = repository.loadGeneratedStructureRecords().join();
+        if (legacy != null) {
+            for (SqliteClanRepository.StructureRecord rec : legacy) {
+                String wKey = rec.world().toLowerCase(Locale.ROOT);
+                long cKey = TerritoryIndex.chunkKey(rec.chunkX(), rec.chunkZ());
+                Map<Long, StructureType> map = structureTypesByChunk.computeIfAbsent(wKey, k -> new ConcurrentHashMap<>());
+                if (!map.containsKey(cKey)) {
+                    StructureType parsed = StructureType.parse(rec.type());
+                    map.put(cKey, parsed != null ? parsed : StructureType.ABANDONED_CAMP);
                     generatedChunksByWorld.computeIfAbsent(rec.world(), k -> Collections.synchronizedList(new ArrayList<>()))
                             .add(new long[]{rec.chunkX(), rec.chunkZ()});
-                    StructureType type = parseStructureType(rec.type());
-                    structureTypesByChunk.computeIfAbsent(rec.world().toLowerCase(Locale.ROOT), k -> new ConcurrentHashMap<>())
-                            .put(TerritoryIndex.chunkKey(rec.chunkX(), rec.chunkZ()), type);
+                    generatedCoordsByWorld.computeIfAbsent(rec.world(), k -> Collections.synchronizedList(new ArrayList<>()))
+                            .add(new int[]{rec.chunkX() * 16 + 8, rec.chunkZ() * 16 + 8});
                     structureRecords.add(rec);
                 }
             }
         }
+        logger.info("[Structures] Loaded " + structureInstances.size() + " structure instances (" + structureRecords.size() + " total records).");
     }
 
-    private StructureType parseStructureType(String name) {
-        if (name == null) return StructureType.ABANDONED_CAMP;
-        try {
-            return StructureType.valueOf(name.toUpperCase(Locale.ROOT));
-        } catch (IllegalArgumentException e) {
-            return StructureType.ABANDONED_CAMP;
+    private void indexInstanceInMemory(StructureInstance inst) {
+        structureInstances.add(inst);
+        generatedChunksByWorld.computeIfAbsent(inst.world(), k -> Collections.synchronizedList(new ArrayList<>()))
+                .add(new long[]{inst.chunkX(), inst.chunkZ()});
+        generatedCoordsByWorld.computeIfAbsent(inst.world(), k -> Collections.synchronizedList(new ArrayList<>()))
+                .add(new int[]{inst.x(), inst.z()});
+        String wKey = inst.world().toLowerCase(Locale.ROOT);
+        StructureType t = StructureType.parse(inst.type());
+        if (t != null) {
+            structureTypesByChunk.computeIfAbsent(wKey, k -> new ConcurrentHashMap<>())
+                    .put(TerritoryIndex.chunkKey(inst.chunkX(), inst.chunkZ()), t);
         }
+        // Index every overlapping chunk for O(1) block protection lookup
+        Map<Long, List<StructureInstance>> chunkMap = structuresByChunk.computeIfAbsent(wKey, k -> new ConcurrentHashMap<>());
+        int minCx = Math.floorDiv(inst.minX() - 2, 16);
+        int maxCx = Math.floorDiv(inst.maxX() + 2, 16);
+        int minCz = Math.floorDiv(inst.minZ() - 2, 16);
+        int maxCz = Math.floorDiv(inst.maxZ() + 2, 16);
+        for (int cx = minCx; cx <= maxCx; cx++) {
+            for (int cz = minCz; cz <= maxCz; cz++) {
+                chunkMap.computeIfAbsent(TerritoryIndex.chunkKey(cx, cz), k -> Collections.synchronizedList(new ArrayList<>()))
+                        .add(inst);
+            }
+        }
+        structureRecords.add(new SqliteClanRepository.StructureRecord(inst.world(), inst.chunkX(), inst.chunkZ(), inst.type()));
     }
 
     public void reload() {
         structureChances.clear();
         for (StructureType type : StructureType.values()) {
-            double c = plugin.getConfig().getDouble("structures.chances." + type.name().toLowerCase(Locale.ROOT), type.getDefaultChance());
+            if (!type.isSmall()) {
+                structureChances.put(type, 0.0);
+                continue;
+            }
+            double c = plugin.getConfig().getDouble("structures.chances." + type.getKey(), type.getDefaultChance());
             structureChances.put(type, Math.max(0.0, Math.min(1.0, c)));
         }
 
@@ -192,8 +239,31 @@ public class StructureService implements Listener {
             logger.warning("[Structures Config Warning] " + w);
         }
 
-        this.minDistanceChunks = Math.max(1, plugin.getConfig().getInt("structures.min-distance-chunks", 16));
+        this.randomGenerationEnabled = plugin.getConfig().getBoolean("structures.random-generation-enabled", true);
+        this.protectSmallStructures = plugin.getConfig().getBoolean("structures.protect-small-structures", true);
+        this.smallRefillMillis = Math.max(30L, plugin.getConfig().getLong("structures.small-loot.refill-seconds", 420L)) * 1000L;
+        this.smallMaxActiveCrates = Math.max(1, Math.min(3, plugin.getConfig().getInt("structures.small-loot.max-active-crates", 3)));
+        this.smallCountWeight1 = Math.max(0.0, plugin.getConfig().getDouble("structures.small-loot.count-weights.one", 0.45));
+        this.smallCountWeight2 = Math.max(0.0, plugin.getConfig().getDouble("structures.small-loot.count-weights.two", 0.40));
+        this.smallCountWeight3 = Math.max(0.0, plugin.getConfig().getDouble("structures.small-loot.count-weights.three", 0.15));
+        this.smallTierCommonWeight = Math.max(0.0, plugin.getConfig().getDouble("structures.small-loot.tier-weights.common", 0.68));
+        this.smallTierMedicalWeight = Math.max(0.0, plugin.getConfig().getDouble("structures.small-loot.tier-weights.medical", 0.22));
+        this.smallTierMilitaryWeight = Math.max(0.0, plugin.getConfig().getDouble("structures.small-loot.tier-weights.military", 0.10));
+        this.minDistanceChunks = Math.max(1, plugin.getConfig().getInt("structures.min-distance-chunks", 14));
+        this.minDistanceBlocks = Math.max(32, plugin.getConfig().getInt("structures.min-distance-blocks", 240));
+        this.minDistanceFromMonuments = Math.max(32, plugin.getConfig().getInt("structures.min-distance-from-monuments", 160));
         this.maxPerRegion = Math.max(1, plugin.getConfig().getInt("structures.max-structures-per-region", 10));
+        this.spawnExclusionRadius = Math.max(0, plugin.getConfig().getInt("structures.spawn-exclusion-radius", 250));
+        this.worldBorderRadius = Math.max(250, plugin.getConfig().getInt("structures.world-border-radius", 2000));
+        this.maxSlope = Math.max(0, plugin.getConfig().getInt("structures.max-slope", 4));
+        this.foundationMaxDepth = Math.max(0, plugin.getConfig().getInt("structures.foundation-max-depth", 12));
+        this.monumentPasteBlocksPerTick = Math.max(500, plugin.getConfig().getInt("structures.monument-paste-blocks-per-tick", 2500));
+
+        this.ring1Radius = Math.max(250, plugin.getConfig().getInt("structures.loot-distance-scaling.ring-1-radius", 850));
+        this.ring2Radius = Math.max(ring1Radius + 100, plugin.getConfig().getInt("structures.loot-distance-scaling.ring-2-radius", 1400));
+        this.ring1Mult = Math.max(0.5, plugin.getConfig().getDouble("structures.loot-distance-scaling.ring-1-multiplier", 1.0));
+        this.ring2Mult = Math.max(0.5, plugin.getConfig().getDouble("structures.loot-distance-scaling.ring-2-multiplier", 1.25));
+        this.ring3Mult = Math.max(0.5, plugin.getConfig().getDouble("structures.loot-distance-scaling.ring-3-multiplier", 1.50));
 
         respawnMillisByTier.put(LootCrateTier.COMMON,
                 Math.max(10L, plugin.getConfig().getLong("structures.common-chest-respawn-seconds", 300L)) * 1000L);
@@ -204,7 +274,14 @@ public class StructureService implements Listener {
         respawnMillisByTier.put(LootCrateTier.ELITE,
                 Math.max(10L, plugin.getConfig().getLong("structures.elite-chest-respawn-seconds", 1500L)) * 1000L);
 
-        // 1. COMMON (Scrap / Upkeep supplies)
+        if (worldEditHook != null && worldEditHook.isAvailable()) {
+            worldEditHook.reloadSchematics();
+        }
+
+        initLootTables();
+    }
+
+    private void initLootTables() {
         lootTables.put(LootCrateTier.COMMON, new LootTable("CommonLoot", List.of(
                 new LootEntry("IRON_INGOT", 3, 9, 0.85),
                 new LootEntry("COPPER_INGOT", 6, 16, 0.80),
@@ -217,7 +294,6 @@ public class StructureService implements Listener {
                 new LootEntry("REDSTONE", 4, 12, 0.55)
         ), 4, 6));
 
-        // 2. MEDICAL (Combat healing, buffs & syringes)
         lootTables.put(LootCrateTier.MEDICAL, new LootTable("MedicalLoot", List.of(
                 new LootEntry("GOLDEN_APPLE", 1, 3, 0.75),
                 new LootEntry("GLISTERING_MELON_SLICE", 2, 5, 0.80),
@@ -228,7 +304,6 @@ public class StructureService implements Listener {
                 new LootEntry("BLAZE_POWDER", 1, 3, 0.45)
         ), 3, 5));
 
-        // 3. MILITARY (Raiding, diamonds, explosives & tactical gear)
         lootTables.put(LootCrateTier.MILITARY, new LootTable("MilitaryLoot", List.of(
                 new LootEntry("DIAMOND", 2, 5, 0.65),
                 new LootEntry("GOLD_INGOT", 6, 14, 0.80),
@@ -241,7 +316,6 @@ public class StructureService implements Listener {
                 new LootEntry("NETHERITE_SCRAP", 1, 2, 0.30)
         ), 4, 7));
 
-        // 4. ELITE (High-tier vault loot, netherite, enchanted gear & guaranteed special items)
         lootTables.put(LootCrateTier.ELITE, new LootTable("EliteLoot", List.of(
                 new LootEntry("DIAMOND", 4, 9, 0.90),
                 new LootEntry("NETHERITE_SCRAP", 1, 3, 0.65),
@@ -255,9 +329,12 @@ public class StructureService implements Listener {
         ), 5, 8));
     }
 
+    // ==================== RANDOM WORLDGEN (BLOCK 1 SMALL STRUCTURES) ====================
+
     @EventHandler(priority = EventPriority.LOW)
     public void onChunkLoad(ChunkLoadEvent event) {
-        if (!event.isNewChunk()) return;
+        if (!event.isNewChunk() || !randomGenerationEnabled) return;
+        if (worldEditHook == null || !worldEditHook.isAvailable()) return;
 
         Chunk chunk = event.getChunk();
         World world = chunk.getWorld();
@@ -266,57 +343,903 @@ public class StructureService implements Listener {
         String worldName = world.getName();
         int cx = chunk.getX();
         int cz = chunk.getZ();
+        int blockX = cx * 16 + 8;
+        int blockZ = cz * 16 + 8;
 
-        List<long[]> worldStructures = generatedChunksByWorld.computeIfAbsent(worldName, k -> Collections.synchronizedList(new ArrayList<>()));
+        Location spawnLoc = world.getSpawnLocation();
+        if (!StructureDistributionValidator.isOutsideSpawnExclusion(
+                blockX, blockZ, spawnLoc.getBlockX(), spawnLoc.getBlockZ(), spawnExclusionRadius)
+                || !StructureDistributionValidator.isOutsideSpawnExclusion(
+                blockX, blockZ, 0, 0, spawnExclusionRadius)) {
+            return;
+        }
 
-        synchronized (worldStructures) {
-            if (!StructureDistributionValidator.isSeparationValid(cx, cz, worldStructures, minDistanceChunks)) return;
-            if (!StructureDistributionValidator.isWithinRegionLimit(cx, cz, worldStructures, maxPerRegion)) return;
+        if (!StructureDistributionValidator.isWithinWorldBorder(
+                blockX, blockZ, 12, 12, 0, 0, worldBorderRadius, 24)) {
+            return;
+        }
 
-            StructureType chosen = null;
-            List<Map.Entry<StructureType, Double>> entries = new ArrayList<>(structureChances.entrySet());
-            Collections.shuffle(entries);
-            for (Map.Entry<StructureType, Double> entry : entries) {
-                if (random.nextDouble() <= entry.getValue()) {
-                    chosen = entry.getKey();
+        List<long[]> worldChunks = generatedChunksByWorld.computeIfAbsent(worldName, k -> Collections.synchronizedList(new ArrayList<>()));
+        List<int[]> worldCoords = generatedCoordsByWorld.computeIfAbsent(worldName, k -> Collections.synchronizedList(new ArrayList<>()));
+
+        StructureType chosen = null;
+        synchronized (worldChunks) {
+            if (!StructureDistributionValidator.isSeparationValid(cx, cz, worldChunks, minDistanceChunks)) return;
+            if (!StructureDistributionValidator.isWithinRegionLimit(cx, cz, worldChunks, maxPerRegion)) return;
+        }
+        synchronized (worldCoords) {
+            if (!StructureDistributionValidator.isBlockSeparationValid(blockX, blockZ, worldCoords, minDistanceBlocks)) return;
+        }
+        if (isNearAnyMonument(worldName, blockX, blockZ, minDistanceFromMonuments)) {
+            return;
+        }
+
+        List<Map.Entry<StructureType, Double>> entries = new ArrayList<>();
+        for (Map.Entry<StructureType, Double> e : structureChances.entrySet()) {
+            if (e.getKey().isSmall() && e.getValue() > 0.0 && worldEditHook.hasSchematicsFor(e.getKey())) {
+                entries.add(e);
+            }
+        }
+        if (entries.isEmpty()) return;
+
+        Collections.shuffle(entries);
+        for (Map.Entry<StructureType, Double> entry : entries) {
+            if (random.nextDouble() <= entry.getValue()) {
+                chosen = entry.getKey();
+                break;
+            }
+        }
+        if (chosen == null) return;
+
+        if (clanService != null && clanService.getClanAtLocation(new Location(world, blockX, 64, blockZ)) != null) {
+            return;
+        }
+
+        StructureType finalChosen = chosen;
+        plugin.getServer().getScheduler().runTask(plugin, () -> tryGenerateSmallAt(world, blockX, blockZ, finalChosen));
+    }
+
+    private void tryGenerateSmallAt(World world, int blockX, int blockZ, StructureType type) {
+        WorldEditHook.SchematicEntry entry = worldEditHook.pickSchematic(type, null, random);
+        if (entry == null) return;
+
+        int rotation = CARDINAL_ROTATIONS[random.nextInt(CARDINAL_ROTATIONS.length)];
+        WorldEditHook.RotatedFootprint fp = worldEditHook.getRotatedFootprint(entry.file(), rotation);
+        if (fp == null) return;
+
+        if (!StructureDistributionValidator.isWithinWorldBorder(
+                blockX, blockZ, fp.halfSpanX(), fp.halfSpanZ(), 0, 0, worldBorderRadius, 16)) {
+            return;
+        }
+
+        TerrainValidator.ValidationResult fit = TerrainValidator.validateFootprint(world, blockX, blockZ, fp, maxSlope);
+        if (!fit.valid()) {
+            return;
+        }
+
+        // Re-check distance to other structures & monuments after scheduling delay (edge-to-edge!)
+        List<int[]> worldCoords = generatedCoordsByWorld.computeIfAbsent(world.getName(), k -> Collections.synchronizedList(new ArrayList<>()));
+        synchronized (worldCoords) {
+            if (!StructureDistributionValidator.isBlockSeparationValid(blockX, blockZ, worldCoords, minDistanceBlocks)) {
+                return;
+            }
+        }
+        int footprintHalfRadius = Math.max(fp.halfSpanX(), fp.halfSpanZ());
+        if (isNearAnyMonument(world.getName(), blockX, blockZ, minDistanceFromMonuments + footprintHalfRadius)) {
+            return;
+        }
+        if (isInsideProtectedStructure(new Location(world, blockX, fit.baseY(), blockZ), footprintHalfRadius + 16)) {
+            return;
+        }
+        if (TerrainValidator.hasNearbyRoadOrVanillaStructure(world, blockX + fp.minOffX(), blockX + fp.maxOffX(),
+                blockZ + fp.minOffZ(), blockZ + fp.maxOffZ(), 6)) {
+            return;
+        }
+
+        int baseY = fit.baseY();
+        TerrainValidator.clearWholeTrees(world, blockX + fp.minOffX(), blockX + fp.maxOffX(),
+                blockZ + fp.minOffZ(), blockZ + fp.maxOffZ(), baseY, 3);
+        WorldEditHook.PasteBounds bounds = worldEditHook.pasteStructure(entry.file(), world, blockX, baseY, blockZ, rotation);
+        if (bounds == null) return;
+
+        TerrainValidator.adaptFoundation(world, bounds, baseY, foundationMaxDepth);
+        List<ScannedMarker> markers = scanAndConvertLootMarkers(world, bounds, type.isSmall());
+        persistPlacedInstance(world, type, entry.variant(), blockX, baseY, blockZ, rotation, bounds, null,
+                inst -> registerStructureLootSlots(world, inst, markers), null);
+        logger.fine("[Structures] Generated " + type.getKey() + " (" + entry.variant() + ", rot=" + rotation
+                + ") at " + blockX + "," + baseY + "," + blockZ + " | barrels=" + markers.size());
+    }
+
+    // ==================== ADMIN PASTE & UNDO ====================
+
+    /**
+     * Admin paste supporting explicit/random variant, explicit/random rotation, automatic undo snapshot,
+     * foundation adaptation, loot marker conversion, and WorldGuard protection for Block 2 monuments.
+     */
+    public void pasteStructureAdmin(Location loc, StructureType type, String requestedVariant,
+                                    Integer requestedRotation, boolean skipTerrainCheck,
+                                    Consumer<PasteResult> callback) {
+        if (loc == null || loc.getWorld() == null || type == null) {
+            if (callback != null) callback.accept(new PasteResult(false, null, 0, "Ubicación o tipo inválido."));
+            return;
+        }
+        if (worldEditHook == null || !worldEditHook.isAvailable()) {
+            if (callback != null) callback.accept(new PasteResult(false, null, 0, "WorldEdit no está disponible."));
+            return;
+        }
+
+        WorldEditHook.SchematicEntry entry = worldEditHook.pickSchematic(type, requestedVariant, random);
+        if (entry == null) {
+            String msg = "No existe schematic .schem para " + type.getKey()
+                    + (requestedVariant != null ? " (variante " + requestedVariant + ")" : "")
+                    + " en plugins/RustCraftPlus/schematics/" + (type.isSmall() ? "small/" : "monuments/");
+            if (callback != null) callback.accept(new PasteResult(false, null, 0, msg));
+            return;
+        }
+
+        World world = loc.getWorld();
+        int bx = loc.getBlockX();
+        int bz = loc.getBlockZ();
+        int rotation = (requestedRotation != null)
+                ? WorldEditHook.normalizeRotation(requestedRotation)
+                : CARDINAL_ROTATIONS[random.nextInt(CARDINAL_ROTATIONS.length)];
+
+        WorldEditHook.RotatedFootprint fp = worldEditHook.getRotatedFootprint(entry.file(), rotation);
+        if (fp == null) {
+            if (callback != null) callback.accept(new PasteResult(false, null, 0, "No se pudo leer el schematic " + entry.file().getName()));
+            return;
+        }
+
+        int baseY;
+        if (skipTerrainCheck) {
+            baseY = (loc.getBlockY() > world.getMinHeight() + 8)
+                    ? loc.getBlockY()
+                    : TerrainValidator.findNaturalGroundY(world, bx, bz);
+        } else {
+            TerrainValidator.ValidationResult fit = TerrainValidator.validateFootprint(world, bx, bz, fp, type.isMonument() ? 16 : maxSlope);
+            if (!fit.valid()) {
+                if (callback != null) callback.accept(new PasteResult(false, null, 0, "Terreno inválido (" + fit.reason() + "). Usa 'force' para omitir validación."));
+                return;
+            }
+            baseY = fit.baseY();
+        }
+
+        final int finalBaseY = baseY;
+        WorldEditHook.PasteBounds expectedBounds = new WorldEditHook.PasteBounds(
+                bx + fp.minOffX(),
+                Math.max(world.getMinHeight(), finalBaseY + fp.minOffY() - foundationMaxDepth),
+                bz + fp.minOffZ(),
+                bx + fp.maxOffX(),
+                Math.min(world.getMaxHeight() - 1, finalBaseY + fp.maxOffY()),
+                bz + fp.maxOffZ()
+        );
+
+        String undoFileName = "undo_" + System.currentTimeMillis() + "_" + type.getKey() + ".schem";
+        File undoFile = new File(worldEditHook.getUndoDirectory(), undoFileName);
+        boolean backupOk = worldEditHook.saveRegionBackup(world, expectedBounds, bx, finalBaseY, bz, undoFile);
+        if (!backupOk) {
+            undoFileName = null;
+        }
+        final String finalUndoFile = undoFileName;
+
+        Consumer<WorldEditHook.PasteBounds> finishPaste = bounds -> {
+            if (bounds == null) {
+                if (callback != null) callback.accept(new PasteResult(false, null, 0, "Error al pegar el schematic con WorldEdit."));
+                return;
+            }
+            // Small structures: subtle foundation + 7-block organic wavy biome skirt.
+            // Monuments: 14-block organic wavy biome skirt around outer perimeter (skipping neighbor quadrants).
+            if (type.isSmall() && foundationMaxDepth > 0) {
+                TerrainValidator.adaptFoundation(world, bounds, finalBaseY, foundationMaxDepth);
+            } else if (type.isMonument() && type != StructureType.RUINED_CITY) {
+                TerrainValidator.blendTerrainSkirt(world, bounds, finalBaseY, 14, this);
+            }
+            List<ScannedMarker> markers = scanAndConvertLootMarkers(world, bounds, type.isSmall());
+            persistPlacedInstance(world, type, entry.variant(), bx, finalBaseY, bz, rotation, bounds, finalUndoFile,
+                    inst -> {
+                        int activeCount = registerStructureLootSlots(world, inst, markers);
+                        if (callback != null) {
+                            callback.accept(new PasteResult(true, inst, activeCount, "OK"));
+                        }
+                    },
+                    expectedBounds);
+        };
+
+        TerrainValidator.clearWholeTrees(world, bx + fp.minOffX(), bx + fp.maxOffX(),
+                bz + fp.minOffZ(), bz + fp.maxOffZ(), finalBaseY, 3);
+
+        if (type.isMonument()) {
+            worldEditHook.pasteStructureSliced(entry.file(), world, bx, finalBaseY, bz, rotation,
+                    monumentPasteBlocksPerTick, finishPaste);
+        } else {
+            WorldEditHook.PasteBounds bounds = worldEditHook.pasteStructure(entry.file(), world, bx, finalBaseY, bz, rotation);
+            finishPaste.accept(bounds);
+        }
+    }
+
+    /**
+     * Backward-compatible shortcut for /rc structure spawn.
+     */
+    public Location spawnStructureAt(Location loc, StructureType type) {
+        final Location[] out = new Location[1];
+        pasteStructureAdmin(loc, type, null, null, true, res -> {
+            if (res.success() && res.instance() != null) {
+                StructureInstance inst = res.instance();
+                out[0] = new Location(loc.getWorld(), inst.x() + 0.5, inst.y() + 2.0, inst.z() + 0.5);
+            }
+        });
+        return out[0];
+    }
+
+    private void persistPlacedInstance(World world, StructureType type, String variant,
+                                       int x, int y, int z, int rotation,
+                                       WorldEditHook.PasteBounds bounds, String undoFile,
+                                       Consumer<StructureInstance> onSaved,
+                                       WorldEditHook.PasteBounds backupBounds) {
+        int cx = Math.floorDiv(x, 16);
+        int cz = Math.floorDiv(z, 16);
+        String worldName = world.getName();
+        long now = System.currentTimeMillis();
+
+        int storeMinY = backupBounds != null ? Math.min(bounds.minY(), backupBounds.minY()) : bounds.minY();
+        StructureInstance draft = new StructureInstance(
+                0L, worldName, type.getCategory(), type.name(), variant,
+                x, y, z, cx, cz, rotation,
+                bounds.minX(), storeMinY, bounds.minZ(),
+                bounds.maxX(), bounds.maxY(), bounds.maxZ(),
+                null, undoFile, now
+        );
+
+        long generatedId = -1L;
+        if (repository != null) {
+            generatedId = repository.saveStructureInstance(draft).join();
+            repository.saveGeneratedStructure(worldName, cx, cz, type.name());
+        }
+        long finalId = generatedId > 0 ? generatedId : (structureInstances.size() + 1L);
+        StructureInstance saved = draft.withId(finalId);
+
+        // Protect Block 2 monuments automatically via WorldGuard
+        if (type.isMonument() && worldGuardHook != null && worldGuardHook.isAvailable()) {
+            String regionId = "rc_monument_" + finalId + "_" + type.getKey();
+            if (worldGuardHook.createMonumentRegion(world, regionId, bounds, type.getDisplayName())) {
+                saved = saved.withWgRegion(regionId);
+                if (repository != null && generatedId > 0) {
+                    repository.updateStructureInstanceRegion(generatedId, regionId);
+                }
+            }
+        }
+
+        indexInstanceInMemory(saved);
+        if (clanService != null && clanService.getDynmapHook() != null) {
+            clanService.getDynmapHook().addStructureMarker(
+                    new SqliteClanRepository.StructureRecord(worldName, cx, cz, type.name()));
+        }
+        if (onSaved != null) {
+            onSaved.accept(saved);
+        }
+    }
+
+    /**
+     * Reverts a placed structure by ID (or the most recently placed instance when idOrLast == null / "last").
+     */
+    public PasteResult undoStructure(String idOrLast) {
+        if (worldEditHook == null || !worldEditHook.isAvailable()) {
+            return new PasteResult(false, null, 0, "WorldEdit no está disponible.");
+        }
+
+        StructureInstance target = null;
+        synchronized (structureInstances) {
+            if (structureInstances.isEmpty()) {
+                return new PasteResult(false, null, 0, "No hay estructuras registradas para deshacer.");
+            }
+            if (idOrLast == null || idOrLast.isBlank() || idOrLast.equalsIgnoreCase("last")) {
+                for (int i = structureInstances.size() - 1; i >= 0; i--) {
+                    if (structureInstances.get(i).undoFile() != null) {
+                        target = structureInstances.get(i);
+                        break;
+                    }
+                }
+            } else {
+                try {
+                    long wantedId = Long.parseLong(idOrLast);
+                    for (StructureInstance inst : structureInstances) {
+                        if (inst.id() == wantedId) {
+                            target = inst;
+                            break;
+                        }
+                    }
+                } catch (NumberFormatException e) {
+                    return new PasteResult(false, null, 0, "ID inválido: " + idOrLast);
+                }
+            }
+        }
+
+        if (target == null) {
+            return new PasteResult(false, null, 0, "Estructura no encontrada o sin snapshot de undo.");
+        }
+        if (target.undoFile() == null || target.undoFile().isBlank()) {
+            return new PasteResult(false, target, 0, "La estructura #" + target.id() + " no tiene snapshot de undo.");
+        }
+
+        World world = Bukkit.getWorld(target.world());
+        if (world == null) {
+            return new PasteResult(false, target, 0, "El mundo '" + target.world() + "' no está cargado.");
+        }
+
+        File undoFile = new File(worldEditHook.getUndoDirectory(), target.undoFile());
+        if (!undoFile.isFile()) {
+            return new PasteResult(false, target, 0, "Falta el archivo de backup: " + target.undoFile());
+        }
+
+        boolean restored = worldEditHook.restoreRegionBackup(world, undoFile, target.x(), target.y(), target.z());
+        if (!restored) {
+            return new PasteResult(false, target, 0, "Error restaurando el backup " + target.undoFile());
+        }
+
+        if (target.wgRegion() != null && worldGuardHook != null && worldGuardHook.isAvailable()) {
+            worldGuardHook.removeRegion(world, target.wgRegion());
+        }
+
+        // Clean tracked loot crates inside the restored bounds
+        final StructureInstance finalTarget = target;
+        lootChestLocations.keySet().removeIf(l -> l.getWorld() != null
+                && finalTarget.contains(l.getWorld().getName(), l.getBlockX(), l.getBlockY(), l.getBlockZ(), 2));
+        lootChests.entrySet().removeIf(e -> {
+            String[] p = e.getKey().split("_");
+            if (p.length < 4) return false;
+            try {
+                int bx = Integer.parseInt(p[p.length - 3]);
+                int by = Integer.parseInt(p[p.length - 2]);
+                int bz = Integer.parseInt(p[p.length - 1]);
+                return finalTarget.contains(finalTarget.world(), bx, by, bz, 2);
+            } catch (NumberFormatException ex) {
+                return false;
+            }
+        });
+
+        structureInstances.remove(target);
+        structureRecords.removeIf(r -> r.world().equalsIgnoreCase(finalTarget.world())
+                && r.chunkX() == finalTarget.chunkX() && r.chunkZ() == finalTarget.chunkZ());
+        List<long[]> wChunks = generatedChunksByWorld.get(finalTarget.world());
+        if (wChunks != null) {
+            synchronized (wChunks) {
+                wChunks.removeIf(c -> c[0] == finalTarget.chunkX() && c[1] == finalTarget.chunkZ());
+            }
+        }
+        List<int[]> wCoords = generatedCoordsByWorld.get(finalTarget.world());
+        if (wCoords != null) {
+            synchronized (wCoords) {
+                wCoords.removeIf(c -> c[0] == finalTarget.x() && c[1] == finalTarget.z());
+            }
+        }
+        Map<Long, StructureType> wTypes = structureTypesByChunk.get(finalTarget.world().toLowerCase(Locale.ROOT));
+        if (wTypes != null) {
+            wTypes.remove(TerritoryIndex.chunkKey(finalTarget.chunkX(), finalTarget.chunkZ()));
+        }
+        Map<Long, List<StructureInstance>> wChunkIdx = structuresByChunk.get(finalTarget.world().toLowerCase(Locale.ROOT));
+        if (wChunkIdx != null) {
+            int minCx = Math.floorDiv(finalTarget.minX() - 2, 16);
+            int maxCx = Math.floorDiv(finalTarget.maxX() + 2, 16);
+            int minCz = Math.floorDiv(finalTarget.minZ() - 2, 16);
+            int maxCz = Math.floorDiv(finalTarget.maxZ() + 2, 16);
+            for (int cx = minCx; cx <= maxCx; cx++) {
+                for (int cz = minCz; cz <= maxCz; cz++) {
+                    List<StructureInstance> bucket = wChunkIdx.get(TerritoryIndex.chunkKey(cx, cz));
+                    if (bucket != null) {
+                        synchronized (bucket) {
+                            bucket.removeIf(i -> i.id() == finalTarget.id());
+                        }
+                    }
+                }
+            }
+        }
+        lootSlotsByStructure.remove(finalTarget.id());
+        smallNextCycleMillis.remove(finalTarget.id());
+        if (repository != null) {
+            repository.deleteStructureInstance(target.id());
+            repository.deleteGeneratedStructure(target.world(), target.chunkX(), target.chunkZ());
+            repository.deleteStructureLootSlots(target.id());
+        }
+        undoFile.delete();
+
+        return new PasteResult(true, target, 0, "Estructura #" + target.id() + " deshecha correctamente.");
+    }
+
+    /**
+     * Exports a live placed structure (preserving any manual in-game edits!) to a .schem file
+     * while converting registered loot BARREL blocks back into their glazed terracotta markers
+     * and immediately restoring the live barrels afterwards.
+     */
+    public PasteResult exportStructure(long id, boolean overwriteInstalled) {
+        if (worldEditHook == null || !worldEditHook.isAvailable()) {
+            return new PasteResult(false, null, 0, "WorldEdit no está disponible.");
+        }
+        StructureInstance target = null;
+        synchronized (structureInstances) {
+            for (StructureInstance inst : structureInstances) {
+                if (inst.id() == id) {
+                    target = inst;
                     break;
                 }
             }
+        }
+        if (target == null) {
+            return new PasteResult(false, null, 0, "Estructura #" + id + " no encontrada.");
+        }
+        World world = Bukkit.getWorld(target.world());
+        if (world == null) {
+            return new PasteResult(false, target, 0, "Mundo '" + target.world() + "' no cargado.");
+        }
+        StructureType type = StructureType.parse(target.type());
+        if (type == null) {
+            return new PasteResult(false, target, 0, "Tipo desconocido: " + target.type());
+        }
 
-            if (chosen != null) {
-                int blockX = cx * 16 + 8;
-                int blockZ = cz * 16 + 8;
-
-                if (clanService != null && clanService.getClanAtLocation(new Location(world, blockX, 64, blockZ)) != null) {
-                    return;
-                }
-
-                StructureType finalChosen = chosen;
-                plugin.getServer().getScheduler().runTask(plugin, () -> {
-                    if (!generateStructure(world, blockX, blockZ, finalChosen)) {
-                        return;
-                    }
-                    synchronized (worldStructures) {
-                        worldStructures.add(new long[]{cx, cz});
-                    }
-                    structureTypesByChunk.computeIfAbsent(worldName.toLowerCase(Locale.ROOT), k -> new ConcurrentHashMap<>())
-                            .put(TerritoryIndex.chunkKey(cx, cz), finalChosen);
-                    SqliteClanRepository.StructureRecord record = new SqliteClanRepository.StructureRecord(worldName, cx, cz, finalChosen.name());
-                    structureRecords.add(record);
-                    if (repository != null) {
-                        repository.saveGeneratedStructure(worldName, cx, cz, finalChosen.name());
-                    }
-                    if (clanService != null && clanService.getDynmapHook() != null) {
-                        clanService.getDynmapHook().addStructureMarker(record);
-                    }
-                });
+        // Compute tight bounding box matching the original schematic footprint (no extra 12-block foundation depth)
+        int expMinX = target.minX(), expMinY = target.minY(), expMinZ = target.minZ();
+        int expMaxX = target.maxX(), expMaxY = target.maxY(), expMaxZ = target.maxZ();
+        WorldEditHook.SchematicEntry origEntry = worldEditHook.pickSchematic(type, target.variant(), random);
+        if (origEntry != null) {
+            WorldEditHook.RotatedFootprint fp = worldEditHook.getRotatedFootprint(origEntry.file(), target.rotation());
+            if (fp != null) {
+                expMinX = target.x() + fp.minOffX();
+                expMinY = Math.max(world.getMinHeight(), target.y() + fp.minOffY());
+                expMinZ = target.z() + fp.minOffZ();
+                expMaxX = target.x() + fp.maxOffX();
+                expMaxY = Math.min(world.getMaxHeight() - 1, target.y() + fp.maxOffY());
+                expMaxZ = target.z() + fp.maxOffZ();
             }
         }
+        WorldEditHook.PasteBounds bounds = new WorldEditHook.PasteBounds(expMinX, expMinY, expMinZ, expMaxX, expMaxY, expMaxZ);
+
+        // Temporarily swap registered loot barrels back into glazed terracotta markers (preserving facing)
+        List<Object[]> restoredBlocks = new ArrayList<>();
+        int markerCount = 0;
+        for (int bx = bounds.minX(); bx <= bounds.maxX(); bx++) {
+            for (int by = bounds.minY(); by <= bounds.maxY(); by++) {
+                for (int bz = bounds.minZ(); bz <= bounds.maxZ(); bz++) {
+                    Block b = world.getBlockAt(bx, by, bz);
+                    if (b.getType() != Material.BARREL) continue;
+                    String key = locationKey(b.getLocation());
+                    LootChestState st = lootChests.get(key);
+                    LootCrateTier tier = st != null ? st.tier : null;
+                    if (tier == null) {
+                        var state = b.getState();
+                        if (state instanceof org.bukkit.block.TileState ts) {
+                            String rawTier = ts.getPersistentDataContainer().get(lootTierKey, PersistentDataType.STRING);
+                            if (rawTier != null) {
+                                try { tier = LootCrateTier.valueOf(rawTier.toUpperCase(Locale.ROOT)); } catch (IllegalArgumentException ignored) {}
+                            }
+                        }
+                    }
+                    if (tier == null) continue;
+
+                    Material markerMat = switch (tier) {
+                        case COMMON -> Material.LIME_GLAZED_TERRACOTTA;
+                        case MEDICAL -> Material.PINK_GLAZED_TERRACOTTA;
+                        case MILITARY -> Material.ORANGE_GLAZED_TERRACOTTA;
+                        case ELITE -> Material.MAGENTA_GLAZED_TERRACOTTA;
+                    };
+                    org.bukkit.block.data.BlockData origData = b.getBlockData().clone();
+                    org.bukkit.block.BlockFace facing = org.bukkit.block.BlockFace.NORTH;
+                    if (origData instanceof org.bukkit.block.data.Directional dir) {
+                        facing = dir.getFacing();
+                        if (facing == org.bukkit.block.BlockFace.UP || facing == org.bukkit.block.BlockFace.DOWN) {
+                            facing = org.bukkit.block.BlockFace.NORTH;
+                        }
+                    }
+                    ItemStack[] contents = null;
+                    String rawPdc = null;
+                    if (b.getState() instanceof org.bukkit.block.Barrel barrel) {
+                        contents = barrel.getInventory().getContents().clone();
+                        rawPdc = barrel.getPersistentDataContainer().get(lootTierKey, PersistentDataType.STRING);
+                    }
+                    restoredBlocks.add(new Object[]{b, origData, contents, rawPdc});
+
+                    b.setType(markerMat, false);
+                    if (b.getBlockData() instanceof org.bukkit.block.data.Directional mDir) {
+                        mDir.setFacing(facing);
+                        b.setBlockData(mDir, false);
+                    }
+                    markerCount++;
+                }
+            }
+        }
+
+        File outFile;
+        if (overwriteInstalled && origEntry != null) {
+            outFile = origEntry.file();
+        } else {
+            File expDir = new File(plugin.getDataFolder(), "schematics/exports");
+            expDir.mkdirs();
+            String suffix = (target.variant() != null && !target.variant().equalsIgnoreCase("default"))
+                    ? "_" + target.variant() : "";
+            outFile = new File(expDir, type.getKey() + suffix + ".schem");
+        }
+
+        boolean ok = false;
+        try {
+            ok = worldEditHook.saveRegionBackup(world, bounds, target.x(), target.y(), target.z(), outFile);
+        } finally {
+            // Immediately restore live barrels, facing, PDC tags and contents
+            for (Object[] entry : restoredBlocks) {
+                Block b = (Block) entry[0];
+                org.bukkit.block.data.BlockData origData = (org.bukkit.block.data.BlockData) entry[1];
+                ItemStack[] contents = (ItemStack[]) entry[2];
+                String rawPdc = (String) entry[3];
+                b.setBlockData(origData, false);
+                if (b.getState() instanceof org.bukkit.block.Barrel barrel) {
+                    if (rawPdc != null) {
+                        barrel.getPersistentDataContainer().set(lootTierKey, PersistentDataType.STRING, rawPdc);
+                    }
+                    if (contents != null) {
+                        barrel.getInventory().setContents(contents);
+                    }
+                    barrel.update(true, false);
+                }
+            }
+        }
+
+        if (!ok) {
+            return new PasteResult(false, target, markerCount, "Error al guardar backup con WorldEdit.");
+        }
+        return new PasteResult(true, target, markerCount, outFile.getPath());
     }
+
+    /**
+     * Exports a live structure directly by world origin & schematic type (works even without a DB row),
+     * preserving manual in-game edits and converting loot barrels (via PDC lootTierKey) back into markers.
+     */
+    public PasteResult exportStructureAt(World world, StructureType type, String variant,
+                                         int ox, int oy, int oz, boolean overwriteInstalled) {
+        if (worldEditHook == null || !worldEditHook.isAvailable()) {
+            return new PasteResult(false, null, 0, "WorldEdit no está disponible.");
+        }
+        if (world == null || type == null) {
+            return new PasteResult(false, null, 0, "Mundo o tipo inválido.");
+        }
+        WorldEditHook.SchematicEntry origEntry = worldEditHook.pickSchematic(type, variant, random);
+        if (origEntry == null) {
+            return new PasteResult(false, null, 0, "No existe schematic para " + type.getKey() + " (" + variant + ").");
+        }
+        WorldEditHook.RotatedFootprint fp = worldEditHook.getRotatedFootprint(origEntry.file(), 0);
+        if (fp == null) {
+            return new PasteResult(false, null, 0, "No se pudo leer el schematic " + origEntry.file().getName());
+        }
+        WorldEditHook.PasteBounds bounds = new WorldEditHook.PasteBounds(
+                ox + fp.minOffX(),
+                Math.max(world.getMinHeight(), oy + fp.minOffY()),
+                oz + fp.minOffZ(),
+                ox + fp.maxOffX(),
+                Math.min(world.getMaxHeight() - 1, oy + fp.maxOffY()),
+                oz + fp.maxOffZ()
+        );
+        List<Object[]> restoredBlocks = new ArrayList<>();
+        int markerCount = 0;
+        for (int bx = bounds.minX(); bx <= bounds.maxX(); bx++) {
+            for (int by = bounds.minY(); by <= bounds.maxY(); by++) {
+                for (int bz = bounds.minZ(); bz <= bounds.maxZ(); bz++) {
+                    Block b = world.getBlockAt(bx, by, bz);
+                    if (b.getType() != Material.BARREL) continue;
+                    String key = locationKey(b.getLocation());
+                    LootChestState st = lootChests.get(key);
+                    LootCrateTier tier = st != null ? st.tier : null;
+                    if (tier == null) {
+                        var state = b.getState();
+                        if (state instanceof org.bukkit.block.TileState ts) {
+                            String rawTier = ts.getPersistentDataContainer().get(lootTierKey, PersistentDataType.STRING);
+                            if (rawTier != null) {
+                                try { tier = LootCrateTier.valueOf(rawTier.toUpperCase(Locale.ROOT)); } catch (IllegalArgumentException ignored) {}
+                            }
+                        }
+                    }
+                    if (tier == null) continue;
+                    Material markerMat = switch (tier) {
+                        case COMMON -> Material.LIME_GLAZED_TERRACOTTA;
+                        case MEDICAL -> Material.PINK_GLAZED_TERRACOTTA;
+                        case MILITARY -> Material.ORANGE_GLAZED_TERRACOTTA;
+                        case ELITE -> Material.MAGENTA_GLAZED_TERRACOTTA;
+                    };
+                    org.bukkit.block.data.BlockData origData = b.getBlockData().clone();
+                    org.bukkit.block.BlockFace facing = org.bukkit.block.BlockFace.NORTH;
+                    if (origData instanceof org.bukkit.block.data.Directional dir) {
+                        facing = dir.getFacing();
+                        if (facing == org.bukkit.block.BlockFace.UP || facing == org.bukkit.block.BlockFace.DOWN) {
+                            facing = org.bukkit.block.BlockFace.NORTH;
+                        }
+                    }
+                    ItemStack[] contents = null;
+                    String rawPdc = null;
+                    if (b.getState() instanceof org.bukkit.block.Barrel barrel) {
+                        contents = barrel.getInventory().getContents().clone();
+                        rawPdc = barrel.getPersistentDataContainer().get(lootTierKey, PersistentDataType.STRING);
+                    }
+                    restoredBlocks.add(new Object[]{b, origData, contents, rawPdc});
+                    b.setType(markerMat, false);
+                    if (b.getBlockData() instanceof org.bukkit.block.data.Directional mDir) {
+                        mDir.setFacing(facing);
+                        b.setBlockData(mDir, false);
+                    }
+                    markerCount++;
+                }
+            }
+        }
+        File outFile;
+        if (overwriteInstalled) {
+            outFile = origEntry.file();
+        } else {
+            File expDir = new File(plugin.getDataFolder(), "schematics/exports");
+            expDir.mkdirs();
+            String suffix = (variant != null && !variant.equalsIgnoreCase("default")) ? "_" + variant : "";
+            outFile = new File(expDir, type.getKey() + suffix + ".schem");
+        }
+        boolean ok = false;
+        try {
+            ok = worldEditHook.saveRegionBackup(world, bounds, ox, oy, oz, outFile);
+        } finally {
+            for (Object[] entry : restoredBlocks) {
+                Block b = (Block) entry[0];
+                org.bukkit.block.data.BlockData origData = (org.bukkit.block.data.BlockData) entry[1];
+                ItemStack[] contents = (ItemStack[]) entry[2];
+                String rawPdc = (String) entry[3];
+                b.setBlockData(origData, false);
+                if (b.getState() instanceof org.bukkit.block.Barrel barrel) {
+                    if (rawPdc != null) {
+                        barrel.getPersistentDataContainer().set(lootTierKey, PersistentDataType.STRING, rawPdc);
+                    }
+                    if (contents != null) {
+                        barrel.getInventory().setContents(contents);
+                    }
+                    barrel.update(true, false);
+                }
+            }
+        }
+        if (!ok) {
+            return new PasteResult(false, null, markerCount, "Error al guardar backup con WorldEdit.");
+        }
+        return new PasteResult(true, null, markerCount, outFile.getPath());
+    }
+
+    // ==================== LOOT MARKER SCANNER & SMALL ROTATING POOL ====================
+
+    public record ScannedMarker(Block block, LootCrateTier fixedTier) {}
+
+    /**
+     * Scans pasted bounds and converts loot markers into physical BARREL blocks:
+     * 1) Oriented Glazed Terracotta sentinel blocks:
+     *    LIME -> COMMON, PINK -> MEDICAL, ORANGE -> MILITARY, MAGENTA -> ELITE
+     * 2) Signs with [LOOT:<TIER>] on line 1 (front side)
+     *
+     * For MONUMENTS: registers each barrel directly with its fixed tier (including ELITE).
+     * For SMALL structures: places all barrels physically, then delegates to registerStructureLootSlots()
+     * so only 1-2 (rarely 3) randomly receive loot per refill cycle, capped at MILITARY (never ELITE).
+     */
+    public List<ScannedMarker> scanAndConvertLootMarkers(World world, WorldEditHook.PasteBounds bounds, boolean smallPoolMode) {
+        List<ScannedMarker> found = new ArrayList<>();
+        if (world == null || bounds == null) return found;
+
+        for (int bx = bounds.minX(); bx <= bounds.maxX(); bx++) {
+            for (int by = bounds.minY(); by <= bounds.maxY(); by++) {
+                for (int bz = bounds.minZ(); bz <= bounds.maxZ(); bz++) {
+                    Block b = world.getBlockAt(bx, by, bz);
+                    Material m = b.getType();
+
+                    LootCrateTier markerTier = tierFromMarkerBlock(m);
+                    if (markerTier != null) {
+                        BlockFace facing = BlockFace.UP;
+                        if (b.getBlockData() instanceof Directional dir) {
+                            facing = dir.getFacing();
+                        }
+                        placeBarrelBlock(b, facing);
+                        if (!smallPoolMode) {
+                            registerLootChest(b, markerTier);
+                        }
+                        found.add(new ScannedMarker(b, markerTier));
+                        continue;
+                    }
+
+                    if (org.bukkit.Tag.ALL_SIGNS.isTagged(m) && b.getState() instanceof Sign sign) {
+                        String line0 = PlainTextComponentSerializer.plainText()
+                                .serialize(sign.getSide(Side.FRONT).line(0)).trim();
+                        LootCrateTier signTier = parseLootSignTag(line0);
+                        if (signTier != null) {
+                            BlockFace facing = BlockFace.UP;
+                            if (b.getBlockData() instanceof Directional dir) {
+                                facing = dir.getFacing();
+                            }
+                            placeBarrelBlock(b, facing);
+                            if (!smallPoolMode) {
+                                registerLootChest(b, signTier);
+                            }
+                            found.add(new ScannedMarker(b, signTier));
+                        }
+                    }
+                }
+            }
+        }
+        return found;
+    }
+
+    private int registerStructureLootSlots(World world, StructureInstance inst, List<ScannedMarker> markers) {
+        if (inst == null || markers == null || markers.isEmpty()) return 0;
+        if (inst.category() != StructureCategory.SMALL) {
+            return markers.size();
+        }
+
+        List<SqliteClanRepository.LootSlotRecord> slots = new ArrayList<>(markers.size());
+        for (ScannedMarker m : markers) {
+            Block b = m.block();
+            slots.add(new SqliteClanRepository.LootSlotRecord(inst.id(), world.getName(), b.getX(), b.getY(), b.getZ()));
+        }
+        lootSlotsByStructure.put(inst.id(), slots);
+        if (repository != null) {
+            repository.saveStructureLootSlots(inst.id(), slots);
+        }
+        return rollSmallStructureCycle(world, inst.id());
+    }
+
+    /**
+     * Rotates active loot randomly across a small structure's placed barrels:
+     * - Picks 1-2 (rarely 3) active barrels from the pool
+     * - Rolls random tier per active barrel (COMMON / MEDICAL / rare MILITARY, NEVER ELITE)
+     * - Leaves non-selected barrels physically present but empty
+     */
+    public int rollSmallStructureCycle(World world, long structureId) {
+        List<SqliteClanRepository.LootSlotRecord> slots = lootSlotsByStructure.get(structureId);
+        if (world == null || slots == null || slots.isEmpty()) return 0;
+
+        int activeCount = StructureDistributionValidator.rollSmallActiveCrateCount(
+                slots.size(), smallMaxActiveCrates, smallCountWeight1, smallCountWeight2, smallCountWeight3, random);
+
+        List<SqliteClanRepository.LootSlotRecord> shuffled = new ArrayList<>(slots);
+        Collections.shuffle(shuffled);
+        Set<Integer> chosenIdx = new HashSet<>();
+        for (int i = 0; i < Math.min(activeCount, shuffled.size()); i++) {
+            chosenIdx.add(i);
+        }
+
+        for (int i = 0; i < shuffled.size(); i++) {
+            SqliteClanRepository.LootSlotRecord s = shuffled.get(i);
+            Block b = world.getBlockAt(s.x(), s.y(), s.z());
+            if (!(b.getState() instanceof Container container)) continue;
+
+            PersistentDataContainer pdc = container.getPersistentDataContainer();
+            pdc.set(lootStructureIdKey, PersistentDataType.LONG, structureId);
+
+            if (chosenIdx.contains(i)) {
+                LootCrateTier rolled = StructureDistributionValidator.rollSmallCrateTier(
+                        smallTierCommonWeight, smallTierMedicalWeight, smallTierMilitaryWeight, random);
+                pdc.set(lootTierKey, PersistentDataType.STRING, rolled.name());
+                pdc.set(lootActiveKey, PersistentDataType.BYTE, (byte) 1);
+                pdc.set(lootNextRefillKey, PersistentDataType.LONG, 0L);
+                container.getInventory().clear();
+                container.update();
+
+                Location loc = b.getLocation();
+                LootChestState state = new LootChestState(rolled, false, 0L);
+                lootChests.put(locationKey(loc), state);
+                lootChestLocations.put(loc, state);
+            } else {
+                pdc.set(lootTierKey, PersistentDataType.STRING, LootCrateTier.COMMON.name());
+                pdc.set(lootActiveKey, PersistentDataType.BYTE, (byte) 0);
+                pdc.set(lootNextRefillKey, PersistentDataType.LONG, Long.MAX_VALUE);
+                container.getInventory().clear();
+                container.update();
+
+                Location loc = b.getLocation();
+                lootChests.remove(locationKey(loc));
+                lootChestLocations.remove(loc);
+                if (blockVisualService != null) {
+                    blockVisualService.hideLootCrateVisual(loc);
+                }
+            }
+        }
+        smallNextCycleMillis.put(structureId, Long.MAX_VALUE);
+        return activeCount;
+    }
+
+    private boolean hasAnyActiveBarrelLeft(World world, long structureId) {
+        List<SqliteClanRepository.LootSlotRecord> slots = lootSlotsByStructure.get(structureId);
+        if (world == null || slots == null) return false;
+        for (SqliteClanRepository.LootSlotRecord s : slots) {
+            Block b = world.getBlockAt(s.x(), s.y(), s.z());
+            if (b.getState() instanceof Container c) {
+                byte act = c.getPersistentDataContainer().getOrDefault(lootActiveKey, PersistentDataType.BYTE, (byte) 0);
+                if (act == 1) return true;
+            }
+        }
+        return false;
+    }
+
+    public static LootCrateTier tierFromMarkerBlock(Material m) {
+        return m == null ? null : StructureDistributionValidator.tierFromMarkerMaterialName(m.name());
+    }
+
+    public static LootCrateTier parseLootSignTag(String rawLine) {
+        return StructureDistributionValidator.parseLootSignTag(rawLine);
+    }
+
+    private void placeBarrelBlock(Block b, BlockFace facing) {
+        b.setType(Material.BARREL, false);
+        if (b.getBlockData() instanceof Directional dir) {
+            dir.setFacing(facing != null ? facing : BlockFace.UP);
+            b.setBlockData(dir, false);
+        }
+    }
+
+    // ==================== STRUCTURE PROTECTION QUERIES (O(1) CHUNK INDEXED) ====================
+
+    /**
+     * Returns true if `loc` falls inside any protected structure (all MONUMENTS, plus SMALL structures
+     * when protect-small-structures is enabled). Used by ProtectionService, ClanService & SpecialItemService.
+     */
+    public boolean isInsideProtectedStructure(Location loc, int extraMargin) {
+        if (loc == null || loc.getWorld() == null) return false;
+        String wKey = loc.getWorld().getName().toLowerCase(Locale.ROOT);
+        Map<Long, List<StructureInstance>> chunkMap = structuresByChunk.get(wKey);
+        if (chunkMap != null) {
+            int bx = loc.getBlockX();
+            int by = loc.getBlockY();
+            int bz = loc.getBlockZ();
+            int chunkSpan = extraMargin <= 2 ? 0 : Math.floorDiv(extraMargin + 15, 16);
+            int baseCx = Math.floorDiv(bx, 16);
+            int baseCz = Math.floorDiv(bz, 16);
+            for (int dcx = -chunkSpan; dcx <= chunkSpan; dcx++) {
+                for (int dcz = -chunkSpan; dcz <= chunkSpan; dcz++) {
+                    List<StructureInstance> bucket = chunkMap.get(TerritoryIndex.chunkKey(baseCx + dcx, baseCz + dcz));
+                    if (bucket == null) continue;
+                    synchronized (bucket) {
+                        for (StructureInstance inst : bucket) {
+                            if (inst.category() == StructureCategory.SMALL && !protectSmallStructures) continue;
+                            if (inst.contains(loc.getWorld().getName(), bx, by, bz, extraMargin)) {
+                                return true;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return worldGuardHook != null && worldGuardHook.isInProtectedMonumentOrSpawn(loc);
+    }
+
+    public boolean isInsideMonument(Location loc, int extraMargin) {
+        if (loc == null || loc.getWorld() == null) return false;
+        String w = loc.getWorld().getName();
+        int bx = loc.getBlockX();
+        int bz = loc.getBlockZ();
+        synchronized (structureInstances) {
+            for (StructureInstance inst : structureInstances) {
+                if (inst.category() == StructureCategory.MONUMENT
+                        && inst.containsHorizontal(w, bx, bz, extraMargin)) {
+                    return true;
+                }
+            }
+        }
+        return worldGuardHook != null && worldGuardHook.isInProtectedMonumentOrSpawn(loc);
+    }
+
+    public boolean isNearAnyMonument(String worldName, int bx, int bz, int minDistance) {
+        if (minDistance <= 0) return false;
+        synchronized (structureInstances) {
+            for (StructureInstance inst : structureInstances) {
+                if (inst.category() != StructureCategory.MONUMENT) continue;
+                if (!inst.world().equalsIgnoreCase(worldName)) continue;
+                // Measure edge-to-edge distance from the monument's real bounding box (not just its center!)
+                double distToEdge = StructureDistributionValidator.distanceToBox2D(
+                        bx, bz, inst.minX(), inst.maxX(), inst.minZ(), inst.maxZ());
+                if (distToEdge < minDistance) return true;
+            }
+        }
+        return false;
+    }
+
+    // ==================== LOOT INTERACTION & DISTANCE-SCALED REFILL ====================
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onPlayerOpenLootChest(PlayerInteractEvent event) {
         if (event.getAction() != Action.RIGHT_CLICK_BLOCK || event.getHand() != org.bukkit.inventory.EquipmentSlot.HAND || event.getClickedBlock() == null) return;
+        if (event.useInteractedBlock() == org.bukkit.event.Event.Result.DENY) return;
+        if (event.getPlayer().isSneaking() && event.getItem() != null && event.getItem().getType().isBlock()) return;
         Block b = event.getClickedBlock();
         if (b.getType() != Material.CHEST && b.getType() != Material.BARREL && b.getType() != Material.TRAPPED_CHEST) return;
 
@@ -324,6 +1247,75 @@ public class StructureService implements Listener {
 
         if (b.getState() instanceof Container container) {
             PersistentDataContainer pdc = container.getPersistentDataContainer();
+
+            // 1. Small structure rotating barrel pool handling
+            Long structId = pdc.get(lootStructureIdKey, PersistentDataType.LONG);
+            if (structId != null && lootSlotsByStructure.containsKey(structId)) {
+                long nextCycle = smallNextCycleMillis.getOrDefault(structId, Long.MAX_VALUE);
+                if (now >= nextCycle) {
+                    rollSmallStructureCycle(b.getWorld(), structId);
+                    if (!(b.getState() instanceof Container refreshed)) return;
+                    container = refreshed;
+                    pdc = container.getPersistentDataContainer();
+                }
+
+                byte isActive = pdc.getOrDefault(lootActiveKey, PersistentDataType.BYTE, (byte) 0);
+                if (isActive != 1) {
+                    // Inactive barrel in this cycle -> opens empty cleanly
+                    return;
+                }
+
+                LootCrateTier rolledTier = LootCrateTier.fromString(pdc.get(lootTierKey, PersistentDataType.STRING));
+                final LootCrateTier tier = (rolledTier == LootCrateTier.ELITE) ? LootCrateTier.MILITARY : rolledTier; // Hard safety cap on small structures
+
+                if (tier.requiresKeycard() && configService.isAdvancedChestRequireKey() && specialItemService != null) {
+                    Player opener = event.getPlayer();
+                    ItemStack hand = opener.getInventory().getItemInMainHand();
+                    if (!"ADVANCED_KEY".equals(specialItemService.getSpecialId(hand))) {
+                        event.setCancelled(true);
+                        if (localizationService != null) {
+                            localizationService.sendMessage(opener, "structure-key-required");
+                        }
+                        if (hudService != null) hudService.playSound(opener, "error");
+                        return;
+                    }
+                    hand.subtract(1);
+                }
+
+                pdc.set(lootActiveKey, PersistentDataType.BYTE, (byte) 0);
+                pdc.set(lootNextRefillKey, PersistentDataType.LONG, now + smallRefillMillis);
+                container.update();
+                refillChest(b, tier);
+
+                Location loc = b.getLocation();
+                LootChestState tracked = lootChests.computeIfAbsent(locationKey(loc),
+                        k -> new LootChestState(tier, true, now + smallRefillMillis));
+                tracked.looted = true;
+                tracked.nextRefillTime = now + smallRefillMillis;
+                lootChestLocations.put(loc, tracked);
+
+                if (blockVisualService != null) {
+                    blockVisualService.hideLootCrateVisual(loc);
+                }
+                if (tier.requiresKeycard() && hudService != null) {
+                    hudService.playSoundAt(loc, "keycard-unlock", 1.0f);
+                }
+                if (progressionService != null && clanService != null && tier.getClanXpReward() > 0) {
+                    Clan c = clanService.getClanByPlayer(event.getPlayer().getUniqueId());
+                    if (c != null) {
+                        boolean es = configService.getLanguage().toLowerCase(Locale.ROOT).startsWith("es");
+                        progressionService.awardXp(c, tier.getClanXpReward(), tier.getDisplayName(es));
+                    }
+                }
+
+                // Start next rotation cooldown once all active barrels in this small structure are looted
+                if (!hasAnyActiveBarrelLeft(b.getWorld(), structId)) {
+                    smallNextCycleMillis.put(structId, now + smallRefillMillis);
+                }
+                return;
+            }
+
+            // 2. Monument / fixed-tier loot crates (COMMON / MEDICAL / MILITARY / ELITE)
             String tierRaw = pdc.get(lootTierKey, PersistentDataType.STRING);
             if (tierRaw != null) {
                 LootCrateTier tier = LootCrateTier.fromString(tierRaw);
@@ -384,58 +1376,67 @@ public class StructureService implements Listener {
         }
     }
 
+    private double getDistanceMultiplier(Location loc) {
+        if (loc == null || loc.getWorld() == null) return 1.0;
+        Location spawn = loc.getWorld().getSpawnLocation();
+        return StructureDistributionValidator.computeDistanceLootMultiplier(
+                loc.getBlockX(), loc.getBlockZ(),
+                spawn.getBlockX(), spawn.getBlockZ(),
+                ring1Radius, ring2Radius, ring1Mult, ring2Mult, ring3Mult);
+    }
+
     private void refillChest(Block block, LootCrateTier tier) {
         if (!(block.getState() instanceof Container container)) return;
         Inventory inv = container.getInventory();
         inv.clear();
 
+        double distMult = getDistanceMultiplier(block.getLocation());
         LootTable table = lootTables.getOrDefault(tier, lootTables.get(LootCrateTier.COMMON));
         Map<String, Integer> items = table.generateLoot(random);
 
         for (Map.Entry<String, Integer> entry : items.entrySet()) {
             Material mat = Material.matchMaterial(entry.getKey());
             if (mat != null) {
-                putRandomEmptySlot(inv, new ItemStack(mat, entry.getValue()));
+                int scaledAmt = Math.max(1, Math.min(mat.getMaxStackSize(), (int) Math.round(entry.getValue() * distMult)));
+                putRandomEmptySlot(inv, new ItemStack(mat, scaledAmt));
             }
         }
 
-        // Tier-specific bonus drops: potions, enchanted combat gear & RustCraft+ special items
+        // Tier-specific bonus drops scaled by distance ring
         switch (tier) {
             case COMMON -> {
-                if (specialItemService != null && random.nextDouble() <= 0.35) {
+                if (specialItemService != null && random.nextDouble() <= Math.min(0.65, 0.35 * distMult)) {
                     String[] commonDrops = {"key", "lock", "hammer", "syringe"};
                     ItemStack drop = specialItemService.createByType(commonDrops[random.nextInt(commonDrops.length)], "Scrap");
                     if (drop != null) putRandomEmptySlot(inv, drop);
                 }
             }
             case MEDICAL -> {
-                // Guaranteed tactical healing/regen/swiftness potions
                 putRandomEmptySlot(inv, createPotion(PotionType.STRONG_HEALING));
-                if (random.nextBoolean()) {
+                if (random.nextDouble() <= Math.min(0.90, 0.50 * distMult)) {
                     putRandomEmptySlot(inv, createPotion(random.nextBoolean() ? PotionType.STRONG_REGENERATION : PotionType.STRONG_SWIFTNESS));
                 }
-                if (specialItemService != null && random.nextDouble() <= 0.70) {
+                if (specialItemService != null && random.nextDouble() <= Math.min(0.90, 0.70 * distMult)) {
                     String pick = random.nextDouble() <= 0.65 ? "syringe" : (random.nextBoolean() ? "hazmat" : "banner");
                     ItemStack drop = specialItemService.createByType(pick, "Medical");
                     if (drop != null) putRandomEmptySlot(inv, drop);
                 }
             }
             case MILITARY -> {
-                if (random.nextDouble() <= 0.55) {
-                    putRandomEmptySlot(inv, createEnchantedCombatGear(false));
+                if (random.nextDouble() <= Math.min(0.85, 0.55 * distMult)) {
+                    putRandomEmptySlot(inv, createEnchantedCombatGear(distMult >= 1.45));
                 }
-                if (specialItemService != null && random.nextDouble() <= 0.65) {
+                if (specialItemService != null && random.nextDouble() <= Math.min(0.90, 0.65 * distMult)) {
                     String[] milDrops = {"c4", "syringe", "radar", "landmine", "flare", "lock", "berserk", "banner", "cleaver", "blade", "crossbow", "shield"};
                     ItemStack drop = specialItemService.createByType(milDrops[random.nextInt(milDrops.length)], "Military");
                     if (drop != null) putRandomEmptySlot(inv, drop);
                 }
             }
             case ELITE -> {
-                // Guaranteed enchanted diamond gear + 1-2 high-tier special items!
                 putRandomEmptySlot(inv, createEnchantedCombatGear(true));
                 if (specialItemService != null) {
                     String[] eliteDrops = {"c4", "flare", "berserk", "core", "radar", "banner", "landmine", "flamethrower", "crossbow", "hazmat", "cleaver"};
-                    int count = random.nextDouble() <= 0.45 ? 2 : 1;
+                    int count = random.nextDouble() <= Math.min(0.85, 0.45 * distMult) ? 2 : 1;
                     for (int i = 0; i < count; i++) {
                         ItemStack drop = specialItemService.createByType(eliteDrops[random.nextInt(eliteDrops.length)], "Elite");
                         if (drop != null) putRandomEmptySlot(inv, drop);
@@ -496,928 +1497,6 @@ public class StructureService implements Listener {
         return gear;
     }
 
-    private boolean generateStructure(World world, int x, int z, StructureType type) {
-        int highestY = world.getHighestBlockYAt(x, z);
-        if (highestY <= world.getMinHeight() + 12 || highestY > world.getMaxHeight() - 24) return false;
-        Block surface = world.getBlockAt(x, highestY, z);
-        if (surface.isLiquid()) return false;
-        buildStructureAt(world, x, highestY, z, type);
-        return true;
-    }
-
-    private void buildStructureAt(World world, int x, int y, int z, StructureType type) {
-        if (worldEditHook != null && worldEditHook.isAvailable()) {
-            WorldEditHook.PasteBounds bounds = worldEditHook.tryPasteStructure(type.name(), world, x, y, z);
-            if (bounds != null) {
-                LootCrateTier defaultTier = switch (type) {
-                    case BUNKER, CRASHED_HELI, RADAR_DOME, MISSILE_SILO -> LootCrateTier.ELITE;
-                    case WATCHTOWER, SUPPLY_DEPOT, CONVOY_WRECK -> LootCrateTier.MILITARY;
-                    case GAS_STATION, RADTOWN_OUTPOST -> LootCrateTier.MEDICAL;
-                    case ABANDONED_CAMP -> LootCrateTier.COMMON;
-                };
-                for (int bx = bounds.minX(); bx <= bounds.maxX(); bx++) {
-                    for (int by = bounds.minY(); by <= bounds.maxY(); by++) {
-                        for (int bz = bounds.minZ(); bz <= bounds.maxZ(); bz++) {
-                            Block b = world.getBlockAt(bx, by, bz);
-                            Material m = b.getType();
-                            if (m == Material.CHEST || m == Material.TRAPPED_CHEST || m == Material.BARREL) {
-                                registerLootChest(b, defaultTier);
-                            }
-                        }
-                    }
-                }
-                return;
-            }
-        }
-        switch (type) {
-            case WATCHTOWER -> {
-                buildWatchtower(world, x, y, z);
-                connectFenceLikeBlocks(world, x - 4, y, z - 4, x + 4, y + 15, z + 4);
-            }
-            case BUNKER -> {
-                buildBunker(world, x, y, z);
-                connectFenceLikeBlocks(world, x - 5, Math.max(world.getMinHeight() + 1, y - 9), z - 5, x + 5, y + 5, z + 5);
-            }
-            case ABANDONED_CAMP -> {
-                buildAbandonedCamp(world, x, y, z);
-                connectFenceLikeBlocks(world, x - 6, y, z - 6, x + 6, y + 6, z + 6);
-            }
-            case RADTOWN_OUTPOST -> {
-                buildRadtownOutpost(world, x, y, z);
-                connectFenceLikeBlocks(world, x - 6, y, z - 6, x + 6, y + 8, z + 6);
-            }
-            case SUPPLY_DEPOT -> {
-                buildSupplyDepot(world, x, y, z);
-                connectFenceLikeBlocks(world, x - 7, y, z - 6, x + 7, y + 9, z + 6);
-            }
-            case CRASHED_HELI -> {
-                buildCrashedHeli(world, x, y, z);
-                connectFenceLikeBlocks(world, x - 7, y, z - 6, x + 7, y + 8, z + 6);
-            }
-            case GAS_STATION -> {
-                buildGasStation(world, x, y, z);
-                connectFenceLikeBlocks(world, x - 7, y, z - 6, x + 7, y + 9, z + 6);
-            }
-            case RADAR_DOME -> {
-                buildRadarDome(world, x, y, z);
-                connectFenceLikeBlocks(world, x - 7, y, z - 7, x + 7, y + 16, z + 7);
-            }
-            case MISSILE_SILO -> {
-                buildMissileSilo(world, x, y, z);
-                connectFenceLikeBlocks(world, x - 7, Math.max(world.getMinHeight() + 1, y - 13), z - 7, x + 8, y + 7, z + 7);
-            }
-            case CONVOY_WRECK -> {
-                buildConvoyWreck(world, x, y, z);
-                connectFenceLikeBlocks(world, x - 8, y, z - 5, x + 8, y + 7, z + 5);
-            }
-        }
-    }
-
-    private static final BlockFace[] CARDINALS = {BlockFace.NORTH, BlockFace.SOUTH, BlockFace.EAST, BlockFace.WEST};
-
-    /**
-     * Explicitly computes and sets MultipleFacing / Wall cardinal connection states on every
-     * iron bar, fence, glass pane, and cobblestone wall AFTER the monument is placed.
-     * (Calling setType(sameMaterial, true) is a no-op in Paper, so setting BlockData directly guarantees connections.)
-     */
-    private void connectFenceLikeBlocks(World w, int x0, int y0, int z0, int x1, int y1, int z1) {
-        int minY = Math.max(w.getMinHeight(), y0);
-        int maxY = Math.min(w.getMaxHeight() - 1, y1);
-        for (int bx = x0; bx <= x1; bx++) {
-            for (int by = minY; by <= maxY; by++) {
-                for (int bz = z0; bz <= z1; bz++) {
-                    Block b = w.getBlockAt(bx, by, bz);
-                    Material m = b.getType();
-                    String name = m.name();
-                    if (b.getBlockData() instanceof MultipleFacing mf
-                            && (m == Material.IRON_BARS || m == Material.GLASS_PANE
-                            || name.endsWith("_FENCE") || name.endsWith("_STAINED_GLASS_PANE"))) {
-                        boolean isFence = name.endsWith("_FENCE");
-                        for (BlockFace face : CARDINALS) {
-                            if (!mf.getAllowedFaces().contains(face)) continue;
-                            Material nb = b.getRelative(face).getType();
-                            boolean connect = isFence
-                                    ? (nb.isOccluding() || nb.name().endsWith("_FENCE") || nb.name().endsWith("_FENCE_GATE"))
-                                    : (nb.isOccluding() || nb == Material.IRON_BARS || nb == Material.GLASS_PANE
-                                       || nb.name().endsWith("_STAINED_GLASS_PANE") || nb.name().endsWith("_WALL"));
-                            mf.setFace(face, connect);
-                        }
-                        b.setBlockData(mf, false);
-                    } else if (b.getBlockData() instanceof Wall wall) {
-                        int connected = 0;
-                        boolean ns = false, ew = false;
-                        for (BlockFace face : CARDINALS) {
-                            Material nb = b.getRelative(face).getType();
-                            boolean connect = nb.isOccluding() || nb.name().endsWith("_WALL")
-                                    || nb.name().endsWith("_FENCE_GATE") || nb == Material.IRON_BARS;
-                            wall.setHeight(face, connect ? Wall.Height.LOW : Wall.Height.NONE);
-                            if (connect) {
-                                connected++;
-                                if (face == BlockFace.NORTH || face == BlockFace.SOUTH) ns = true;
-                                else ew = true;
-                            }
-                        }
-                        boolean straightLine = connected == 2 && (ns ^ ew);
-                        wall.setUp(!straightLine || !b.getRelative(BlockFace.UP).getType().isAir());
-                        b.setBlockData(wall, false);
-                    }
-                }
-            }
-        }
-    }
-
-    private void placeIronDoorWithButtons(World w, int x, int y, int z, BlockFace facing, int frameOffsetX, int frameOffsetZ, BlockFace outFace, BlockFace inFace) {
-        Block bottom = w.getBlockAt(x, y, z);
-        Block top = w.getBlockAt(x, y + 1, z);
-        bottom.setType(Material.IRON_DOOR, false);
-        top.setType(Material.IRON_DOOR, false);
-        if (bottom.getBlockData() instanceof Door bd) {
-            bd.setFacing(facing);
-            bd.setHalf(Bisected.Half.BOTTOM);
-            bottom.setBlockData(bd, false);
-        }
-        if (top.getBlockData() instanceof Door td) {
-            td.setFacing(facing);
-            td.setHalf(Bisected.Half.TOP);
-            top.setBlockData(td, false);
-        }
-        // Place stone buttons on the solid wall frame block adjacent to the door (outside & inside)
-        int fx = x + frameOffsetX;
-        int fz = z + frameOffsetZ;
-        placeWallButton(w, fx + outFace.getModX(), y + 1, fz + outFace.getModZ(), outFace);
-        placeWallButton(w, fx + inFace.getModX(), y + 1, fz + inFace.getModZ(), inFace);
-    }
-
-    private void placeWallButton(World w, int x, int y, int z, BlockFace attachedFace) {
-        Block b = w.getBlockAt(x, y, z);
-        if (!b.getType().isAir()) return;
-        b.setType(Material.STONE_BUTTON, false);
-        if (b.getBlockData() instanceof Switch sw) {
-            sw.setAttachedFace(FaceAttachable.AttachedFace.WALL);
-            sw.setFacing(attachedFace);
-            b.setBlockData(sw, false);
-        }
-    }
-
-    // ==================== ARCHITECTURAL HELPERS ====================
-
-    /** Fills downward up to 8 blocks beneath a structure pad so monuments never float on hills. */
-    private void fillFoundation(World w, int x0, int z0, int x1, int z1, int floorY, Material baseMat) {
-        for (int x = x0; x <= x1; x++) {
-            for (int z = z0; z <= z1; z++) {
-                w.getBlockAt(x, floorY, z).setType(baseMat, false);
-                for (int dy = 1; dy <= 8; dy++) {
-                    Block below = w.getBlockAt(x, floorY - dy, z);
-                    if (below.getType().isSolid() && !below.getType().name().endsWith("_LEAVES")) break;
-                    below.setType(dy <= 2 ? baseMat : Material.COBBLESTONE, false);
-                }
-            }
-        }
-    }
-
-    private void clearBox(World w, int x0, int y0, int z0, int x1, int y1, int z1) {
-        for (int x = x0; x <= x1; x++) {
-            for (int y = y0; y <= y1; y++) {
-                for (int z = z0; z <= z1; z++) {
-                    w.getBlockAt(x, y, z).setType(Material.AIR, false);
-                }
-            }
-        }
-    }
-
-    private void setLadder(World w, int x, int y, int z, BlockFace facing) {
-        Block b = w.getBlockAt(x, y, z);
-        b.setType(Material.LADDER, false);
-        if (b.getBlockData() instanceof Directional dir) {
-            dir.setFacing(facing);
-            b.setBlockData(dir, false);
-        }
-    }
-
-    private void setStairs(World w, int x, int y, int z, Material mat, BlockFace facing, boolean upsideDown) {
-        Block b = w.getBlockAt(x, y, z);
-        b.setType(mat, false);
-        if (b.getBlockData() instanceof Stairs st) {
-            st.setFacing(facing);
-            st.setHalf(upsideDown ? Bisected.Half.TOP : Bisected.Half.BOTTOM);
-            b.setBlockData(st, false);
-        }
-    }
-
-    private void setSlab(World w, int x, int y, int z, Material mat, Slab.Type type) {
-        Block b = w.getBlockAt(x, y, z);
-        b.setType(mat, false);
-        if (b.getBlockData() instanceof Slab slab) {
-            slab.setType(type);
-            b.setBlockData(slab, false);
-        }
-    }
-
-    private void setLantern(World w, int x, int y, int z, boolean hanging) {
-        Block b = w.getBlockAt(x, y, z);
-        b.setType(Material.LANTERN, false);
-        if (b.getBlockData() instanceof Lantern l) {
-            l.setHanging(hanging);
-            b.setBlockData(l, false);
-        }
-    }
-
-    private void placeCrate(World w, int x, int y, int z, LootCrateTier tier) {
-        Block b = w.getBlockAt(x, y, z);
-        b.setType(Material.BARREL, false);
-        registerLootChest(b, tier);
-    }
-
-    private Material weatheredStone() {
-        double r = random.nextDouble();
-        if (r < 0.25) return Material.CRACKED_STONE_BRICKS;
-        if (r < 0.45) return Material.MOSSY_STONE_BRICKS;
-        return Material.STONE_BRICKS;
-    }
-
-    // ==================== 1. WATCHTOWER (Detailed Military Guard Tower) ====================
-    private void buildWatchtower(World w, int x, int y, int z) {
-        fillFoundation(w, x - 3, z - 3, x + 3, z + 3, y, Material.STONE_BRICKS);
-        clearBox(w, x - 3, y + 1, z - 3, x + 3, y + 14, z + 3);
-
-        // Perimeter sandbag wall + barbed wire (iron bars) with south entrance
-        for (int dx = -3; dx <= 3; dx++) {
-            for (int dz = -3; dz <= 3; dz++) {
-                boolean edge = Math.abs(dx) == 3 || Math.abs(dz) == 3;
-                if (!edge) continue;
-                if (dz == 3 && Math.abs(dx) <= 1) continue; // entry gap
-                w.getBlockAt(x + dx, y + 1, z + dz).setType(weatheredStone(), false);
-                if ((dx + dz) % 2 == 0) {
-                    w.getBlockAt(x + dx, y + 2, z + dz).setType(Material.IRON_BARS, false);
-                }
-            }
-        }
-        w.getBlockAt(x - 3, y + 2, z + 3).setType(Material.COBWEB, false);
-        w.getBlockAt(x + 3, y + 2, z - 3).setType(Material.COBWEB, false);
-
-        // 4 Reinforced corner pillars + ladder shaft up to Y+10
-        for (int dy = 1; dy <= 11; dy++) {
-            Material pillar = (dy <= 3) ? Material.STONE_BRICKS : Material.SPRUCE_LOG;
-            w.getBlockAt(x - 2, y + dy, z - 2).setType(pillar, false);
-            w.getBlockAt(x + 2, y + dy, z - 2).setType(pillar, false);
-            w.getBlockAt(x - 2, y + dy, z + 2).setType(pillar, false);
-            w.getBlockAt(x + 2, y + dy, z + 2).setType(pillar, false);
-            // Cross bracing at mid-height
-            if (dy == 5) {
-                for (int d = -1; d <= 1; d++) {
-                    w.getBlockAt(x + d, y + dy, z - 2).setType(Material.SPRUCE_PLANKS, false);
-                    w.getBlockAt(x + d, y + dy, z + 2).setType(Material.SPRUCE_PLANKS, false);
-                    w.getBlockAt(x - 2, y + dy, z + d).setType(Material.SPRUCE_PLANKS, false);
-                    w.getBlockAt(x + 2, y + dy, z + d).setType(Material.SPRUCE_PLANKS, false);
-                }
-            }
-            if (dy <= 10) {
-                w.getBlockAt(x, y + dy, z - 1).setType(Material.DEEPSLATE_BRICKS, false);
-                setLadder(w, x, y + dy, z, BlockFace.SOUTH);
-            }
-        }
-
-        // Mid lookout deck (Y+5) with COMMON crate & camp lantern
-        for (int dx = -1; dx <= 1; dx++) {
-            for (int dz = -1; dz <= 1; dz++) {
-                if (dx == 0 && (dz == 0 || dz == -1)) continue;
-                w.getBlockAt(x + dx, y + 5, z + dz).setType(Material.SPRUCE_PLANKS, false);
-            }
-        }
-        placeCrate(w, x - 1, y + 6, z + 1, LootCrateTier.COMMON);
-        setLantern(w, x + 1, y + 6, z + 1, false);
-
-        // Top sniper deck (Y+10) with battlements & cantilevered roof (Y+13)
-        for (int dx = -2; dx <= 2; dx++) {
-            for (int dz = -2; dz <= 2; dz++) {
-                if (dx == 0 && dz == 0) continue;
-                w.getBlockAt(x + dx, y + 10, z + dz).setType(Material.SPRUCE_PLANKS, false);
-                boolean border = Math.abs(dx) == 2 || Math.abs(dz) == 2;
-                if (border) {
-                    w.getBlockAt(x + dx, y + 11, z + dz).setType(
-                            (Math.abs(dx) == 2 && Math.abs(dz) == 2) ? Material.SPRUCE_LOG : Material.SPRUCE_FENCE, false);
-                    if (Math.abs(dx) == 2 && Math.abs(dz) == 2) {
-                        w.getBlockAt(x + dx, y + 12, z + dz).setType(Material.SPRUCE_FENCE, false);
-                    }
-                }
-                setSlab(w, x + dx, y + 13, z + dz, Material.DARK_OAK_SLAB, Slab.Type.BOTTOM);
-            }
-        }
-        // Roof antenna & top military crate
-        w.getBlockAt(x, y + 13, z).setType(Material.DARK_OAK_PLANKS, false);
-        w.getBlockAt(x + 2, y + 14, z - 2).setType(Material.LIGHTNING_ROD, false);
-        setLantern(w, x - 1, y + 12, z - 1, true);
-        placeCrate(w, x + 1, y + 11, z + 1, LootCrateTier.MILITARY);
-    }
-
-    // ==================== 2. BUNKER (2-Room Underground Vault with Elite Crate) ====================
-    private void buildBunker(World w, int x, int y, int z) {
-        // Surface concrete pillbox entry with hazard stripes & exterior scrap crate
-        fillFoundation(w, x - 3, z - 3, x + 3, z + 3, y, Material.POLISHED_ANDESITE);
-        clearBox(w, x - 3, y + 1, z - 3, x + 3, y + 4, z + 3);
-        for (int dx = -2; dx <= 2; dx++) {
-            for (int dz = -2; dz <= 2; dz++) {
-                boolean border = Math.abs(dx) == 2 || Math.abs(dz) == 2;
-                if (border) {
-                    w.getBlockAt(x + dx, y + 1, z + dz).setType((dx + dz) % 2 == 0 ? Material.YELLOW_CONCRETE : Material.BLACK_CONCRETE, false);
-                    if (!(dz == 2 && dx == 0)) {
-                        w.getBlockAt(x + dx, y + 2, z + dz).setType(Material.DEEPSLATE_BRICKS, false);
-                    }
-                }
-                setSlab(w, x + dx, y + 3, z + dz, Material.STONE_BRICK_SLAB, Slab.Type.BOTTOM);
-            }
-        }
-        w.getBlockAt(x - 2, y + 3, z - 2).setType(Material.REDSTONE_TORCH, false);
-        placeCrate(w, x + 3, y + 1, z - 2, LootCrateTier.COMMON);
-
-        // Underground 2-room vault (9x5x9)
-        int by = Math.max(w.getMinHeight() + 8, y - 7);
-        for (int dx = -4; dx <= 4; dx++) {
-            for (int dy = 0; dy <= 4; dy++) {
-                for (int dz = -4; dz <= 4; dz++) {
-                    boolean shell = Math.abs(dx) == 4 || Math.abs(dz) == 4 || dy == 0 || dy == 4;
-                    if (shell) {
-                        Material mat = (dy == 0) ? Material.POLISHED_DEEPSLATE : Material.DEEPSLATE_TILES;
-                        w.getBlockAt(x + dx, by + dy, z + dz).setType(mat, false);
-                    } else {
-                        w.getBlockAt(x + dx, by + dy, z + dz).setType(Material.AIR, false);
-                    }
-                }
-            }
-        }
-
-        // Partition wall separating Antechamber (south) & Vault (north)
-        for (int dx = -3; dx <= 3; dx++) {
-            for (int dy = 1; dy <= 3; dy++) {
-                if (dx == 0 && dy <= 2) continue; // doorway into vault
-                w.getBlockAt(x + dx, by + dy, z - 1).setType(dy == 2 ? Material.IRON_BARS : Material.DEEPSLATE_BRICKS, false);
-            }
-        }
-        // Lighting & industrial interior props
-        w.getBlockAt(x - 2, by + 4, z + 2).setType(Material.SEA_LANTERN, false);
-        w.getBlockAt(x + 2, by + 4, z - 3).setType(Material.SEA_LANTERN, false);
-        w.getBlockAt(x - 3, by + 1, z + 3).setType(Material.BLAST_FURNACE, false);
-        w.getBlockAt(x - 2, by + 1, z + 3).setType(Material.SMITHING_TABLE, false);
-        w.getBlockAt(x - 3, by + 1, z + 1).setType(Material.ANVIL, false);
-        w.getBlockAt(x + 3, by + 1, z - 3).setType(Material.OXIDIZED_COPPER, false);
-        w.getBlockAt(x + 3, by + 2, z - 3).setType(Material.LIGHTNING_ROD, false);
-
-        // Ladder shaft connecting surface to antechamber
-        for (int dy = by + 1; dy <= y; dy++) {
-            w.getBlockAt(x, dy, z + 1).setType(Material.DEEPSLATE_BRICKS, false);
-            setLadder(w, x, dy, z + 2, BlockFace.SOUTH);
-        }
-        w.getBlockAt(x, y + 1, z + 2).setType(Material.IRON_TRAPDOOR, false);
-
-        // Tiered loot inside bunker: MEDICAL in antechamber, MILITARY + ELITE in vault!
-        placeCrate(w, x + 3, by + 1, z + 2, LootCrateTier.MEDICAL);
-        placeCrate(w, x - 3, by + 1, z - 3, LootCrateTier.MILITARY);
-        placeCrate(w, x, by + 1, z - 3, LootCrateTier.ELITE);
-    }
-
-    // ==================== 3. ABANDONED CAMP (Detailed Survivor Outpost) ====================
-    private void buildAbandonedCamp(World w, int x, int y, int z) {
-        fillFoundation(w, x - 5, z - 5, x + 5, z + 5, y, Material.COARSE_DIRT);
-        clearBox(w, x - 5, y + 1, z - 5, x + 5, y + 5, z + 5);
-
-        // Weathered camp ground texture
-        for (int dx = -5; dx <= 5; dx++) {
-            for (int dz = -5; dz <= 5; dz++) {
-                if (dx * dx + dz * dz <= 24) {
-                    Material ground = random.nextDouble() < 0.35 ? Material.GRAVEL
-                            : (random.nextDouble() < 0.5 ? Material.PODZOL : Material.COARSE_DIRT);
-                    w.getBlockAt(x + dx, y, z + dz).setType(ground, false);
-                }
-            }
-        }
-
-        // Central campfire + log seats + cooking cauldron
-        w.getBlockAt(x, y + 1, z).setType(Material.CAMPFIRE, false);
-        w.getBlockAt(x - 2, y + 1, z).setType(Material.SPRUCE_LOG, false);
-        w.getBlockAt(x + 2, y + 1, z).setType(Material.SPRUCE_LOG, false);
-        w.getBlockAt(x, y + 1, z + 2).setType(Material.CAULDRON, false);
-        w.getBlockAt(x + 1, y + 1, z + 2).setType(Material.CRAFTING_TABLE, false);
-
-        // Tent 1 (Red/White survivor tent, west side — open front at z = -1)
-        for (int dz = -4; dz <= -1; dz++) {
-            w.getBlockAt(x - 4, y + 1, z + dz).setType(Material.WHITE_WOOL, false);
-            w.getBlockAt(x - 4, y + 2, z + dz).setType(Material.RED_WOOL, false);
-            w.getBlockAt(x - 3, y + 3, z + dz).setType(Material.RED_WOOL, false);
-            w.getBlockAt(x - 2, y + 2, z + dz).setType(Material.WHITE_WOOL, false);
-            w.getBlockAt(x - 2, y + 1, z + dz).setType(Material.WHITE_WOOL, false);
-        }
-        // Back wall closed at z = -4, front z = -1 completely open to walk inside
-        w.getBlockAt(x - 3, y + 1, z - 4).setType(Material.RED_WOOL, false);
-        w.getBlockAt(x - 3, y + 2, z - 4).setType(Material.WHITE_WOOL, false);
-        placeCrate(w, x - 3, y + 1, z - 3, LootCrateTier.COMMON);
-        setLantern(w, x - 3, y + 2, z - 1, true);
-
-        // Tent 2 (White/Red medic tent, east side — spacious walk-in tent open toward the campfire!)
-        for (int dz = -4; dz <= -1; dz++) {
-            w.getBlockAt(x + 2, y + 1, z + dz).setType(Material.WHITE_WOOL, false);
-            w.getBlockAt(x + 2, y + 2, z + dz).setType(Material.WHITE_WOOL, false);
-            w.getBlockAt(x + 3, y + 3, z + dz).setType(dz == -2 || dz == -3 ? Material.RED_WOOL : Material.WHITE_WOOL, false);
-            w.getBlockAt(x + 4, y + 2, z + dz).setType(Material.WHITE_WOOL, false);
-            w.getBlockAt(x + 4, y + 1, z + dz).setType(Material.WHITE_WOOL, false);
-        }
-        w.getBlockAt(x + 3, y + 1, z - 4).setType(Material.WHITE_WOOL, false);
-        w.getBlockAt(x + 3, y + 2, z - 4).setType(Material.RED_WOOL, false);
-        // Clear interior & place visible MEDICAL crate right inside!
-        w.getBlockAt(x + 3, y + 1, z - 2).setType(Material.AIR, false);
-        w.getBlockAt(x + 3, y + 2, z - 2).setType(Material.AIR, false);
-        placeCrate(w, x + 3, y + 1, z - 3, LootCrateTier.MEDICAL);
-        setLantern(w, x + 3, y + 2, z - 1, true);
-
-        // Supply cart / hay & corner wooden palisade
-        w.getBlockAt(x + 3, y + 1, z + 3).setType(Material.HAY_BLOCK, false);
-        w.getBlockAt(x + 4, y + 1, z + 3).setType(Material.HAY_BLOCK, false);
-        w.getBlockAt(x + 3, y + 2, z + 3).setType(Material.BARREL, false);
-        for (int d = -4; d <= -1; d++) {
-            w.getBlockAt(x + d, y + 1, z + 4).setType(Material.SPRUCE_FENCE, false);
-            w.getBlockAt(x + d, y + 2, z + 4).setType(Material.SPRUCE_FENCE, false);
-        }
-    }
-
-    // ==================== 4. RADTOWN OUTPOST (Fenced Decontamination & Lab Compound) ====================
-    private void buildRadtownOutpost(World w, int x, int y, int z) {
-        fillFoundation(w, x - 5, z - 5, x + 5, z + 5, y, Material.MOSSY_COBBLESTONE);
-        clearBox(w, x - 5, y + 1, z - 5, x + 5, y + 7, z + 5);
-
-        // Perimeter chain-link fence (iron bars) + concrete corner posts + hazard gate
-        for (int dx = -5; dx <= 5; dx++) {
-            for (int dz = -5; dz <= 5; dz++) {
-                boolean edge = Math.abs(dx) == 5 || Math.abs(dz) == 5;
-                if (!edge) continue;
-                if (dz == 5 && Math.abs(dx) <= 1) {
-                    w.getBlockAt(x + dx, y, z + dz).setType(dx == 0 ? Material.BLACK_CONCRETE : Material.YELLOW_CONCRETE, false);
-                    continue;
-                }
-                boolean corner = Math.abs(dx) == 5 && Math.abs(dz) == 5;
-                for (int dy = 1; dy <= 3; dy++) {
-                    w.getBlockAt(x + dx, y + dy, z + dz).setType(corner ? Material.STONE_BRICKS : Material.IRON_BARS, false);
-                }
-            }
-        }
-
-        // Lab / Generator shack (north-west inside compound)
-        for (int dx = -3; dx <= 2; dx++) {
-            for (int dz = -3; dz <= 1; dz++) {
-                boolean wall = dx == -3 || dx == 2 || dz == -3 || dz == 1;
-                if (wall) {
-                    for (int dy = 1; dy <= 4; dy++) {
-                        if (dz == 1 && dx == 0 && dy <= 2) continue; // doorway
-                        Material m = (dy == 2 && (dx == -1 || dx == 1) && dz == 1) ? Material.TINTED_GLASS : weatheredStone();
-                        w.getBlockAt(x + dx, y + dy, z + dz).setType(m, false);
-                    }
-                }
-                setSlab(w, x + dx, y + 5, z + dz, Material.SMOOTH_STONE_SLAB, Slab.Type.BOTTOM);
-            }
-        }
-        // Roof exhaust vents & pipes
-        w.getBlockAt(x - 2, y + 6, z - 2).setType(Material.OXIDIZED_COPPER, false);
-        w.getBlockAt(x + 1, y + 6, z - 2).setType(Material.LIGHTNING_ROD, false);
-
-        // Interior lab & radiation barrels outside
-        w.getBlockAt(x - 2, y + 1, z - 2).setType(Material.BREWING_STAND, false);
-        w.getBlockAt(x - 1, y + 1, z - 2).setType(Material.CAULDRON, false);
-        setLantern(w, x, y + 4, z - 1, true);
-
-        // Exterior radioactive sludge vats
-        w.getBlockAt(x + 3, y + 1, z - 2).setType(Material.COPPER_BLOCK, false);
-        w.getBlockAt(x + 3, y + 1, z - 1).setType(Material.SLIME_BLOCK, false);
-        w.getBlockAt(x + 3, y + 2, z - 2).setType(Material.CAULDRON, false);
-
-        placeCrate(w, x + 3, y + 1, z + 3, LootCrateTier.COMMON);
-        placeCrate(w, x - 2, y + 1, z, LootCrateTier.MEDICAL);
-        placeCrate(w, x + 1, y + 1, z - 2, LootCrateTier.MILITARY);
-    }
-
-    // ==================== 5. SUPPLY DEPOT (Industrial Cargo Warehouse) ====================
-    private void buildSupplyDepot(World w, int x, int y, int z) {
-        fillFoundation(w, x - 6, z - 5, x + 6, z + 5, y, Material.STONE_BRICKS);
-        clearBox(w, x - 6, y + 1, z - 5, x + 6, y + 8, z + 5);
-
-        // Loading dock ramp (south)
-        for (int dx = -2; dx <= 2; dx++) {
-            setStairs(w, x + dx, y, z + 5, Material.STONE_BRICK_STAIRS, BlockFace.NORTH, false);
-        }
-
-        // Warehouse walls (corrugated deepslate + pillars + wide cargo bay door)
-        for (int dx = -5; dx <= 5; dx++) {
-            for (int dz = -4; dz <= 4; dz++) {
-                boolean wall = Math.abs(dx) == 5 || Math.abs(dz) == 4;
-                if (!wall) continue;
-                boolean door = dz == 4 && Math.abs(dx) <= 2;
-                for (int dy = 1; dy <= 5; dy++) {
-                    if (door && dy <= 3) continue;
-                    boolean pillar = (Math.abs(dx) == 5 && Math.abs(dz) == 4) || dx == 0;
-                    Material mat = pillar ? Material.DEEPSLATE_BRICKS
-                            : (dy == 3 && Math.abs(dx) == 5 && Math.abs(dz) <= 2 ? Material.IRON_BARS : Material.POLISHED_ANDESITE);
-                    w.getBlockAt(x + dx, y + dy, z + dz).setType(mat, false);
-                }
-            }
-        }
-
-        // Gabled roof with skylight strip
-        for (int dx = -5; dx <= 5; dx++) {
-            for (int dz = -4; dz <= 4; dz++) {
-                int roofY = y + 6 + (Math.abs(dz) <= 2 ? 1 : 0);
-                Material roofMat = (Math.abs(dz) == 0 && Math.abs(dx) <= 3) ? Material.TINTED_GLASS : Material.DEEPSLATE_TILE_SLAB;
-                if (roofMat == Material.TINTED_GLASS) {
-                    w.getBlockAt(x + dx, roofY, z + dz).setType(Material.TINTED_GLASS, false);
-                } else {
-                    setSlab(w, x + dx, roofY, z + dz, roofMat, Slab.Type.BOTTOM);
-                }
-            }
-        }
-
-        // Hanging iron bars + lanterns + cargo pallets + foreman desk
-        for (int dx : new int[]{-3, 0, 3}) {
-            w.getBlockAt(x + dx, y + 6, z).setType(Material.IRON_BARS, false);
-            setLantern(w, x + dx, y + 5, z, true);
-        }
-        // Cargo pallets
-        w.getBlockAt(x - 4, y + 1, z - 3).setType(Material.OAK_PLANKS, false);
-        w.getBlockAt(x - 3, y + 1, z - 3).setType(Material.HAY_BLOCK, false);
-        w.getBlockAt(x - 4, y + 2, z - 3).setType(Material.BARREL, false);
-        w.getBlockAt(x + 4, y + 1, z + 2).setType(Material.WEATHERED_COPPER, false);
-        w.getBlockAt(x + 4, y + 1, z + 1).setType(Material.CARTOGRAPHY_TABLE, false);
-
-        placeCrate(w, x - 3, y + 1, z + 2, LootCrateTier.COMMON);
-        placeCrate(w, x + 3, y + 1, z - 3, LootCrateTier.COMMON);
-        placeCrate(w, x, y + 1, z - 3, LootCrateTier.MILITARY);
-    }
-
-    // ==================== 6. CRASHED HELI (Scorched Impact Crater + Detailed Wreckage) ====================
-    private void buildCrashedHeli(World w, int x, int y, int z) {
-        fillFoundation(w, x - 6, z - 5, x + 6, z + 5, y, Material.BLACKSTONE);
-        clearBox(w, x - 6, y + 1, z - 5, x + 6, y + 7, z + 5);
-
-        // Scorched crater & burning debris
-        for (int dx = -6; dx <= 6; dx++) {
-            for (int dz = -5; dz <= 5; dz++) {
-                int distSq = dx * dx + dz * dz;
-                if (distSq <= 30) {
-                    Material floor = random.nextDouble() < 0.14 ? Material.MAGMA_BLOCK
-                            : (random.nextDouble() < 0.45 ? Material.BLACKSTONE : Material.BASALT);
-                    w.getBlockAt(x + dx, y, z + dz).setType(floor, false);
-                }
-            }
-        }
-        w.getBlockAt(x - 4, y + 1, z + 2).setType(Material.CAMPFIRE, false);
-        w.getBlockAt(x + 4, y + 1, z - 2).setType(Material.CAMPFIRE, false);
-
-        // Main military fuselage (2-block walkable cabin height, wide open side cargo doors!)
-        for (int dx = -3; dx <= 3; dx++) {
-            for (int dz = -2; dz <= 2; dz++) {
-                boolean outerZ = Math.abs(dz) == 2;
-                boolean nose = dx == 3;
-                boolean tailWall = dx == -3;
-                if (nose && outerZ) continue; // tapered nose
-                if (tailWall && outerZ) continue; // tapered rear
-
-                // Fuselage floor at y + 1
-                w.getBlockAt(x + dx, y + 1, z + dz).setType(Material.GRAY_CONCRETE, false);
-
-                // Side walls (leave wide 3-block open cargo doors at dx = -1..1 on both sides!)
-                if (nose) {
-                    w.getBlockAt(x + dx, y + 2, z + dz).setType(Material.TINTED_GLASS, false);
-                    w.getBlockAt(x + dx, y + 3, z + dz).setType(Material.TINTED_GLASS, false);
-                } else if (tailWall) {
-                    w.getBlockAt(x + dx, y + 2, z + dz).setType(Material.GREEN_TERRACOTTA, false);
-                    w.getBlockAt(x + dx, y + 3, z + dz).setType(Material.GREEN_TERRACOTTA, false);
-                } else if (outerZ && (dx == -2 || dx == 2)) {
-                    w.getBlockAt(x + dx, y + 2, z + dz).setType(Material.GREEN_TERRACOTTA, false);
-                    w.getBlockAt(x + dx, y + 3, z + dz).setType(dx == 2 ? Material.TINTED_GLASS : Material.GREEN_TERRACOTTA, false);
-                }
-
-                // Roof at y + 4
-                if (!outerZ || dx != 0) {
-                    w.getBlockAt(x + dx, y + 4, z + dz).setType(Material.IRON_BLOCK, false);
-                }
-            }
-        }
-        // Boarding steps on south cargo opening
-        setStairs(w, x, y + 1, z + 2, Material.DEEPSLATE_BRICK_STAIRS, BlockFace.NORTH, false);
-
-        // Broken tail boom extending west
-        for (int dx = -6; dx <= -4; dx++) {
-            w.getBlockAt(x + dx, y + 2, z).setType(Material.GREEN_TERRACOTTA, false);
-            w.getBlockAt(x + dx, y + 3, z).setType(Material.GRAY_CONCRETE, false);
-        }
-        w.getBlockAt(x - 6, y + 4, z).setType(Material.IRON_BARS, false);
-        w.getBlockAt(x - 6, y + 5, z).setType(Material.DARK_OAK_FENCE, false);
-
-        // Rotor hub + snapped rotor blades on top (y + 5)
-        w.getBlockAt(x, y + 5, z).setType(Material.ANVIL, false);
-        for (int d = 1; d <= 3; d++) {
-            w.getBlockAt(x + d, y + 5, z).setType(Material.IRON_TRAPDOOR, false);
-            w.getBlockAt(x - d, y + 5, z).setType(Material.IRON_TRAPDOOR, false);
-            w.getBlockAt(x, y + 5, z + d).setType(Material.IRON_TRAPDOOR, false);
-            w.getBlockAt(x, y + 5, z - d).setType(Material.IRON_TRAPDOOR, false);
-        }
-        setLantern(w, x, y + 3, z - 1, true);
-
-        // Clearly visible & accessible MILITARY crate in cargo bay + ELITE crate in cockpit!
-        placeCrate(w, x - 2, y + 2, z, LootCrateTier.MILITARY);
-        placeCrate(w, x + 2, y + 2, z, LootCrateTier.ELITE);
-    }
-
-    // ==================== 7. GAS STATION (Oxum's Gas Station — NEW!) ====================
-    private void buildGasStation(World w, int x, int y, int z) {
-        fillFoundation(w, x - 6, z - 5, x + 6, z + 5, y, Material.GRAY_CONCRETE);
-        clearBox(w, x - 6, y + 1, z - 5, x + 6, y + 8, z + 5);
-
-        // Forecourt parking stripes (south)
-        for (int dx = -5; dx <= 5; dx += 2) {
-            w.getBlockAt(x + dx, y, z + 4).setType(Material.WHITE_CONCRETE, false);
-        }
-
-        // Canopy pillars & red/white overhanging awning over 2 fuel pumps (south-west)
-        for (int px : new int[]{-5, 0}) {
-            for (int dy = 1; dy <= 4; dy++) {
-                w.getBlockAt(x + px, y + dy, z + 3).setType(dy == 1 ? Material.RED_CONCRETE : Material.WHITE_CONCRETE, false);
-            }
-        }
-        for (int dx = -5; dx <= 0; dx++) {
-            for (int dz = 1; dz <= 4; dz++) {
-                boolean rim = dx == -5 || dx == 0 || dz == 4;
-                w.getBlockAt(x + dx, y + 5, z + dz).setType(rim ? Material.RED_CONCRETE : Material.LIGHT_GRAY_CONCRETE, false);
-            }
-        }
-        // Fuel pumps
-        for (int fx : new int[]{-4, -2}) {
-            w.getBlockAt(x + fx, y + 1, z + 2).setType(Material.RED_CONCRETE, false);
-            w.getBlockAt(x + fx, y + 2, z + 2).setType(Material.IRON_BLOCK, false);
-            setLantern(w, x + fx, y + 4, z + 2, true);
-        }
-
-        // Convenience store & garage (north side: x=-5..5, z=-4..0)
-        for (int dx = -5; dx <= 5; dx++) {
-            for (int dz = -4; dz <= 0; dz++) {
-                boolean wall = dx == -5 || dx == 5 || dz == -4 || dz == 0;
-                if (wall) {
-                    for (int dy = 1; dy <= 4; dy++) {
-                        boolean door = dz == 0 && dx == -1 && dy <= 2;
-                        boolean garage = dz == 0 && (dx == 3 || dx == 4) && dy <= 3;
-                        if (door || garage) continue;
-                        boolean window = dz == 0 && (dx == -3 || dx == -2 || dx == 0) && dy == 2;
-                        w.getBlockAt(x + dx, y + dy, z + dz).setType(window ? Material.GLASS_PANE : Material.WHITE_TERRACOTTA, false);
-                    }
-                }
-                w.getBlockAt(x + dx, y + 5, z + dz).setType(Material.SMOOTH_STONE, false);
-            }
-        }
-        // Roof access ladder on east wall
-        for (int dy = 1; dy <= 5; dy++) {
-            setLadder(w, x + 6, y + dy, z - 2, BlockFace.EAST);
-        }
-        // Store interior: shelves, counter, garage workbench
-        w.getBlockAt(x - 4, y + 1, z - 3).setType(Material.BOOKSHELF, false);
-        w.getBlockAt(x - 3, y + 1, z - 3).setType(Material.BOOKSHELF, false);
-        w.getBlockAt(x - 4, y + 1, z - 1).setType(Material.FURNACE, false);
-        w.getBlockAt(x + 4, y + 1, z - 3).setType(Material.ANVIL, false);
-        w.getBlockAt(x + 3, y + 1, z - 3).setType(Material.CRAFTING_TABLE, false);
-        setLantern(w, x - 1, y + 4, z - 2, true);
-
-        placeCrate(w, x - 2, y + 1, z - 3, LootCrateTier.COMMON);
-        placeCrate(w, x + 2, y + 1, z - 3, LootCrateTier.COMMON);
-        placeCrate(w, x - 4, y + 1, z - 2, LootCrateTier.MEDICAL);
-        placeCrate(w, x, y + 6, z - 2, LootCrateTier.MILITARY); // Rooftop crate!
-    }
-
-    // ==================== 8. RADAR DOME (Rust Iconic Geodesic Dome — NEW!) ====================
-    private void buildRadarDome(World w, int x, int y, int z) {
-        fillFoundation(w, x - 6, z - 6, x + 6, z + 6, y, Material.POLISHED_DEEPSLATE);
-        clearBox(w, x - 6, y + 1, z - 6, x + 6, y + 15, z + 6);
-
-        // Circular concrete base + hazard perimeter ring
-        for (int dx = -6; dx <= 6; dx++) {
-            for (int dz = -6; dz <= 6; dz++) {
-                double dist = Math.sqrt(dx * dx + dz * dz);
-                if (dist <= 6.2 && dist >= 5.2) {
-                    w.getBlockAt(x + dx, y, z + dz).setType((dx + dz) % 2 == 0 ? Material.YELLOW_CONCRETE : Material.BLACK_CONCRETE, false);
-                }
-            }
-        }
-
-        // Geodesic lattice hemisphere (radius 5.5, height 8) with 4 cardinal entrances
-        for (int dy = 1; dy <= 8; dy++) {
-            for (int dx = -6; dx <= 6; dx++) {
-                for (int dz = -6; dz <= 6; dz++) {
-                    double r3d = Math.sqrt(dx * dx + (dy * 1.05) * (dy * 1.05) + dz * dz);
-                    if (r3d >= 5.0 && r3d <= 6.1) {
-                        // Leave doorways on N/S/E/W at ground level
-                        if (dy <= 3 && (Math.abs(dx) <= 1 || Math.abs(dz) <= 1)) continue;
-                        boolean rib = (dx == 0 || dz == 0 || Math.abs(dx) == Math.abs(dz) || dy == 4);
-                        Material mat = rib ? Material.OXIDIZED_COPPER : Material.TINTED_GLASS;
-                        w.getBlockAt(x + dx, y + dy, z + dz).setType(mat, false);
-                    }
-                }
-            }
-        }
-
-        // Central concrete support core + ladder up to mid catwalk (Y+5) & summit dish (Y+9)
-        for (int dy = 1; dy <= 9; dy++) {
-            w.getBlockAt(x, y + dy, z).setType(Material.DEEPSLATE_BRICKS, false);
-            setLadder(w, x, y + dy, z + 1, BlockFace.SOUTH);
-        }
-
-        // Mid maintenance ring at Y+5
-        for (int dx = -3; dx <= 3; dx++) {
-            for (int dz = -3; dz <= 3; dz++) {
-                double d = Math.sqrt(dx * dx + dz * dz);
-                if (d >= 1.5 && d <= 3.3 && !(dx == 0 && dz == 1)) {
-                    setSlab(w, x + dx, y + 5, z + dz, Material.SMOOTH_STONE_SLAB, Slab.Type.TOP);
-                }
-            }
-        }
-
-        // Summit platform (Y+9) + giant radar dish & glowing beacon
-        for (int dx = -2; dx <= 2; dx++) {
-            for (int dz = -2; dz <= 2; dz++) {
-                if (dx == 0 && dz == 1) continue;
-                w.getBlockAt(x + dx, y + 9, z + dz).setType(Material.DEEPSLATE_TILES, false);
-            }
-        }
-        w.getBlockAt(x, y + 10, z).setType(Material.IRON_BLOCK, false);
-        w.getBlockAt(x, y + 11, z).setType(Material.LIGHTNING_ROD, false);
-        w.getBlockAt(x, y + 12, z).setType(Material.LIGHTNING_ROD, false);
-        w.getBlockAt(x, y + 13, z).setType(Material.REDSTONE_BLOCK, false);
-        for (int d : new int[]{-1, 1}) {
-            w.getBlockAt(x + d, y + 11, z).setType(Material.IRON_BARS, false);
-            w.getBlockAt(x, y + 11, z + d).setType(Material.IRON_BARS, false);
-        }
-
-        placeCrate(w, x - 3, y + 1, z - 2, LootCrateTier.COMMON);
-        placeCrate(w, x + 2, y + 6, z - 2, LootCrateTier.MEDICAL);
-        placeCrate(w, x - 1, y + 10, z - 1, LootCrateTier.ELITE);
-    }
-
-    // ==================== 9. MISSILE SILO (Underground ICBM Silo with TNT Core + Iron Door Control Shack) ====================
-    private void buildMissileSilo(World w, int x, int y, int z) {
-        fillFoundation(w, x - 6, z - 6, x + 7, z + 6, y, Material.POLISHED_DEEPSLATE);
-        clearBox(w, x - 6, y + 1, z - 6, x + 7, y + 6, z + 6);
-
-        // Open blast hatch hazard rim on surface (skip east control-shack footprint dx >= 4 && |dz| <= 3!)
-        for (int dx = -5; dx <= 5; dx++) {
-            for (int dz = -5; dz <= 5; dz++) {
-                if (dx >= 4 && Math.abs(dz) <= 3) continue; // never block the control shack or doorway!
-                double d = Math.sqrt(dx * dx + dz * dz);
-                if (d >= 3.8 && d <= 4.9) {
-                    w.getBlockAt(x + dx, y + 1, z + dz).setType((dx + dz) % 2 == 0 ? Material.YELLOW_CONCRETE : Material.BLACK_CONCRETE, false);
-                }
-            }
-        }
-
-        // Deep cylindrical silo shaft (11 blocks deep, radius 4.5 for full 3x3 missile + walkway!)
-        int bottomY = Math.max(w.getMinHeight() + 6, y - 11);
-        for (int sy = bottomY; sy <= y; sy++) {
-            for (int dx = -5; dx <= 5; dx++) {
-                for (int dz = -5; dz <= 5; dz++) {
-                    double d = Math.sqrt(dx * dx + dz * dz);
-                    if (sy == bottomY && d <= 4.9) {
-                        w.getBlockAt(x + dx, sy, z + dz).setType(d <= 1.8 ? Material.MAGMA_BLOCK : Material.OBSIDIAN, false);
-                    } else if (d >= 3.8 && d <= 4.9) {
-                        Material wall = (sy % 3 == 0) ? Material.IRON_BLOCK : Material.DEEPSLATE_TILES;
-                        w.getBlockAt(x + dx, sy, z + dz).setType(wall, false);
-                    } else if (d < 3.8) {
-                        w.getBlockAt(x + dx, sy, z + dz).setType(Material.AIR, false);
-                    }
-                }
-            }
-            // Service ladder down south shaft wall
-            if (sy > bottomY) {
-                w.getBlockAt(x, sy, z + 4).setType(Material.DEEPSLATE_BRICKS, false);
-                setLadder(w, x, sy, z + 3, BlockFace.NORTH);
-            }
-        }
-
-        // 3x3 ICBM Missile standing upright inside the silo — packed with real TNT inside the warhead!
-        for (int sy = bottomY + 1; sy <= y - 2; sy++) {
-            boolean warheadZone = sy >= y - 5;
-            Material hull = warheadZone ? Material.RED_CONCRETE : Material.WHITE_CONCRETE;
-            // Inner TNT explosive core (safely resting on inert iron thruster blocks, zero accidental redstone ignition!)
-            w.getBlockAt(x, sy, z).setType(sy >= bottomY + 3 ? Material.TNT : Material.IRON_BLOCK, false);
-            // Cross hull around TNT core (leave small north inspection window at warhead showing TNT!)
-            w.getBlockAt(x + 1, sy, z).setType(hull, false);
-            w.getBlockAt(x - 1, sy, z).setType(hull, false);
-            w.getBlockAt(x, sy, z + 1).setType(hull, false);
-            w.getBlockAt(x, sy, z - 1).setType((warheadZone && sy == y - 4) ? Material.TINTED_GLASS : hull, false);
-            // Lower iron stabilizer fins
-            if (sy <= bottomY + 3) {
-                w.getBlockAt(x + 2, sy, z).setType(Material.IRON_BLOCK, false);
-                w.getBlockAt(x - 2, sy, z).setType(Material.IRON_BLOCK, false);
-                w.getBlockAt(x, sy, z + 2).setType(Material.IRON_BLOCK, false);
-                w.getBlockAt(x, sy, z - 2).setType(Material.IRON_BLOCK, false);
-            }
-        }
-        // Tapered missile nosecone (y - 1 .. y + 1)
-        w.getBlockAt(x, y - 1, z).setType(Material.TNT, false);
-        w.getBlockAt(x, y, z).setType(Material.RED_CONCRETE, false);
-        w.getBlockAt(x, y + 1, z).setType(Material.LIGHTNING_ROD, false);
-
-        // Bottom vault lighting
-        w.getBlockAt(x - 3, bottomY + 1, z - 1).setType(Material.SEA_LANTERN, false);
-        w.getBlockAt(x + 3, bottomY + 1, z - 1).setType(Material.SEA_LANTERN, false);
-
-        // Surface control shack cleanly offset on east side (dx = 4..7, dz = -2..2) — completely clear doorway + Iron Door!
-        clearBox(w, x + 4, y + 1, z - 2, x + 7, y + 4, z + 3);
-        for (int dx = 4; dx <= 7; dx++) {
-            for (int dz = -2; dz <= 2; dz++) {
-                boolean wall = dx == 4 || dx == 7 || dz == -2 || dz == 2;
-                if (wall) {
-                    for (int dy = 1; dy <= 3; dy++) {
-                        // Doorway on south wall at dx = 5, dz = 2 (y+1 & y+2)
-                        if (dz == 2 && dx == 5 && dy <= 2) continue;
-                        // Observation window looking down into the missile shaft (dx == 4, dy == 2)
-                        Material mat = (dx == 4 && dy == 2 && Math.abs(dz) <= 1)
-                                ? Material.TINTED_GLASS
-                                : Material.DEEPSLATE_BRICKS;
-                        w.getBlockAt(x + dx, y + dy, z + dz).setType(mat, false);
-                    }
-                }
-                w.getBlockAt(x + dx, y + 4, z + dz).setType(Material.SMOOTH_STONE, false);
-            }
-        }
-        // Real Iron Door + Stone Buttons on the adjacent brick frame (outside south & inside north)
-        placeIronDoorWithButtons(w, x + 5, y + 1, z + 2, BlockFace.NORTH, 1, 0, BlockFace.SOUTH, BlockFace.NORTH);
-        setLantern(w, x + 5, y + 3, z, true);
-        w.getBlockAt(x + 6, y + 1, z - 1).setType(Material.REDSTONE_LAMP, false);
-
-        placeCrate(w, x + 5, y + 1, z - 1, LootCrateTier.MILITARY);
-        placeCrate(w, x - 3, bottomY + 1, z, LootCrateTier.ELITE);
-    }
-
-    // ==================== 10. CONVOY WRECK (Ambushed Armored Trucks — NEW!) ====================
-    private void buildConvoyWreck(World w, int x, int y, int z) {
-        fillFoundation(w, x - 7, z - 4, x + 7, z + 4, y, Material.GRAVEL);
-        clearBox(w, x - 7, y + 1, z - 4, x + 7, y + 6, z + 4);
-
-        // Cracked asphalt roadbed with center yellow dashed line
-        for (int dx = -7; dx <= 7; dx++) {
-            for (int dz = -3; dz <= 3; dz++) {
-                Material road = (dz == 0 && (dx % 3 != 0)) ? Material.YELLOW_CONCRETE
-                        : (random.nextDouble() < 0.2 ? Material.COBBLESTONE : Material.GRAY_CONCRETE);
-                w.getBlockAt(x + dx, y, z + dz).setType(road, false);
-            }
-        }
-
-        // Roadblock barricade (east end)
-        for (int dz = -3; dz <= 3; dz++) {
-            w.getBlockAt(x + 6, y + 1, z + dz).setType(dz % 2 == 0 ? Material.COBBLESTONE_WALL : Material.OAK_FENCE, false);
-        }
-        w.getBlockAt(x + 6, y + 2, z - 2).setType(Material.COBWEB, false);
-        w.getBlockAt(x + 6, y + 2, z + 2).setType(Material.COBWEB, false);
-
-        // Truck 1 (Lead armored truck, damaged & smoking, x = 0..4, z = -1..1)
-        buildArmoredTruck(w, x + 1, y + 1, z, true);
-        w.getBlockAt(x + 4, y + 2, z).setType(Material.CAMPFIRE, false);
-
-        // Truck 2 (Rear cargo truck, intact loot bed, x = -6..-2, z = -1..1)
-        buildArmoredTruck(w, x - 5, y + 1, z, false);
-
-        // Scattered roadside supply barrels + tiered crates
-        placeCrate(w, x + 5, y + 1, z - 3, LootCrateTier.COMMON);
-        placeCrate(w, x + 1, y + 2, z, LootCrateTier.MEDICAL);
-        placeCrate(w, x - 5, y + 2, z, LootCrateTier.MILITARY);
-    }
-
-    private void buildArmoredTruck(World w, int startX, int y, int z, boolean burning) {
-        // Wheels (blackstone)
-        for (int wx : new int[]{startX, startX + 3}) {
-            w.getBlockAt(wx, y, z - 1).setType(Material.BLACKSTONE, false);
-            w.getBlockAt(wx, y, z + 1).setType(Material.BLACKSTONE, false);
-        }
-        // Chassis & cargo bed
-        for (int dx = 0; dx <= 3; dx++) {
-            for (int dz = -1; dz <= 1; dz++) {
-                w.getBlockAt(startX + dx, y + 1, z + dz).setType(Material.GREEN_TERRACOTTA, false);
-            }
-        }
-        // Front armored cab (at startX + 3)
-        w.getBlockAt(startX + 3, y + 2, z - 1).setType(Material.TINTED_GLASS, false);
-        w.getBlockAt(startX + 3, y + 2, z).setType(Material.TINTED_GLASS, false);
-        w.getBlockAt(startX + 3, y + 2, z + 1).setType(Material.TINTED_GLASS, false);
-        w.getBlockAt(startX + 3, y + 3, z - 1).setType(Material.GREEN_TERRACOTTA, false);
-        w.getBlockAt(startX + 3, y + 3, z).setType(Material.GREEN_TERRACOTTA, false);
-        w.getBlockAt(startX + 3, y + 3, z + 1).setType(Material.GREEN_TERRACOTTA, false);
-        // Headlights
-        w.getBlockAt(startX + 4, y + 1, z - 1).setType(Material.GLOWSTONE, false);
-        w.getBlockAt(startX + 4, y + 1, z + 1).setType(Material.GLOWSTONE, false);
-
-        // Cargo canvas canopy over rear bed (if not burning)
-        if (!burning) {
-            for (int dx = 0; dx <= 2; dx++) {
-                w.getBlockAt(startX + dx, y + 2, z - 1).setType(Material.GREEN_WOOL, false);
-                w.getBlockAt(startX + dx, y + 2, z + 1).setType(Material.GREEN_WOOL, false);
-                w.getBlockAt(startX + dx, y + 3, z - 1).setType(Material.GREEN_WOOL, false);
-                w.getBlockAt(startX + dx, y + 3, z).setType(Material.GREEN_WOOL, false);
-                w.getBlockAt(startX + dx, y + 3, z + 1).setType(Material.GREEN_WOOL, false);
-            }
-        }
-    }
-
     private void registerLootChest(Block chestBlock, LootCrateTier tier) {
         Location loc = chestBlock.getLocation();
         String key = locationKey(loc);
@@ -1432,6 +1511,8 @@ public class StructureService implements Listener {
             container.update();
         }
     }
+
+    // ==================== DISCOVERY, TELEPORT & QUERIES ====================
 
     public void checkStructureDiscovery(Player player, Location to) {
         if (player == null || to == null || to.getWorld() == null || hudService == null) return;
@@ -1455,6 +1536,38 @@ public class StructureService implements Listener {
         String updated = existing.isEmpty() ? entryId : existing + "," + entryId;
         pdc.set(discoveredStructuresKey, PersistentDataType.STRING, updated);
         hudService.onStructureDiscovered(player, type.getDisplayName());
+    }
+
+    public Location getStructureTeleportLocationById(long id) {
+        synchronized (structureInstances) {
+            for (StructureInstance inst : structureInstances) {
+                if (inst.id() == id) {
+                    World w = Bukkit.getWorld(inst.world());
+                    if (w == null) return null;
+                    int y = Math.max(inst.y() + 2, w.getHighestBlockYAt(inst.x(), inst.z()) + 2);
+                    return new Location(w, inst.x() + 0.5, y, inst.z() + 0.5);
+                }
+            }
+        }
+        return null;
+    }
+
+    public Location getStructureTeleportLocation(int oneBasedIndex) {
+        List<SqliteClanRepository.StructureRecord> all = getGeneratedStructureRecords();
+        if (oneBasedIndex < 1 || oneBasedIndex > all.size()) return null;
+        SqliteClanRepository.StructureRecord rec = all.get(oneBasedIndex - 1);
+        World world = Bukkit.getWorld(rec.world());
+        if (world == null) return null;
+        int bx = rec.chunkX() * 16 + 8;
+        int bz = rec.chunkZ() * 16 + 8;
+        int y = world.getHighestBlockYAt(bx, bz) + 2;
+        return new Location(world, bx + 0.5, y, bz + 0.5);
+    }
+
+    public List<StructureInstance> getStructureInstances() {
+        synchronized (structureInstances) {
+            return new ArrayList<>(structureInstances);
+        }
     }
 
     public Map<Location, LootChestState> getTrackedLootChests() {

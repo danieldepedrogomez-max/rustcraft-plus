@@ -61,7 +61,10 @@ public class LandmineService {
     }
 
     public void start() {
-        stop();
+        if (scanTask != null) {
+            scanTask.cancel();
+            scanTask = null;
+        }
         this.scanTask = Bukkit.getScheduler().runTaskTimer(plugin, this::tickMines, 10L, 5L);
     }
 
@@ -84,10 +87,19 @@ public class LandmineService {
             localizationService.sendMessage(placer, "landmine-must-be-in-territory");
             return false;
         }
-        UUID id = UUID.randomUUID();
-        long armedAt = System.currentTimeMillis() + 3000L;
         Location snapped = new Location(blockCenterTop.getWorld(),
                 blockCenterTop.getBlockX() + 0.5, blockCenterTop.getBlockY(), blockCenterTop.getBlockZ() + 0.5);
+        for (PlacedMine existing : activeMines.values()) {
+            Location el = existing.location();
+            if (el.getWorld() != null && el.getWorld().equals(snapped.getWorld())
+                    && el.getBlockX() == snapped.getBlockX()
+                    && el.getBlockY() == snapped.getBlockY()
+                    && el.getBlockZ() == snapped.getBlockZ()) {
+                return false;
+            }
+        }
+        UUID id = UUID.randomUUID();
+        long armedAt = System.currentTimeMillis() + 3000L;
         PlacedMine mine = new PlacedMine(id, snapped, playerClan.getId(), placer.getUniqueId(), armedAt);
         activeMines.put(id, mine);
         if (repository != null) {
@@ -136,20 +148,31 @@ public class LandmineService {
         Collection<? extends Player> online = Bukkit.getOnlinePlayers();
         if (online.isEmpty()) return;
 
-        for (PlacedMine mine : new ArrayList<>(activeMines.values())) {
+        List<Player> candidates = new ArrayList<>(online.size());
+        List<Location> candidateLocs = new ArrayList<>(online.size());
+        for (Player target : online) {
+            if (!target.isOnline() || target.isDead()) continue;
+            if (target.getGameMode() == GameMode.CREATIVE || target.getGameMode() == GameMode.SPECTATOR) continue;
+            candidates.add(target);
+            candidateLocs.add(target.getLocation());
+        }
+        if (candidates.isEmpty()) return;
+
+        for (PlacedMine mine : activeMines.values()) {
             if (now < mine.armedAtMillis()) continue;
             Location loc = mine.location();
-            if (loc.getWorld() == null) continue;
-            if (!loc.getWorld().isChunkLoaded(Math.floorDiv(loc.getBlockX(), 16), Math.floorDiv(loc.getBlockZ(), 16))) {
+            World mineWorld = loc.getWorld();
+            if (mineWorld == null) continue;
+            if (!mineWorld.isChunkLoaded(Math.floorDiv(loc.getBlockX(), 16), Math.floorDiv(loc.getBlockZ(), 16))) {
                 continue;
             }
 
-            for (Player target : online) {
-                if (!target.isOnline() || target.isDead()) continue;
-                if (target.getGameMode() == GameMode.CREATIVE || target.getGameMode() == GameMode.SPECTATOR) continue;
-                if (!target.getWorld().equals(loc.getWorld())) continue;
-                if (target.getLocation().distanceSquared(loc) > 1.75) continue;
+            for (int i = 0; i < candidates.size(); i++) {
+                Location tLoc = candidateLocs.get(i);
+                if (!mineWorld.equals(tLoc.getWorld())) continue;
+                if (tLoc.distanceSquared(loc) > 1.75) continue;
 
+                Player target = candidates.get(i);
                 // Safe for clan allies
                 Clan targetClan = clanService.getClanByPlayer(target.getUniqueId());
                 if (targetClan != null && targetClan.getId().equals(mine.clanId())) continue;

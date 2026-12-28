@@ -66,9 +66,12 @@ public class LockService {
         ContainerLock direct = locks.get(ContainerLock.keyFor(loc.getWorld().getName(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ()));
         if (direct != null) return direct;
 
-        // Handle double chests: check the sibling half as well
         Block b = loc.getBlock();
-        if (b.getState() instanceof Container c) {
+        if (!isLockable(b)) return null;
+
+        Material type = b.getType();
+        // Handle double chests: check the sibling half as well
+        if ((type == Material.CHEST || type == Material.TRAPPED_CHEST) && b.getState() instanceof Container c) {
             InventoryHolder holder = c.getInventory().getHolder();
             if (holder instanceof DoubleChest dc) {
                 if (dc.getLeftSide() instanceof Container left) {
@@ -84,7 +87,7 @@ public class LockService {
             }
         }
         // Handle 2-block tall doors (Bisected): check the sibling UP/DOWN half
-        if (b.getBlockData() instanceof org.bukkit.block.data.Bisected bisected) {
+        if (type.name().endsWith("_DOOR") && b.getBlockData() instanceof org.bukkit.block.data.Bisected bisected) {
             Block other = bisected.getHalf() == org.bukkit.block.data.Bisected.Half.TOP
                     ? b.getRelative(org.bukkit.block.BlockFace.DOWN)
                     : b.getRelative(org.bukkit.block.BlockFace.UP);

@@ -51,6 +51,7 @@ public class PlayerConnectionListener implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onPlayerQuit(PlayerQuitEvent event) {
         Player player = event.getPlayer();
+        clanService.updateMemberActivity(player.getUniqueId(), player.getName());
         clanService.cancelTeleport(player.getUniqueId());
         if (hudService != null) {
             hudService.onPlayerQuit(player);

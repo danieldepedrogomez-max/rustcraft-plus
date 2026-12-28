@@ -79,6 +79,12 @@ public class ClanManagementService {
             localizationService.sendMessage(actor, "no-permission");
             return false;
         }
+        ClanMember actorMember = clan.getMember(actor.getUniqueId());
+        boolean isLeader = actorMember != null && actorMember.getRole() == ClanRole.LEADER;
+        if (!isLeader && !role.hasPermission(perm) && !clan.hasPermission(actor.getUniqueId(), perm)) {
+            localizationService.sendMessage(actor, "no-permission");
+            return false;
+        }
         role.togglePermission(perm);
         repository.saveCustomRole(role);
         return true;
@@ -116,6 +122,15 @@ public class ClanManagementService {
         }
         if (target == null || target.getRole() == ClanRole.LEADER) {
             localizationService.sendMessage(actor, "cannot-kick-role");
+            return false;
+        }
+        ClanMember actorMember = clan.getMember(actor.getUniqueId());
+        boolean isLeader = actorMember != null && actorMember.getRole() == ClanRole.LEADER;
+        if (!isLeader && target.getUniqueId().equals(actor.getUniqueId())) {
+            localizationService.sendMessage(actor, "no-permission");
+            return false;
+        }
+        if (customRoleId != null && clan.getCustomRole(customRoleId) == null) {
             return false;
         }
         target.setCustomRoleId(customRoleId);

@@ -3,6 +3,7 @@ package com.rustcraft.ui.menu;
 import com.rustcraft.domain.model.Clan;
 import com.rustcraft.service.ResupplyService;
 import com.rustcraft.ui.Bars;
+import com.rustcraft.ui.Theme;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -31,8 +32,7 @@ public class ClanMaintenanceMenu extends Menu {
     public Component getTitle() {
         boolean es = manager.isSpanish();
         return manager.getLocalizationService().parse(
-                es ? "<rust><bold>🧱 Mantenimiento · " + clan.getTag() + "</bold></rust>"
-                   : "<rust><bold>🧱 Maintenance · " + clan.getTag() + "</bold></rust>"
+                Theme.clanTitle(clan.getTag(), es ? "Mantenimiento" : "Maintenance")
         );
     }
 
@@ -46,7 +46,7 @@ public class ClanMaintenanceMenu extends Menu {
         boolean es = manager.isSpanish();
         ResupplyService.ResupplyNeedsReport report = manager.getResupplyService().getNeedsReport(clan);
 
-        fillBorder(report.isProtected() ? Material.GRAY_STAINED_GLASS_PANE : Material.RED_STAINED_GLASS_PANE);
+        fillIndustrialFrame(!report.isProtected());
 
         // Top Clock (slot 4)
         String statusLine;
@@ -66,7 +66,7 @@ public class ClanMaintenanceMenu extends Menu {
         double timeRatio = report.isDragonEggProtected() ? 1.0 : (cycleMillis > 0 ? Math.min(1.0, (double) remMillis / cycleMillis) : 0.0);
 
         setItem(MenuLayout.MAINT_CLOCK, ItemBuilder.of(Material.CLOCK)
-                .name(es ? "<warn><bold>⏱ Mantenimiento de la Base</bold></warn>" : "<warn><bold>⏱ Base Maintenance</bold></warn>")
+                .name(es ? "<warn><bold>MANTENIMIENTO DE LA BASE</bold></warn>" : "<warn><bold>BASE MAINTENANCE</bold></warn>")
                 .lore(
                         statusLine,
                         (es ? "<metal>Ciclos cubiertos en barril:</metal> <rad>" : "<metal>Full cycles in barrel:</metal> <rad>")
@@ -119,9 +119,9 @@ public class ClanMaintenanceMenu extends Menu {
                     .build());
         }
 
-        // Border Particles button (slot 48)
+        // Border Particles button (slot 47)
         setItem(MenuLayout.MAINT_BORDER_BTN, ItemBuilder.of(Material.GLOWSTONE_DUST)
-                .name(es ? "<rad><bold>✦ Marcar Frontera</bold></rad>" : "<rad><bold>✦ Show Territory Border</bold></rad>")
+                .name(es ? "<rad><bold>MARCAR FRONTERA</bold></rad>" : "<rad><bold>SHOW BORDER</bold></rad>")
                 .lore(es ? "<metal>Muestra partículas en tu perímetro durante 10s</metal>"
                          : "<metal>Displays border particles for 10 seconds</metal>")
                 .hideAll()
@@ -132,9 +132,8 @@ public class ClanMaintenanceMenu extends Menu {
             }
         });
 
-        setItem(MenuLayout.MAINT_BACK, ItemBuilder.of(Material.ARROW)
-                .name(es ? "<warn>« Volver</warn>" : "<warn>« Back</warn>")
-                .hideAll()
-                .build(), (p, c) -> new ClanMainMenu(manager, p, clan).open());
+        setFooterDock(() -> new ClanMainMenu(manager, viewer, clan).open(),
+                es ? "<warn><bold>« Volver al Clan</bold></warn>" : "<warn><bold>« Back to Clan</bold></warn>",
+                true, true);
     }
 }

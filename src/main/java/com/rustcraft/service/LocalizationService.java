@@ -51,11 +51,14 @@ public class LocalizationService {
         YamlConfiguration config = YamlConfiguration.loadConfiguration(langFile);
 
         YamlConfiguration defaultConfig = null;
-        InputStream defaultStream = plugin.getResource("languages.yml");
-        if (defaultStream != null) {
-            defaultConfig = YamlConfiguration.loadConfiguration(new InputStreamReader(defaultStream, StandardCharsets.UTF_8));
-            config.setDefaults(defaultConfig);
-        }
+        try (InputStream defaultStream = plugin.getResource("languages.yml")) {
+            if (defaultStream != null) {
+                try (InputStreamReader reader = new InputStreamReader(defaultStream, StandardCharsets.UTF_8)) {
+                    defaultConfig = YamlConfiguration.loadConfiguration(reader);
+                    config.setDefaults(defaultConfig);
+                }
+            }
+        } catch (java.io.IOException ignored) {}
 
         String lang = configService.getLanguage().toLowerCase(Locale.ROOT);
         if (!config.contains(lang) && (defaultConfig == null || !defaultConfig.contains(lang))) {

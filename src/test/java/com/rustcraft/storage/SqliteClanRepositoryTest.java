@@ -113,6 +113,28 @@ class SqliteClanRepositoryTest {
             assertThat(structChunks).containsKey("world");
             assertThat(structChunks.get("world")).hasSize(2);
 
+            // Test full structure instance persistence (coords, rotation, bounds, WG region, undo file)
+            var inst = new com.rustcraft.domain.model.StructureInstance(
+                    0L, "world", com.rustcraft.domain.model.StructureCategory.MONUMENT,
+                    "MILITARY_BASE", "v1", 1500, 68, -900, 93, -57, 90,
+                    1460, 60, -940, 1540, 95, -860, "rc_monument_1_military_base", "undo_1.schem", System.currentTimeMillis()
+            );
+            long instId = newRepo.saveStructureInstance(inst).join();
+            assertThat(instId).isPositive();
+            var loadedInsts = newRepo.loadAllStructureInstances().join();
+            assertThat(loadedInsts).hasSize(1);
+            assertThat(loadedInsts.get(0).rotation()).isEqualTo(90);
+            assertThat(loadedInsts.get(0).wgRegion()).isEqualTo("rc_monument_1_military_base");
+            newRepo.saveStructureLootSlots(instId, java.util.List.of(
+                    new SqliteClanRepository.LootSlotRecord(instId, "world", 1501, 69, -899),
+                    new SqliteClanRepository.LootSlotRecord(instId, "world", 1505, 69, -895)
+            )).join();
+            assertThat(newRepo.loadAllStructureLootSlots().join().get(instId)).hasSize(2);
+            newRepo.deleteStructureLootSlots(instId).join();
+            assertThat(newRepo.loadAllStructureLootSlots().join()).doesNotContainKey(instId);
+            newRepo.deleteStructureInstance(instId).join();
+            assertThat(newRepo.loadAllStructureInstances().join()).isEmpty();
+
             // Test bounties, landmines, and dynamic market state persistence across restarts
             UUID bountyTarget = UUID.randomUUID();
             newRepo.saveBounty(bountyTarget, 750.0).join();

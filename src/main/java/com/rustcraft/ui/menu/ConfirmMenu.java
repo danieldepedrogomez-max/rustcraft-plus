@@ -1,5 +1,6 @@
 package com.rustcraft.ui.menu;
 
+import com.rustcraft.ui.Theme;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -9,9 +10,8 @@ import org.bukkit.scheduler.BukkitTask;
 import java.util.List;
 
 /**
- * Reusable 27-slot confirmation modal:
- * Green panes on left (confirm), Red panes on right (cancel), summary item in center.
- * Auto-cancels after 15 seconds to prevent stale confirmations.
+ * Reusable 27-slot confirmation modal aligned with PipirodMC Industrial UI:
+ * Seamless transitions (never closes inventory before running onCancel/onConfirm if they open a menu).
  */
 public class ConfirmMenu extends Menu {
     private final String titleMini;
@@ -42,7 +42,11 @@ public class ConfirmMenu extends Menu {
 
     @Override
     public Component getTitle() {
-        return manager.getLocalizationService().parse(titleMini);
+        boolean es = manager.isSpanish();
+        if (titleMini != null && !titleMini.isBlank()) {
+            return manager.getLocalizationService().parse(Theme.menuTitle(titleMini));
+        }
+        return manager.getLocalizationService().parse(Theme.menuTitle(es ? "Confirmar Acción" : "Confirm Action"));
     }
 
     @Override
@@ -51,7 +55,11 @@ public class ConfirmMenu extends Menu {
         this.autoCancelTask = Bukkit.getScheduler().runTaskLater(manager.getPlugin(), () -> {
             if (!resolved && viewer.isOnline() && viewer.getOpenInventory().getTopInventory().getHolder() == this) {
                 resolved = true;
-                viewer.closeInventory();
+                if (onCancel != null) {
+                    onCancel.run();
+                } else {
+                    viewer.closeInventory();
+                }
                 manager.getLocalizationService().sendMessage(viewer, "gui-prompt-cancelled");
             }
         }, 15 * 20L);
@@ -67,17 +75,19 @@ public class ConfirmMenu extends Menu {
 
     @Override
     public void render() {
-        fillAll(Material.GRAY_STAINED_GLASS_PANE);
+        fillIndustrialFrame(true);
 
         boolean es = manager.isSpanish();
         var confirmItem = ItemBuilder.of(Material.LIME_STAINED_GLASS_PANE)
                 .name(es ? "<rad><bold>✔ CONFIRMAR</bold></rad>" : "<rad><bold>✔ CONFIRM</bold></rad>")
-                .lore(es ? "<metal>Clic para ejecutar la acción</metal>" : "<metal>Click to proceed</metal>")
+                .lore(es ? "<metal>▸ Clic para ejecutar la acción</metal>" : "<metal>▸ Click to proceed</metal>")
+                .hideAll()
                 .build();
 
         var cancelItem = ItemBuilder.of(Material.RED_STAINED_GLASS_PANE)
                 .name(es ? "<blood><bold>✖ CANCELAR</bold></blood>" : "<blood><bold>✖ CANCEL</bold></blood>")
-                .lore(es ? "<metal>Volver sin hacer cambios</metal>" : "<metal>Return without changes</metal>")
+                .lore(es ? "<metal>▸ Volver sin hacer cambios</metal>" : "<metal>▸ Return without changes</metal>")
+                .hideAll()
                 .build();
 
         for (int slot : MenuLayout.CONFIRM_ACCEPT_SLOTS) {
@@ -86,8 +96,14 @@ public class ConfirmMenu extends Menu {
                 resolved = true;
                 onClose();
                 manager.playConfirmSound(p);
-                p.closeInventory();
-                if (onConfirm != null) onConfirm.run();
+                if (onConfirm != null) {
+                    onConfirm.run();
+                    if (p.getOpenInventory().getTopInventory().getHolder() == this) {
+                        p.closeInventory();
+                    }
+                } else {
+                    p.closeInventory();
+                }
             });
         }
 
@@ -96,8 +112,11 @@ public class ConfirmMenu extends Menu {
                 if (resolved) return;
                 resolved = true;
                 onClose();
-                p.closeInventory();
-                if (onCancel != null) onCancel.run();
+                if (onCancel != null) {
+                    onCancel.run();
+                } else {
+                    p.closeInventory();
+                }
             });
         }
 

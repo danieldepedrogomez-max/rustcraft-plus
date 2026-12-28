@@ -3,6 +3,8 @@ package com.rustcraft.ui.menu;
 import com.rustcraft.domain.model.Clan;
 import com.rustcraft.domain.model.ClanPermission;
 import com.rustcraft.domain.model.CustomClanRole;
+import com.rustcraft.ui.CustomModelIds;
+import com.rustcraft.ui.Theme;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -33,15 +35,14 @@ public class ClanRolesMenu extends Menu {
     public Component getTitle() {
         boolean es = manager.isSpanish();
         return manager.getLocalizationService().parse(
-                es ? "<relic><bold>🏷 Roles del Clan · " + clan.getTag() + "</bold></relic>"
-                   : "<relic><bold>🏷 Clan Roles · " + clan.getTag() + "</bold></relic>"
+                Theme.clanTitle(clan.getTag(), es ? "Roles y Permisos" : "Roles & Perms")
         );
     }
 
     @Override
     public void render() {
         boolean es = manager.isSpanish();
-        fillBorder(Material.GRAY_STAINED_GLASS_PANE);
+        fillIndustrialFrame();
 
         boolean canManage = clan.hasPermission(viewer.getUniqueId(), ClanPermission.MANAGE_ROLES);
 
@@ -91,17 +92,17 @@ public class ClanRolesMenu extends Menu {
                 }
                 String safeName = net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().escapeTags(role.getName());
                 setItem(slots[i], ItemBuilder.of(Material.NAME_TAG)
-                        .name("<" + role.getColorHex() + "><bold>🏷 " + safeName + "</bold></" + role.getColorHex() + ">")
+                        .customModelData(CustomModelIds.UI_CLAN_ROLES)
+                        .name("<" + role.getColorHex() + "><bold>" + safeName + "</bold></" + role.getColorHex() + ">")
                         .lore(lore)
                         .hideAll()
                         .build(), canManage ? (p, c) -> new RoleEditMenu(manager, p, clan, role).open() : null);
             }
         }
 
-        setItem(MenuLayout.LIST_BACK, ItemBuilder.of(Material.ARROW)
-                .name(es ? "<warn>« Volver</warn>" : "<warn>« Back</warn>")
-                .hideAll()
-                .build(), (p, c) -> new ClanMainMenu(manager, p, clan).open());
+        setFooterDock(() -> new ClanMainMenu(manager, viewer, clan).open(),
+                es ? "<warn><bold>« Volver al Clan</bold></warn>" : "<warn><bold>« Back to Clan</bold></warn>",
+                true, true);
     }
 
     /**
@@ -126,14 +127,14 @@ public class ClanRolesMenu extends Menu {
         public Component getTitle() {
             String safeRole = net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().escapeTags(role.getName());
             return manager.getLocalizationService().parse(
-                    "<" + role.getColorHex() + "><bold>🏷 " + safeRole + "</bold></" + role.getColorHex() + ">"
+                    Theme.clanTitle(clan.getTag(), "Rol · " + safeRole)
             );
         }
 
         @Override
         public void render() {
             boolean es = manager.isSpanish();
-            fillBorder(Material.GRAY_STAINED_GLASS_PANE);
+            fillIndustrialFrame();
 
             int[] permSlots = {
                     10, 11, 12, 13, 14, 15, 16,
@@ -157,12 +158,12 @@ public class ClanRolesMenu extends Menu {
                 });
             }
 
-            setItem(48, ItemBuilder.of(Material.ORANGE_DYE)
-                    .name("<" + role.getColorHex() + "><bold>🎨 " + (es ? "Cambiar Color" : "Cycle Color") + "</bold></" + role.getColorHex() + ">")
+            setItem(MenuLayout.LIST_AUX_LEFT, ItemBuilder.of(Material.ORANGE_DYE)
+                    .name("<" + role.getColorHex() + "><bold>" + (es ? "CAMBIAR COLOR" : "CYCLE COLOR") + "</bold></" + role.getColorHex() + ">")
                     .lore(
-                            (es ? "<metal>Color actual:</metal> <" : "<metal>Current color:</metal> <")
+                            (es ? "<metal>▪ Color actual:</metal> <" : "<metal>▪ Current color:</metal> <")
                                     + role.getColorHex() + ">" + role.getColorHex() + "</" + role.getColorHex() + ">",
-                            es ? "<rad>▶ Clic para cambiar al siguiente color</rad>" : "<rad>▶ Click to cycle color</rad>"
+                            es ? "<yellow>▸ Clic para cambiar al siguiente color</yellow>" : "<yellow>▸ Click to cycle color</yellow>"
                     )
                     .hideAll()
                     .build(), (p, c) -> {
@@ -173,12 +174,12 @@ public class ClanRolesMenu extends Menu {
             });
 
             String safeRole = net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().escapeTags(role.getName());
-            setItem(52, ItemBuilder.of(Material.TNT)
-                    .name(es ? "<blood><bold>✖ Eliminar Rol</bold></blood>" : "<blood><bold>✖ Delete Role</bold></blood>")
+            setItem(MenuLayout.MEMBERS_REQUESTS, ItemBuilder.of(Material.TNT)
+                    .name(es ? "<blood><bold>ELIMINAR ROL</bold></blood>" : "<blood><bold>DELETE ROLE</bold></blood>")
                     .hideAll()
                     .build(), (p, c) -> manager.openConfirm(
                     p,
-                    es ? "<blood>¿Borrar rol " + safeRole + "?</blood>" : "<blood>Delete role " + safeRole + "?</blood>",
+                    es ? "¿Borrar rol " + safeRole + "?" : "Delete role " + safeRole + "?",
                     Material.TNT,
                     "<blood>" + safeRole + "</blood>",
                     List.of(es ? "<metal>Los miembros con este rol volverán a Miembro base.</metal>"
@@ -190,10 +191,9 @@ public class ClanRolesMenu extends Menu {
                     () -> new RoleEditMenu(manager, p, clan, role).open()
             ));
 
-            setItem(MenuLayout.LIST_BACK, ItemBuilder.of(Material.ARROW)
-                    .name(es ? "<warn>« Volver a Roles</warn>" : "<warn>« Back to Roles</warn>")
-                    .hideAll()
-                    .build(), (p, c) -> new ClanRolesMenu(manager, p, clan).open());
+            setFooterDock(() -> new ClanRolesMenu(manager, viewer, clan).open(),
+                    es ? "<warn><bold>« Volver a Roles</bold></warn>" : "<warn><bold>« Back to Roles</bold></warn>",
+                    true, true);
         }
     }
 }

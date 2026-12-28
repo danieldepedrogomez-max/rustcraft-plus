@@ -15,7 +15,7 @@ class CustomModelIdsTest {
         List<Integer> ids = CustomModelIds.allModelIds();
         Set<Integer> unique = new HashSet<>(ids);
 
-        assertThat(ids).hasSize(34);
+        assertThat(ids).hasSize(50);
         assertThat(unique).as("No overlapping CustomModelData IDs allowed").hasSameSizeAs(ids);
         assertThat(ids).allMatch(id -> id > 0);
     }

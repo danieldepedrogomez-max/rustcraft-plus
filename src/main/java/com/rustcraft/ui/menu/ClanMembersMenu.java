@@ -5,6 +5,7 @@ import com.rustcraft.domain.model.ClanMember;
 import com.rustcraft.domain.model.ClanPermission;
 import com.rustcraft.domain.model.ClanRole;
 import com.rustcraft.domain.model.CustomClanRole;
+import com.rustcraft.ui.Theme;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -40,15 +41,14 @@ public class ClanMembersMenu extends Menu {
                 ? manager.getProgressionService().getEffectiveMaxMembers(clan)
                 : manager.getConfigService().getMaxMembers();
         return manager.getLocalizationService().parse(
-                (es ? "<warn><bold>👥 Miembros · " : "<warn><bold>👥 Members · ")
-                        + clan.getMemberCount() + "/" + maxMembers + "</bold></warn>"
+                Theme.clanTitle(clan.getTag(), (es ? "Miembros " : "Members ") + clan.getMemberCount() + "/" + maxMembers)
         );
     }
 
     @Override
     public void render() {
         boolean es = manager.isSpanish();
-        fillBorder(Material.GRAY_STAINED_GLASS_PANE);
+        fillIndustrialFrame();
 
         ClanMember viewerMember = clan.getMember(viewer.getUniqueId());
         List<ClanMember> sorted = new ArrayList<>(clan.getMembers().values());
@@ -106,10 +106,25 @@ public class ClanMembersMenu extends Menu {
                     .build(), canManage ? (p, click) -> new MemberActionMenu(manager, p, clan, m).open() : null);
         }
 
-        setItem(MenuLayout.LIST_BACK, ItemBuilder.of(Material.ARROW)
-                .name(es ? "<warn>« Volver</warn>" : "<warn>« Back</warn>")
-                .hideAll()
-                .build(), (p, c) -> new ClanMainMenu(manager, p, clan).open());
+        if (clan.hasPermission(viewer.getUniqueId(), ClanPermission.INVITE)) {
+            int reqCount = manager.getClanService().getPendingJoinRequests(clan.getId()).size();
+            setItem(MenuLayout.MEMBERS_REQUESTS, ItemBuilder.of(Material.WRITABLE_BOOK)
+                    .name(es ? "<warn><bold>SOLICITUDES (" + reqCount + ")</bold></warn>"
+                             : "<warn><bold>JOIN REQUESTS (" + reqCount + ")</bold></warn>")
+                    .lore(
+                            es ? "<metal>Acepta o rechaza solicitudes de ingreso.</metal>"
+                               : "<metal>Accept or deny incoming join requests.</metal>",
+                            "",
+                            es ? "<yellow>▸ Clic para revisar</yellow>" : "<yellow>▸ Click to review</yellow>"
+                    )
+                    .glow(reqCount > 0)
+                    .hideAll()
+                    .build(), (p, c) -> new ClanJoinRequestsMenu(manager, p, clan).open());
+        }
+
+        setFooterDock(() -> new ClanMainMenu(manager, viewer, clan).open(),
+                es ? "<warn><bold>« Volver al Clan</bold></warn>" : "<warn><bold>« Back to Clan</bold></warn>",
+                true, true);
     }
 
     private static int roleRank(ClanRole role) {
@@ -142,14 +157,14 @@ public class ClanMembersMenu extends Menu {
         public Component getTitle() {
             boolean es = manager.isSpanish();
             return manager.getLocalizationService().parse(
-                    (es ? "<rust><bold>Gestionar · " : "<rust><bold>Manage · ") + target.getName() + "</bold></rust>"
+                    Theme.menuTitle((es ? "Gestionar · " : "Manage · ") + target.getName())
             );
         }
 
         @Override
         public void render() {
             boolean es = manager.isSpanish();
-            fillBorder(Material.GRAY_STAINED_GLASS_PANE);
+            fillIndustrialFrame();
 
             ClanMember actor = clan.getMember(viewer.getUniqueId());
 
@@ -219,10 +234,9 @@ public class ClanMembersMenu extends Menu {
                 ));
             }
 
-            setItem(MenuLayout.MEMBER_ACTION_BACK, ItemBuilder.of(Material.ARROW)
-                    .name(es ? "<warn>« Volver</warn>" : "<warn>« Back</warn>")
-                    .hideAll()
-                    .build(), (p, c) -> new ClanMembersMenu(manager, p, clan).open());
+            setFooterDock(() -> new ClanMembersMenu(manager, viewer, clan).open(),
+                    es ? "<warn><bold>« Volver a Miembros</bold></warn>" : "<warn><bold>« Back to Members</bold></warn>",
+                    true, true);
         }
     }
 }

@@ -50,6 +50,14 @@ public class ClanService {
 
     // Invitations: targetUuid -> Map<clanId, ClanInvitation>
     private final Map<UUID, Map<UUID, ClanInvitation>> invitations = new ConcurrentHashMap<>();
+    // Join requests: clanId -> Map<applicantUuid, JoinRequest>
+    private final Map<UUID, Map<UUID, JoinRequest>> joinRequests = new ConcurrentHashMap<>();
+
+    public record JoinRequest(UUID clanId, UUID applicantUuid, String applicantName, long createdAt, long expiresAt) {
+        public boolean isExpired(long now) {
+            return now >= expiresAt;
+        }
+    }
 
     // Active Clan Chat Toggles: playerUuid set
     private final Set<UUID> clanChatToggles = ConcurrentHashMap.newKeySet();
@@ -154,6 +162,38 @@ public class ClanService {
             }
         }
 
+        // Also cap expansion against the Overworld Spawn Safe Zone so clans cannot swallow Spawn
+        org.bukkit.World worldObj = Bukkit.getWorld(self.getWorld());
+        if (worldObj != null && worldObj.getEnvironment() == org.bukkit.World.Environment.NORMAL) {
+            Location spawn = worldObj.getSpawnLocation();
+            int spawnSafe = Math.max(32, plugin.getConfig().getInt("protection.spawn-safe-radius", 72));
+            int maxFromSpawn = self.maxRadiusWithoutOverlappingBox(
+                    self.getWorld(),
+                    spawn.getBlockX() - spawnSafe, spawn.getBlockX() + spawnSafe,
+                    spawn.getBlockZ() - spawnSafe, spawn.getBlockZ() + spawnSafe,
+                    10
+            );
+            if (maxFromSpawn < capped) {
+                capped = maxFromSpawn;
+                blockingClan = "Zona Segura del Spawn";
+            }
+        }
+
+        // Also cap expansion against unique Block 2 Monuments (small structures remain wrap-able & protected)
+        if (plugin instanceof com.rustcraft.RustCraftPlugin rcp && rcp.getStructureService() != null) {
+            for (com.rustcraft.domain.model.StructureInstance inst : rcp.getStructureService().getStructureInstances()) {
+                if (inst.category() != com.rustcraft.domain.model.StructureCategory.MONUMENT) continue;
+                int maxFromMon = self.maxRadiusWithoutOverlappingBox(
+                        inst.world(), inst.minX(), inst.maxX(), inst.minZ(), inst.maxZ(), 12
+                );
+                if (maxFromMon < capped) {
+                    capped = maxFromMon;
+                    com.rustcraft.domain.model.StructureType st = com.rustcraft.domain.model.StructureType.parse(inst.type());
+                    blockingClan = (st != null) ? st.getDisplayName() : inst.type();
+                }
+            }
+        }
+
         if (blockingClan != null) {
             return new RadiusCapResult(Math.max(current, capped), blockingClan);
         }
@@ -232,6 +272,28 @@ public class ClanService {
         int initialRadius = configService.getRadiusForLevel(1);
         int minDistance = configService.getMinDistanceBetweenClans();
 
+        // Block creating a clan inside or overlapping the Spawn Safe Zone
+        if (chestLoc.getWorld().getEnvironment() == World.Environment.NORMAL) {
+            int minSpawnDist = Math.max(0, plugin.getConfig().getInt("territory.min-distance-from-spawn", 150));
+            org.bukkit.Location spawn = chestLoc.getWorld().getSpawnLocation();
+            if (!com.rustcraft.domain.service.StructureDistributionValidator.isOutsideSpawnExclusion(
+                    chestLoc.getBlockX(), chestLoc.getBlockZ(),
+                    spawn.getBlockX(), spawn.getBlockZ(), minSpawnDist)) {
+                creator.sendMessage(localizationService.parse(
+                        "<#E85D04><bold>PIPIRODMC</bold></#E85D04> <#64748B>»</#64748B> <#EF4444>No puedes fundar un clan dentro ni cerca de la Zona Segura del Spawn (mínimo <#FACC15>"
+                                + minSpawnDist + " bloques</#FACC15>)."));
+                return false;
+            }
+            if (plugin instanceof com.rustcraft.RustCraftPlugin rcp
+                    && rcp.getStructureService() != null
+                    && (rcp.getStructureService().isInsideMonument(chestLoc, initialRadius + 16)
+                    || rcp.getStructureService().isInsideProtectedStructure(chestLoc, initialRadius + 4))) {
+                creator.sendMessage(localizationService.parse(
+                        "<#E85D04><bold>PIPIRODMC</bold></#E85D04> <#64748B>»</#64748B> <#EF4444>No puedes fundar un clan dentro ni pegado a una Estructura o Monumento protegido."));
+                return false;
+            }
+        }
+
         // Check territory overlap
         String worldName = chestLoc.getWorld().getName();
         int cx = chestLoc.getBlockX();
@@ -244,6 +306,28 @@ public class ClanService {
                 localizationService.sendMessage(creator, "clan-overlap", "{CLAN}", existing.getName());
                 return false;
             }
+        }
+
+        // Economy sink: charge clan creation cost via Vault if configured (> 0)
+        double creationCost = plugin.getConfig().getDouble("economy.clan-creation-cost", 1000.0);
+        if (creationCost > 0.0 && plugin instanceof com.rustcraft.RustCraftPlugin rcp
+                && rcp.getEconomyService() != null && rcp.getEconomyService().getVaultHook() != null
+                && rcp.getEconomyService().getVaultHook().isAvailable()) {
+            var vh = rcp.getEconomyService().getVaultHook();
+            if (!vh.has(creator, creationCost)) {
+                creator.sendMessage(localizationService.parse(
+                        "<#E85D04><bold>PIPIRODMC</bold></#E85D04> <#64748B>»</#64748B> <#EF4444>Necesitas <#FACC15>"
+                                + String.format(java.util.Locale.forLanguageTag("es-ES"), "%,.0f$", creationCost)
+                                + "</#FACC15> de Chatarra para fundar un clan."));
+                return false;
+            }
+            if (!vh.withdraw(creator, creationCost)) {
+                return false;
+            }
+            creator.sendMessage(localizationService.parse(
+                    "<#E85D04><bold>PIPIRODMC</bold></#E85D04> <#64748B>»</#64748B> <#94A3B8>Has pagado <#FACC15>"
+                            + String.format(java.util.Locale.forLanguageTag("es-ES"), "%,.0f$", creationCost)
+                            + "</#FACC15> de Chatarra por fundar el clan."));
         }
 
         UUID clanId = UUID.randomUUID();
@@ -300,6 +384,7 @@ public class ClanService {
             resupplyService.purgeClan(clan.getId());
         }
         invitations.values().forEach(map -> map.remove(clan.getId()));
+        joinRequests.remove(clan.getId());
         if (dynmapHook != null) {
             dynmapHook.removeTerritory(clan);
         }
@@ -670,12 +755,7 @@ public class ClanService {
             localizationService.sendMessage(player, "no-territory-chest");
             return;
         }
-        Location target = new Location(
-                world,
-                territory.getCenterX() + 0.5,
-                territory.getCenterY() + 1.0,
-                territory.getCenterZ() + 0.5
-        );
+        Location target = findSafeLocationAroundChest(world, territory);
         player.teleportAsync(target).thenAccept(success -> {
             if (success && player.isOnline()) {
                 localizationService.sendMessage(player, "tp-success");
@@ -684,6 +764,61 @@ public class ClanService {
                 }
             }
         });
+    }
+
+    /**
+     * Finds a safe standing spot around the 2-block-tall Clan Tool Cupboard instead of
+     * teleporting on top of the barrel inside its upper BARRIER hitbox.
+     */
+    private Location findSafeLocationAroundChest(World world, Territory territory) {
+        int cx = territory.getCenterX();
+        int cy = territory.getCenterY();
+        int cz = territory.getCenterZ();
+
+        int[][] offsets = {
+                // Distance 1 cardinal
+                {1, 0}, {-1, 0}, {0, 1}, {0, -1},
+                // Distance 1 diagonal
+                {1, 1}, {1, -1}, {-1, 1}, {-1, -1},
+                // Distance 2 cardinal & outer ring
+                {2, 0}, {-2, 0}, {0, 2}, {0, -2},
+                {2, 1}, {2, -1}, {-2, 1}, {-2, -1},
+                {1, 2}, {-1, 2}, {1, -2}, {-1, -2}
+        };
+        int[] yOffsets = {0, -1, 1, -2, 2};
+
+        for (int[] off : offsets) {
+            int x = cx + off[0];
+            int z = cz + off[1];
+            for (int dy : yOffsets) {
+                int y = cy + dy;
+                if (y <= world.getMinHeight() || y + 1 >= world.getMaxHeight()) continue;
+                if (isSafeStandingSpot(world, x, y, z)) {
+                    return lookAtChest(new Location(world, x + 0.5, y, z + 0.5), cx, cz);
+                }
+            }
+        }
+
+        // Fallback: 2 blocks above barrel (clear of upper BARRIER hitbox)
+        return new Location(world, cx + 0.5, cy + 2.0, cz + 0.5);
+    }
+
+    private boolean isSafeStandingSpot(World world, int x, int y, int z) {
+        org.bukkit.block.Block ground = world.getBlockAt(x, y - 1, z);
+        org.bukkit.block.Block feet = world.getBlockAt(x, y, z);
+        org.bukkit.block.Block head = world.getBlockAt(x, y + 1, z);
+        return !ground.isPassable() && !ground.isLiquid()
+                && feet.isPassable() && !feet.isLiquid()
+                && head.isPassable() && !head.isLiquid();
+    }
+
+    private Location lookAtChest(Location loc, int chestX, int chestZ) {
+        double dx = (chestX + 0.5) - loc.getX();
+        double dz = (chestZ + 0.5) - loc.getZ();
+        float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+        loc.setYaw(yaw);
+        loc.setPitch(10.0f);
+        return loc;
     }
 
     public void cancelTeleport(UUID playerUuid) {
@@ -784,6 +919,160 @@ public class ClanService {
                 .filter(inv -> !inv.isExpired(now))
                 .sorted(Comparator.comparingLong(ClanInvitation::getCreatedAt).reversed())
                 .toList();
+    }
+
+    public boolean sendJoinRequest(Player applicant, Clan clan) {
+        boolean es = "es".equalsIgnoreCase(configService.getLanguage());
+        if (clan == null) return false;
+        if (getClanByPlayer(applicant.getUniqueId()) != null) {
+            localizationService.sendMessage(applicant, "clan-already-in-clan");
+            return false;
+        }
+        int maxMembers = progressionService != null ? progressionService.getEffectiveMaxMembers(clan) : configService.getMaxMembers();
+        if (clan.getMemberCount() >= maxMembers) {
+            localizationService.sendMessage(applicant, "clan-full", "{MAX}", String.valueOf(maxMembers));
+            return false;
+        }
+        long now = System.currentTimeMillis();
+        Map<UUID, JoinRequest> map = joinRequests.computeIfAbsent(clan.getId(), k -> new ConcurrentHashMap<>());
+        JoinRequest existing = map.get(applicant.getUniqueId());
+        if (existing != null && !existing.isExpired(now)) {
+            localizationService.sendPrefixed(applicant, localizationService.parse(
+                    es ? "<warn>Ya tienes una solicitud pendiente en <white>" + clan.getName() + "</white>.</warn>"
+                       : "<warn>You already have a pending request to <white>" + clan.getName() + "</white>.</warn>"
+            ));
+            return false;
+        }
+
+        // If player already has a pending invite from this clan, accept it directly
+        Map<UUID, ClanInvitation> playerInvites = invitations.get(applicant.getUniqueId());
+        if (playerInvites != null) {
+            ClanInvitation inv = playerInvites.get(clan.getId());
+            if (inv != null && !inv.isExpired(now)) {
+                return acceptInvitation(applicant, clan.getName());
+            }
+        }
+
+        long ttlMs = 7L * 24L * 60L * 60L * 1000L; // 7 days
+        JoinRequest req = new JoinRequest(clan.getId(), applicant.getUniqueId(), applicant.getName(), now, now + ttlMs);
+        map.put(applicant.getUniqueId(), req);
+
+        localizationService.sendPrefixed(applicant, localizationService.parse(
+                es ? "<rad>✔ Solicitud enviada a <white>" + clan.getName() + "</white> [" + clan.getTag() + "].</rad>"
+                   : "<rad>✔ Join request sent to <white>" + clan.getName() + "</white> [" + clan.getTag() + "].</rad>"
+        ));
+        if (hudService != null) {
+            hudService.playSound(applicant, "gui-confirm");
+        }
+
+        for (ClanMember member : clan.getMembers().values()) {
+            if (!clan.hasPermission(member.getUniqueId(), ClanPermission.INVITE)) continue;
+            Player online = Bukkit.getPlayer(member.getUniqueId());
+            if (online != null && online.isOnline()) {
+                localizationService.sendPrefixed(online, localizationService.parse(
+                        es ? "<warn>✉ <white>" + applicant.getName() + "</white> ha solicitado unirse al clan. Ábrelo en <rad>/clan → Miembros → Solicitudes</rad>.</warn>"
+                           : "<warn>✉ <white>" + applicant.getName() + "</white> requested to join your clan. Open <rad>/clan → Members → Requests</rad>.</warn>"
+                ));
+                if (hudService != null) {
+                    hudService.playSound(online, "territory-enter");
+                }
+            }
+        }
+        return true;
+    }
+
+    public boolean hasPendingJoinRequest(UUID clanId, UUID applicantUuid) {
+        Map<UUID, JoinRequest> map = joinRequests.get(clanId);
+        if (map == null) return false;
+        JoinRequest req = map.get(applicantUuid);
+        if (req == null) return false;
+        if (req.isExpired(System.currentTimeMillis())) {
+            map.remove(applicantUuid);
+            return false;
+        }
+        return true;
+    }
+
+    public List<JoinRequest> getPendingJoinRequests(UUID clanId) {
+        Map<UUID, JoinRequest> map = joinRequests.get(clanId);
+        if (map == null || map.isEmpty()) return Collections.emptyList();
+        long now = System.currentTimeMillis();
+        map.entrySet().removeIf(e -> e.getValue().isExpired(now));
+        return map.values().stream()
+                .sorted(Comparator.comparingLong(JoinRequest::createdAt).reversed())
+                .toList();
+    }
+
+    public boolean acceptJoinRequest(Player actor, Clan clan, UUID applicantUuid) {
+        boolean es = "es".equalsIgnoreCase(configService.getLanguage());
+        if (clan == null || !clan.hasPermission(actor.getUniqueId(), ClanPermission.INVITE)) {
+            localizationService.sendMessage(actor, "no-permission");
+            return false;
+        }
+        Map<UUID, JoinRequest> map = joinRequests.get(clan.getId());
+        JoinRequest req = map != null ? map.remove(applicantUuid) : null;
+        if (req == null || req.isExpired(System.currentTimeMillis())) {
+            localizationService.sendPrefixed(actor, localizationService.parse(
+                    es ? "<blood>Esa solicitud ya expiró o fue atendida.</blood>"
+                       : "<blood>That request has expired or was already handled.</blood>"
+            ));
+            return false;
+        }
+        if (getClanByPlayer(applicantUuid) != null) {
+            localizationService.sendPrefixed(actor, localizationService.parse(
+                    es ? "<blood>" + req.applicantName() + " ya pertenece a otro clan.</blood>"
+                       : "<blood>" + req.applicantName() + " is already in another clan.</blood>"
+            ));
+            return false;
+        }
+        int maxMembers = progressionService != null ? progressionService.getEffectiveMaxMembers(clan) : configService.getMaxMembers();
+        if (clan.getMemberCount() >= maxMembers) {
+            localizationService.sendMessage(actor, "clan-full", "{MAX}", String.valueOf(maxMembers));
+            return false;
+        }
+
+        // Remove any other pending requests/invitations for this applicant
+        joinRequests.values().forEach(m -> m.remove(applicantUuid));
+        invitations.remove(applicantUuid);
+
+        long now = System.currentTimeMillis();
+        ClanMember member = new ClanMember(applicantUuid, req.applicantName(), clan.getId(), ClanRole.MEMBER, now, now);
+        clan.addMember(member);
+        playerClanMap.put(applicantUuid, clan.getId());
+        repository.saveMember(member);
+
+        broadcastToClan(clan, "invite-member-joined", "{PLAYER}", req.applicantName());
+        Player onlineApplicant = Bukkit.getPlayer(applicantUuid);
+        if (onlineApplicant != null && onlineApplicant.isOnline()) {
+            localizationService.sendMessage(onlineApplicant, "invite-accepted", "{CLAN}", clan.getName());
+            if (hudService != null) {
+                hudService.playSound(onlineApplicant, "gui-confirm");
+            }
+        }
+        return true;
+    }
+
+    public boolean denyJoinRequest(Player actor, Clan clan, UUID applicantUuid) {
+        boolean es = "es".equalsIgnoreCase(configService.getLanguage());
+        if (clan == null || !clan.hasPermission(actor.getUniqueId(), ClanPermission.INVITE)) {
+            localizationService.sendMessage(actor, "no-permission");
+            return false;
+        }
+        Map<UUID, JoinRequest> map = joinRequests.get(clan.getId());
+        JoinRequest req = map != null ? map.remove(applicantUuid) : null;
+        if (req == null) return false;
+        localizationService.sendPrefixed(actor, localizationService.parse(
+                es ? "<metal>Solicitud de <white>" + req.applicantName() + "</white> rechazada.</metal>"
+                   : "<metal>Denied request from <white>" + req.applicantName() + "</white>.</metal>"
+        ));
+        Player onlineApplicant = Bukkit.getPlayer(applicantUuid);
+        if (onlineApplicant != null && onlineApplicant.isOnline()) {
+            localizationService.sendPrefixed(onlineApplicant, localizationService.parse(
+                    es ? "<blood>Tu solicitud para unirte a <white>" + clan.getName() + "</white> fue rechazada.</blood>"
+                       : "<blood>Your request to join <white>" + clan.getName() + "</white> was denied.</blood>"
+            ));
+        }
+        return true;
     }
 
     public boolean isClanChest(Location loc) {

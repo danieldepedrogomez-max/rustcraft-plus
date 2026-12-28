@@ -723,14 +723,45 @@ public class SpecialItemService implements Listener {
         return true;
     }
 
+    private void clearCooldown(Player player, String itemType) {
+        if (player == null || itemType == null) return;
+        itemCooldowns.remove(player.getUniqueId() + "_" + itemType);
+    }
+
+    private boolean isInSpawnSafeZone(Location loc) {
+        if (loc == null || loc.getWorld() == null) return false;
+        if (plugin instanceof com.rustcraft.RustCraftPlugin rcp
+                && rcp.getStructureService() != null
+                && (rcp.getStructureService().isInsideMonument(loc, 0)
+                || rcp.getStructureService().isInsideProtectedStructure(loc, 0))) {
+            return true;
+        }
+        if (loc.getWorld().getEnvironment() != World.Environment.NORMAL) return false;
+        int safeRadius = Math.max(0, plugin.getConfig().getInt("protection.spawn-safe-radius", 72));
+        if (safeRadius <= 0) return false;
+        Location spawn = loc.getWorld().getSpawnLocation();
+        return !com.rustcraft.domain.service.StructureDistributionValidator.isOutsideSpawnExclusion(
+                loc.getBlockX(), loc.getBlockZ(), spawn.getBlockX(), spawn.getBlockZ(), safeRadius);
+    }
+
+    private void sendSpawnBlocked(Player player) {
+        player.sendMessage(MM.deserialize(
+                "<#E85D04><bold>PIPIRODMC</bold></#E85D04> <#64748B>»</#64748B> <#EF4444>No puedes usar ese objeto dentro de la Zona Segura del Spawn."));
+        if (hudService != null) hudService.playSound(player, "error");
+    }
+
     @EventHandler(priority = EventPriority.NORMAL)
     public void onPlayerUseSpecialItem(PlayerInteractEvent event) {
-        if (event.getHand() != EquipmentSlot.HAND) return;
         ItemStack item = event.getItem();
         if (item == null) return;
 
         String specialId = getSpecialId(item);
         if (specialId == null) return;
+
+        if (event.getHand() != EquipmentSlot.HAND) {
+            event.setCancelled(true);
+            return;
+        }
 
         Player player = event.getPlayer();
         ensureCustomModelData(item, specialId);
@@ -748,6 +779,10 @@ public class SpecialItemService implements Listener {
                 if (!rightClickBlock) return;
                 event.setCancelled(true);
                 Block targetBlock = event.getClickedBlock().getRelative(event.getBlockFace());
+                if (isInSpawnSafeZone(targetBlock.getLocation())) {
+                    sendSpawnBlocked(player);
+                    return;
+                }
                 if (protectionService != null && !protectionService.canPlaceBlock(player, targetBlock, Material.TNT)) return;
                 if (!checkCooldown(player, "C4_EXPLOSIVE", 5)) return;
 
@@ -768,14 +803,28 @@ public class SpecialItemService implements Listener {
                         int fuseDelay = Math.max(1, tnt.getFuseTicks());
                         Bukkit.getScheduler().runTaskLater(plugin, () -> {
                             Location boom = tnt.getLocation();
-                            Clan targetClan = clanService.getClanAtLocation(boom);
-                            if (targetClan != null && (targetClan.isDragonEggProtected()
-                                    || (protectionService != null
-                                        && targetClan.isProtectionActive(System.currentTimeMillis())
-                                        && !protectionService.isAnyClanMemberOnline(targetClan)))) {
-                                return;
+                            if (boom.getWorld() == null) return;
+                            long now = System.currentTimeMillis();
+                            boolean allowOffline = plugin.getConfig().getBoolean("protection.offline-raid-allowed", false);
+                            double rSq = 3.5 * 3.5;
+                            for (ContainerLock lock : new java.util.ArrayList<>(lockService.getAllLocks())) {
+                                if (!lock.world().equals(boom.getWorld().getName())) continue;
+                                double dx = (lock.x() + 0.5) - boom.getX();
+                                double dy = (lock.y() + 0.5) - boom.getY();
+                                double dz = (lock.z() + 0.5) - boom.getZ();
+                                if (dx * dx + dy * dy + dz * dz > rSq) continue;
+                                Location lockLoc = new Location(boom.getWorld(), lock.x(), lock.y(), lock.z());
+                                Clan targetClan = clanService.getClanAtLocation(lockLoc);
+                                if (targetClan != null) {
+                                    if (targetClan.isDragonEggProtected()) continue;
+                                    if (!allowOffline && protectionService != null
+                                            && targetClan.isProtectionActive(now)
+                                            && !protectionService.isAnyClanMemberOnline(targetClan)) {
+                                        continue;
+                                    }
+                                }
+                                lockService.removeLock(lock);
                             }
-                            lockService.removeLocksInRadius(boom, 3.5);
                         }, fuseDelay);
                     }
                     if (localizationService != null) localizationService.sendMessage(player, "special-c4-planted");
@@ -825,10 +874,17 @@ public class SpecialItemService implements Listener {
                 if (!rightClickAny) return;
                 event.setCancelled(true);
                 if (airdropService == null) return;
-                if (!checkCooldown(player, "AIRDROP_FLARE", 120)) return;
-                item.subtract(1);
                 Location targetLoc = rightClickBlock ? event.getClickedBlock().getLocation().add(0.5, 1, 0.5) : player.getLocation();
-                airdropService.callAirdrop(player, targetLoc);
+                if (isInSpawnSafeZone(targetLoc)) {
+                    sendSpawnBlocked(player);
+                    return;
+                }
+                if (!checkCooldown(player, "AIRDROP_FLARE", 120)) return;
+                if (airdropService.callAirdrop(player, targetLoc)) {
+                    item.subtract(1);
+                } else {
+                    clearCooldown(player, "AIRDROP_FLARE");
+                }
             }
             case "LANDMINE" -> {
                 if (!rightClickBlock || landmineService == null) return;
@@ -899,6 +955,10 @@ public class SpecialItemService implements Listener {
             case "CLAN_LOCK" -> {
                 if (!rightClickBlock || lockService == null) return;
                 event.setCancelled(true);
+                if (isInSpawnSafeZone(event.getClickedBlock().getLocation())) {
+                    sendSpawnBlocked(player);
+                    return;
+                }
                 if (lockService.placeLock(player, event.getClickedBlock())) {
                     item.subtract(1);
                 }
@@ -906,6 +966,10 @@ public class SpecialItemService implements Listener {
             case "FLAMETHROWER" -> {
                 if (!rightClickAny) return;
                 event.setCancelled(true);
+                if (isInSpawnSafeZone(player.getLocation())) {
+                    sendSpawnBlocked(player);
+                    return;
+                }
                 if (!checkCooldown(player, "FLAMETHROWER", 12)) return;
                 Location eye = player.getEyeLocation();
                 org.bukkit.util.Vector dir = eye.getDirection().normalize();
@@ -917,12 +981,19 @@ public class SpecialItemService implements Listener {
                 Clan ownClan = clanService.getClanByPlayer(player.getUniqueId());
                 for (org.bukkit.entity.Entity e : player.getNearbyEntities(6.5, 4.0, 6.5)) {
                     if (!(e instanceof org.bukkit.entity.LivingEntity target) || e.equals(player)) continue;
+                    if (isInSpawnSafeZone(target.getLocation())) continue;
+                    if (target instanceof Player tp) {
+                        if (tp.getGameMode() == org.bukkit.GameMode.CREATIVE || tp.getGameMode() == org.bukkit.GameMode.SPECTATOR) continue;
+                        if (ownClan != null && ownClan.isMember(tp.getUniqueId())) continue;
+                    }
                     org.bukkit.util.Vector toTarget = target.getLocation().toVector().subtract(player.getLocation().toVector());
                     if (toTarget.lengthSquared() < 0.01) continue;
                     if (toTarget.normalize().dot(dir) < 0.55) continue;
-                    if (target instanceof Player tp && ownClan != null && ownClan.isMember(tp.getUniqueId())) continue;
-                    target.setFireTicks(80);
+                    double hpBefore = target.getHealth();
                     target.damage(4.0, player);
+                    if (target.isDead() || target.getHealth() < hpBefore) {
+                        target.setFireTicks(Math.max(target.getFireTicks(), 80));
+                    }
                 }
                 player.getWorld().playSound(player.getLocation(), Sound.ITEM_FIRECHARGE_USE, 1.0f, 0.85f);
             }

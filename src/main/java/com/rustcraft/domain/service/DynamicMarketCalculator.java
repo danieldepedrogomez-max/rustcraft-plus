@@ -75,6 +75,37 @@ public class DynamicMarketCalculator {
         return BigDecimal.valueOf(state.baseSellPrice * multiplier).setScale(2, RoundingMode.HALF_UP);
     }
 
+    /**
+     * Integrates buy price unit-by-unit across the batch so large buy+sell round trips
+     * can never exploit price impact to generate infinite money.
+     */
+    public BigDecimal calculateBatchBuyTotal(String material, int amount) {
+        MarketItemState state = itemStates.get(material.toUpperCase());
+        if (state == null || amount <= 0 || state.baseBuyPrice <= 0) return BigDecimal.ZERO;
+        double total = 0.0;
+        int net = state.buys - state.sells;
+        for (int i = 0; i < amount; i++) {
+            double multiplier = Math.clamp(1.0 + ((net + i) / sensitivity), minMultiplier, maxMultiplier);
+            total += state.baseBuyPrice * multiplier;
+        }
+        return BigDecimal.valueOf(total).setScale(2, RoundingMode.HALF_UP);
+    }
+
+    /**
+     * Integrates sell price unit-by-unit across the batch (decreasing net demand per unit).
+     */
+    public BigDecimal calculateBatchSellTotal(String material, int amount) {
+        MarketItemState state = itemStates.get(material.toUpperCase());
+        if (state == null || amount <= 0 || state.baseSellPrice <= 0) return BigDecimal.ZERO;
+        double total = 0.0;
+        int net = state.buys - state.sells;
+        for (int i = 0; i < amount; i++) {
+            double multiplier = Math.clamp(1.0 + ((net - i) / sensitivity), minMultiplier, maxMultiplier);
+            total += state.baseSellPrice * multiplier;
+        }
+        return BigDecimal.valueOf(total).setScale(2, RoundingMode.HALF_UP);
+    }
+
     public void recordBuy(String material, int amount) {
         MarketItemState state = itemStates.get(material.toUpperCase());
         if (state != null && amount > 0) {

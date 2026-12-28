@@ -49,4 +49,22 @@ class EconomyAndSpecialItemsTest {
         // Attempting to duplicate item 1 fails anti-duplication check
         assertThat(trackedItemUuids.add(itemUuid1)).isFalse();
     }
+
+    @Test
+    @DisplayName("Dynamic market batch integration prevents buy+sell infinite money arbitrage")
+    void testDynamicMarketBatchPreventsInfiniteMoneyExploit() {
+        DynamicMarketCalculator market = new DynamicMarketCalculator(0.5, 2.0, 50.0);
+        market.registerItem("DIAMOND", 120.0, 60.0);
+
+        // Push multiplier down to min (0.5)
+        market.recordSell("DIAMOND", 25);
+
+        BigDecimal buyCost = market.calculateBatchBuyTotal("DIAMOND", 64);
+        market.recordBuy("DIAMOND", 64);
+        BigDecimal sellPayout = market.calculateBatchSellTotal("DIAMOND", 64);
+        market.recordSell("DIAMOND", 64);
+
+        // Round-trip buy + sell must strictly lose money (no arbitrage exploit)
+        assertThat(sellPayout).isLessThan(buyCost);
+    }
 }

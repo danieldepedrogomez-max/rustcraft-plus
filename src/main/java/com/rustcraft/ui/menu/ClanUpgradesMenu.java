@@ -4,6 +4,8 @@ import com.rustcraft.domain.model.Clan;
 import com.rustcraft.domain.model.ClanUpgradeType;
 import com.rustcraft.domain.service.ClanLevelCurve;
 import com.rustcraft.ui.Bars;
+import com.rustcraft.ui.CustomModelIds;
+import com.rustcraft.ui.Theme;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -31,21 +33,21 @@ public class ClanUpgradesMenu extends Menu {
     public Component getTitle() {
         boolean es = manager.isSpanish();
         return manager.getLocalizationService().parse(
-                es ? "<warn><bold>🌳 Árbol de Mejoras · " + clan.getPoints() + " ★</bold></warn>"
-                   : "<warn><bold>🌳 Skill Tree · " + clan.getPoints() + " ★</bold></warn>"
+                Theme.clanTitle(clan.getTag(), es ? "Mejoras · " + clan.getPoints() + " ★" : "Upgrades · " + clan.getPoints() + " ★")
         );
     }
 
     @Override
     public void render() {
         boolean es = manager.isSpanish();
-        fillBorder(Material.GRAY_STAINED_GLASS_PANE);
+        fillIndustrialFrame();
 
         // Top summary: Level, XP progress & available Clan Points
         double xpRatio = ClanLevelCurve.progressToNextLevel(clan.getXp());
         long nextXp = ClanLevelCurve.xpRequiredForLevel(Math.min(ClanLevelCurve.MAX_LEVEL, clan.getLevel() + 1));
         setItem(4, ItemBuilder.of(Material.NETHER_STAR)
-                .name((es ? "<warn><bold>★ Puntos de Clan: " : "<warn><bold>★ Clan Points: ") + clan.getPoints() + "</bold></warn>")
+                .customModelData(CustomModelIds.UI_CLAN_UPGRADES)
+                .name((es ? "<warn><bold>PUNTOS DE CLAN: " : "<warn><bold>CLAN POINTS: ") + clan.getPoints() + " ★</bold></warn>")
                 .lore(
                         (es ? "<metal>Nivel:</metal> <warn>" : "<metal>Level:</metal> <warn>") + clan.getLevel() + "/" + ClanLevelCurve.MAX_LEVEL + "</warn>",
                         (es ? "<metal>XP:</metal> <white>" : "<metal>XP:</metal> <white>") + clan.getXp() + "/" + nextXp + "</white>",
@@ -71,10 +73,9 @@ public class ClanUpgradesMenu extends Menu {
         placeNode(15, ClanUpgradeType.CLAN_CAPACITY, Material.PLAYER_HEAD, es);
         placeNode(24, ClanUpgradeType.FAST_TELEPORT, Material.ENDER_PEARL, es);
 
-        setItem(MenuLayout.LIST_BACK, ItemBuilder.of(Material.ARROW)
-                .name(es ? "<warn>« Volver</warn>" : "<warn>« Back</warn>")
-                .hideAll()
-                .build(), (p, c) -> new ClanMainMenu(manager, p, clan).open());
+        setFooterDock(() -> new ClanMainMenu(manager, viewer, clan).open(),
+                es ? "<warn><bold>« Volver al Clan</bold></warn>" : "<warn><bold>« Back to Clan</bold></warn>",
+                true, true);
     }
 
     private void placeNode(int slot, ClanUpgradeType type, Material icon, boolean es) {

@@ -23,6 +23,8 @@ clan:
 territory:
   # Minimum block distance required between two different clan territories
   min-distance-between-clans: 10
+  # Minimum block distance from Overworld spawn required to found a clan
+  min-distance-from-spawn: 150
   # Protection radius (in blocks, square area) based on Clan Level (Lv 1-10)
   radius-per-level:
     1: 20
@@ -38,6 +40,8 @@ territory:
 
 # Raids & Protection Mechanics
 protection:
+  # Radius around Overworld spawn where C4, airdrops, flamethrowers and padlocks are blocked
+  spawn-safe-radius: 72
   # If false, enemy players cannot raid or break blocks unless at least 1 clan member is online
   offline-raid-allowed: false
   # Rust-style rule: unlocked chests/barrels CAN be opened by enemies; hide them or secure them with a Padlock!
@@ -94,12 +98,48 @@ economy:
     IRON_INGOT: 2.0
     COPPER_INGOT: 0.5
 
-# Structure Generation Settings
+# Structure Generation Settings (Paper 26.3 / WorldEdit 7.4.6 .schem engine)
 structures:
-  # Minimum chunk distance between procedural structures
-  min-distance-chunks: 16
-  # Maximum structures generated per 32x32 chunk world region (RAM guard for Raspberry Pi)
-  max-structures-per-region: 10
+  # Enable random Block 1 (small) structure generation on newly loaded chunks
+  random-generation-enabled: true
+  # Protect small structures against breaking, building & explosions (PvP and barrel looting allowed)
+  protect-small-structures: true
+  # Dynamic rotating loot pool for small structures (barrels stay placed, loot spawns randomly in 1-3 per cycle, max MILITARY)
+  small-loot:
+    refill-seconds: 420
+    max-active-crates: 3
+    count-weights:
+      one: 0.45
+      two: 0.40
+      three: 0.15
+    tier-weights:
+      common: 0.68
+      medical: 0.22
+      military: 0.10
+  # Square world border radius (used to keep structures cleanly inside the playable map)
+  world-border-radius: 2500
+  # Minimum block distance from world spawn where no structures can generate
+  spawn-exclusion-radius: 250
+  # Minimum Euclidean block distance between small structures
+  min-distance-blocks: 190
+  # Minimum chunk distance between small structures
+  min-distance-chunks: 11
+  # Minimum edge-to-edge distance from any unique Block 2 monument
+  min-distance-from-monuments: 180
+  # Maximum structures generated per 32x32 chunk world region
+  max-structures-per-region: 14
+  # Terrain validation & organic biome-skirt adaptation settings (allows forests & hills cleanly!)
+  max-slope: 4
+  foundation-max-depth: 10
+  # Sliced monument paste budget (blocks per tick on 2 vCPU)
+  monument-paste-blocks-per-tick: 2500
+  # Radial loot & difficulty scaling by distance from spawn (world radius 2000)
+  loot-distance-scaling:
+    ring-1-radius: 850
+    ring-2-radius: 1400
+    ring-1-multiplier: 1.0
+    ring-2-multiplier: 1.25
+    ring-3-multiplier: 1.50
   # Respawn cooldowns in seconds per crate tier (COMMON / MEDICAL / MILITARY / ELITE)
   common-chest-respawn-seconds: 300
   medical-chest-respawn-seconds: 420
@@ -107,23 +147,21 @@ structures:
   elite-chest-respawn-seconds: 1500
   # Require and consume an Advanced Keycard (key) to unlock military & elite structure crates
   advanced-chest-require-key: true
-  # Spawn probabilities per newly generated chunk (0.0 to 1.0)
+  # Block 1 (Small, <= 20x20, 3 variants each) spawn probabilities per newly generated chunk (0.0 to 1.0)
   chances:
-    watchtower: 0.015
-    bunker: 0.008
-    abandoned_camp: 0.020
-    radtown_outpost: 0.010
-    supply_depot: 0.012
-    crashed_heli: 0.006
-    gas_station: 0.011
-    radar_dome: 0.005
-    missile_silo: 0.004
-    convoy_wreck: 0.009
+    gas_station: 0.018
+    convoy_truck: 0.016
+    crashed_heli: 0.012
+    abandoned_camp: 0.025
+    watchtower: 0.020
+    supply_depot: 0.018
 
 # Visual Interface, HUD & World Effects (Every toggle can be disabled for low-spec hardware)
 ui:
   # Open interactive chest GUI when running /clan without arguments
   gui-enabled: true
+  # Inject unified PipirodMC industrial frame & "Main Menu (/menu)" button into external GUIs (AuctionHouse, SmileyPlayerTrader)
+  external-menu-bridge: true
   # Show live war BossBar to participating clan members
   bossbar-war: true
   # Show ActionBar when crossing clan territory borders

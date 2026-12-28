@@ -292,6 +292,15 @@ public class ResupplyService {
      * asynchronously off the main thread so even a 135-block Lv10 base causes ZERO main-thread lag.
      */
     public void triggerAsyncFootprintScan(Clan clan) {
+        if (clan == null) return;
+        if (!Bukkit.isPrimaryThread()) {
+            if (plugin.isEnabled()) {
+                try {
+                    Bukkit.getScheduler().runTask(plugin, () -> triggerAsyncFootprintScan(clan));
+                } catch (org.bukkit.plugin.IllegalPluginAccessException ignored) {}
+            }
+            return;
+        }
         Territory t = clan.getTerritory();
         if (t == null) return;
         World world = Bukkit.getWorld(t.getWorld());
@@ -359,7 +368,9 @@ public class ResupplyService {
         }).thenAccept(fp -> {
             cachedFootprints.put(clanId, fp);
             if (worldEffectsService != null && plugin.isEnabled()) {
-                Bukkit.getScheduler().runTask(plugin, () -> worldEffectsService.updateHologram(clan));
+                try {
+                    Bukkit.getScheduler().runTask(plugin, () -> worldEffectsService.updateHologram(clan));
+                } catch (org.bukkit.plugin.IllegalPluginAccessException ignored) {}
             }
         });
     }

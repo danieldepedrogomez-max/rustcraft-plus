@@ -5,6 +5,7 @@ import com.rustcraft.domain.model.ClanPermission;
 import com.rustcraft.domain.model.ClanWar;
 import com.rustcraft.service.ResupplyService;
 import com.rustcraft.ui.Bars;
+import com.rustcraft.ui.Theme;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -36,11 +37,11 @@ public class ClanWarMenu extends Menu {
         ClanWar war = manager.getWarService().getActiveWar(clan.getId());
         if (war != null) {
             return manager.getLocalizationService().parse(
-                    es ? "<blood><bold>⚔ Guerra Activa</bold></blood>" : "<blood><bold>⚔ Active War</bold></blood>"
+                    Theme.clanTitle(clan.getTag(), es ? "Guerra Activa" : "Active War")
             );
         }
         return manager.getLocalizationService().parse(
-                es ? "<blood><bold>⚔ Declarar Guerra</bold></blood>" : "<blood><bold>⚔ Declare War</bold></blood>"
+                Theme.clanTitle(clan.getTag(), es ? "Declarar Guerra" : "Declare War")
         );
     }
 
@@ -60,14 +61,13 @@ public class ClanWarMenu extends Menu {
             renderRivalList(es);
         }
 
-        setItem(MenuLayout.LIST_BACK, ItemBuilder.of(Material.ARROW)
-                .name(es ? "<warn>« Volver</warn>" : "<warn>« Back</warn>")
-                .hideAll()
-                .build(), (p, c) -> new ClanMainMenu(manager, p, clan).open());
+        setFooterDock(() -> new ClanMainMenu(manager, viewer, clan).open(),
+                es ? "<warn><bold>« Volver al Clan</bold></warn>" : "<warn><bold>« Back to Clan</bold></warn>",
+                true, true);
     }
 
     private void renderActiveWar(ClanWar war, boolean es) {
-        fillBorder(Material.RED_STAINED_GLASS_PANE);
+        fillIndustrialFrame(true);
 
         Clan attacker = manager.getClanService().getClanById(war.getAttackerClanId());
         Clan defender = manager.getClanService().getClanById(war.getDefenderClanId());
@@ -114,7 +114,7 @@ public class ClanWarMenu extends Menu {
     }
 
     private void renderRivalList(boolean es) {
-        fillBorder(Material.GRAY_STAINED_GLASS_PANE);
+        fillIndustrialFrame();
 
         boolean canDeclareWar = clan.hasPermission(viewer.getUniqueId(), ClanPermission.DECLARE_WAR);
         int maxDiff = manager.getConfigService().getWarMinMembersDifference();

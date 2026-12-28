@@ -58,17 +58,21 @@ dependencies {
     testImplementation("org.mockito:mockito-junit-jupiter:5.14.2")
 }
 
-val jdk24Home = file("C:/Program Files/Java/jdk-24")
+val localJdk24 = file("C:/Program Files/Java/jdk-24")
 
 tasks.withType<JavaCompile>().configureEach {
-    options.isFork = true
-    options.forkOptions.javaHome = jdk24Home
+    if (localJdk24.isDirectory) {
+        options.isFork = true
+        options.forkOptions.javaHome = localJdk24
+    }
     options.encoding = "UTF-8"
     options.release.set(21)
 }
 
 tasks.test {
-    executable = file("C:/Program Files/Java/jdk-24/bin/java.exe").absolutePath
+    if (localJdk24.isDirectory) {
+        executable = file("C:/Program Files/Java/jdk-24/bin/java.exe").absolutePath
+    }
     useJUnitPlatform()
     testLogging {
         events("passed", "skipped", "failed")

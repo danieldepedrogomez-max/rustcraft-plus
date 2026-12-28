@@ -53,6 +53,25 @@ public final class CustomModelIds {
     public static final int LOOT_CRATE_MEDICAL   = 2009;
     public static final int LOOT_CRATE_ELITE     = 2010;
 
+    // Unified Industrial UI Icons (dispatched on semantic vanilla materials for 100% Bedrock fallback)
+    public static final int UI_NAV_BACK          = 9131; // Material.ARROW
+    public static final int UI_NAV_HOME          = 9132; // Material.OAK_DOOR
+    public static final int UI_NAV_CLOSE         = 9133; // Material.BARRIER
+    public static final int UI_NAV_PREV          = 9134; // Material.SPECTRAL_ARROW
+    public static final int UI_NAV_NEXT          = 9135; // Material.SPECTRAL_ARROW
+    public static final int UI_NAV_REFRESH       = 9136; // Material.NETHER_STAR
+
+    public static final int UI_CLAN_INFO         = 9141; // Material.WRITABLE_BOOK
+    public static final int UI_CLAN_ROLES        = 9142; // Material.NAME_TAG
+    public static final int UI_CLAN_UPKEEP       = 9143; // Material.BARREL
+    public static final int UI_CLAN_TREASURY     = 9144; // Material.GOLD_INGOT
+    public static final int UI_CLAN_MARKET       = 9145; // Material.EMERALD
+    public static final int UI_CLAN_UPGRADES     = 9146; // Material.NETHER_STAR
+    public static final int UI_CLAN_WAR          = 9147; // Material.NETHERITE_SWORD
+    public static final int UI_CLAN_TASKS        = 9148; // Material.BOOK
+    public static final int UI_CLAN_BOARD        = 9149; // Material.OAK_SIGN
+    public static final int UI_CLAN_SETTINGS     = 9150; // Material.COMPARATOR
+
     // Custom bitmap font icons (assets/rustcraft/font/icons.json)
     public static final String FONT_KEY    = "rustcraft:icons";
     public static final String ICON_RAD    = "\uE001";
@@ -79,7 +98,10 @@ public final class CustomModelIds {
                 SCRAP_HELMET, SCRAP_CHESTPLATE, SCRAP_LEGGINGS, SCRAP_BOOTS,
                 CLAN_CHEST_PROTECTED, CLAN_CHEST_EXPIRED, CLAN_CHEST_DRAGON,
                 LOOT_CRATE_MILITARY, LOOT_CRATE_COMMON, C4_PLANTED, PADLOCK_3D, LANDMINE_3D,
-                LOOT_CRATE_MEDICAL, LOOT_CRATE_ELITE
+                LOOT_CRATE_MEDICAL, LOOT_CRATE_ELITE,
+                UI_NAV_BACK, UI_NAV_HOME, UI_NAV_CLOSE, UI_NAV_PREV, UI_NAV_NEXT, UI_NAV_REFRESH,
+                UI_CLAN_INFO, UI_CLAN_ROLES, UI_CLAN_UPKEEP, UI_CLAN_TREASURY, UI_CLAN_MARKET,
+                UI_CLAN_UPGRADES, UI_CLAN_WAR, UI_CLAN_TASKS, UI_CLAN_BOARD, UI_CLAN_SETTINGS
         );
     }
 

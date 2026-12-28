@@ -135,7 +135,7 @@ public class DatabaseManager {
                 );
             """);
 
-            // Generated structures tracking table (survives restarts)
+            // Generated structures tracking table (legacy chunk-level table kept for compatibility)
             stmt.execute("""
                 CREATE TABLE IF NOT EXISTS rc_structures (
                     world VARCHAR(64) NOT NULL,
@@ -145,6 +145,46 @@ public class DatabaseManager {
                     PRIMARY KEY (world, chunk_x, chunk_z)
                 );
             """);
+
+            // Full structure instances table (exact coords, variants, rotation, bounds, WG region & undo snapshot)
+            stmt.execute("""
+                CREATE TABLE IF NOT EXISTS rc_structure_instances (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    world VARCHAR(64) NOT NULL,
+                    category VARCHAR(16) NOT NULL,
+                    type VARCHAR(32) NOT NULL,
+                    variant VARCHAR(32) NOT NULL DEFAULT 'default',
+                    x INT NOT NULL,
+                    y INT NOT NULL,
+                    z INT NOT NULL,
+                    chunk_x INT NOT NULL,
+                    chunk_z INT NOT NULL,
+                    rotation INT NOT NULL DEFAULT 0,
+                    min_x INT NOT NULL,
+                    min_y INT NOT NULL,
+                    min_z INT NOT NULL,
+                    max_x INT NOT NULL,
+                    max_y INT NOT NULL,
+                    max_z INT NOT NULL,
+                    wg_region VARCHAR(64),
+                    undo_file VARCHAR(128),
+                    created_at BIGINT NOT NULL
+                );
+            """);
+            stmt.execute("CREATE INDEX IF NOT EXISTS idx_struct_inst_world ON rc_structure_instances(world);");
+
+            // Loot barrel candidate slots per structure instance (for random rotating refills on small structures)
+            stmt.execute("""
+                CREATE TABLE IF NOT EXISTS rc_structure_loot_slots (
+                    structure_id INTEGER NOT NULL,
+                    world VARCHAR(64) NOT NULL,
+                    x INT NOT NULL,
+                    y INT NOT NULL,
+                    z INT NOT NULL,
+                    PRIMARY KEY (world, x, y, z)
+                );
+            """);
+            stmt.execute("CREATE INDEX IF NOT EXISTS idx_loot_slots_struct ON rc_structure_loot_slots(structure_id);");
 
             // Safe idempotent column migrations for pre-0.9.0 databases
             ensureColumn(conn, "rc_clans", "xp", "BIGINT NOT NULL DEFAULT 0");
@@ -316,6 +356,14 @@ public class DatabaseManager {
     }
 
     public <T> CompletableFuture<T> supplyAsync(Supplier<T> supplier) {
+        if (asyncExecutor.isShutdown()) {
+            try {
+                return CompletableFuture.completedFuture(supplier.get());
+            } catch (Exception ex) {
+                logger.log(Level.SEVERE, "Synchronous fallback database read/write error", ex);
+                return CompletableFuture.completedFuture(null);
+            }
+        }
         return CompletableFuture.supplyAsync(supplier, asyncExecutor)
                 .exceptionally(ex -> {
                     logger.log(Level.SEVERE, "Asynchronous database read/write error", ex);

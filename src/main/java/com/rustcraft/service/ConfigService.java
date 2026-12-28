@@ -50,6 +50,7 @@ public class ConfigService {
 
     // UI settings
     private boolean uiGuiEnabled;
+    private boolean uiExternalMenuBridge;
     private boolean uiBossbarWar;
     private boolean uiActionbarTerritory;
     private boolean uiTitles;
@@ -141,6 +142,7 @@ public class ConfigService {
 
         // UI configuration
         this.uiGuiEnabled = config.getBoolean("ui.gui-enabled", true);
+        this.uiExternalMenuBridge = config.getBoolean("ui.external-menu-bridge", true);
         this.uiBossbarWar = config.getBoolean("ui.bossbar-war", true);
         this.uiActionbarTerritory = config.getBoolean("ui.actionbar-territory", true);
         this.uiTitles = config.getBoolean("ui.titles", true);
@@ -265,6 +267,7 @@ public class ConfigService {
     public String getChatFormatClan() { return chatFormatClan; }
 
     public boolean isUiGuiEnabled() { return uiGuiEnabled; }
+    public boolean isUiExternalMenuBridge() { return uiExternalMenuBridge; }
     public boolean isUiBossbarWar() { return uiBossbarWar; }
     public boolean isUiActionbarTerritory() { return uiActionbarTerritory; }
     public boolean isUiTitles() { return uiTitles; }

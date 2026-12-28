@@ -18,6 +18,8 @@ import com.rustcraft.ui.ResourcePackService;
 import com.rustcraft.ui.Theme;
 import com.rustcraft.ui.WorldEffectsService;
 import com.rustcraft.ui.menu.ClanBoardMenu;
+import com.rustcraft.ui.menu.ClanDirectoryMenu;
+import com.rustcraft.ui.menu.ClanJoinRequestsMenu;
 import com.rustcraft.ui.menu.ClanRolesMenu;
 import com.rustcraft.ui.menu.ClanShopMenu;
 import com.rustcraft.ui.menu.ClanTasksMenu;
@@ -142,6 +144,17 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
         switch (sub) {
             case "menu", "gui" -> {
                 if (menuManager != null) menuManager.openClanHome(player);
+            }
+            case "list", "browse", "clanes", "directory" -> {
+                if (menuManager != null) new ClanDirectoryMenu(menuManager, player, 0).open();
+            }
+            case "requests", "solicitudes" -> {
+                Clan c = clanService.getClanByPlayer(player.getUniqueId());
+                if (c == null) {
+                    localizationService.sendMessage(player, "clan-not-in-clan");
+                } else if (menuManager != null) {
+                    new ClanJoinRequestsMenu(menuManager, player, c).open();
+                }
             }
             case "help", "?" -> handleHelp(player, args);
             case "border" -> handleBorder(player);
@@ -506,6 +519,10 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
         }
         try {
             double amount = Double.parseDouble(args[1].replace(",", "."));
+            if (!Double.isFinite(amount) || amount <= 0.0) {
+                localizationService.sendMessage(player, "invalid-number");
+                return;
+            }
             economyService.depositToClan(player, amount);
         } catch (NumberFormatException e) {
             localizationService.sendMessage(player, "invalid-number");
@@ -523,6 +540,10 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
         }
         try {
             double amount = Double.parseDouble(args[1].replace(",", "."));
+            if (!Double.isFinite(amount) || amount <= 0.0) {
+                localizationService.sendMessage(player, "invalid-number");
+                return;
+            }
             economyService.withdrawFromClan(player, amount);
         } catch (NumberFormatException e) {
             localizationService.sendMessage(player, "invalid-number");
@@ -545,6 +566,10 @@ public class ClanCommand implements CommandExecutor, TabCompleter {
         }
         try {
             double amount = Double.parseDouble(args[2].replace(",", "."));
+            if (!Double.isFinite(amount) || amount <= 0.0) {
+                localizationService.sendMessage(player, "invalid-number");
+                return;
+            }
             economyService.addBounty(player, target, amount);
         } catch (NumberFormatException e) {
             localizationService.sendMessage(player, "invalid-number");

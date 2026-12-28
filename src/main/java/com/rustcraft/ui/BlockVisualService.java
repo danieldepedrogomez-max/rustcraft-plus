@@ -451,7 +451,10 @@ public class BlockVisualService implements Listener {
         for (int[] off : offsets) {
             int y = by + off[1];
             if (y < world.getMinHeight() || y >= world.getMaxHeight()) continue;
-            Block neighbor = world.getBlockAt(bx + off[0], y, bz + off[2]);
+            int nx = bx + off[0];
+            int nz = bz + off[2];
+            if (!world.isChunkLoaded(nx >> 4, nz >> 4)) continue;
+            Block neighbor = world.getBlockAt(nx, y, nz);
             if (!neighbor.getType().isOccluding()) {
                 maxBlock = Math.max(maxBlock, neighbor.getLightFromBlocks());
                 maxSky = Math.max(maxSky, neighbor.getLightFromSky());
@@ -461,7 +464,7 @@ public class BlockVisualService implements Listener {
     }
 
     private void syncDisplayVisibility(ItemDisplay display) {
-        if (display == null || !display.isValid()) return;
+        if (display == null || !display.isValid() || resourcePackService == null) return;
         for (Player p : Bukkit.getOnlinePlayers()) {
             if (resourcePackService.useCustomBlockModels(p.getUniqueId())) {
                 p.showEntity(plugin, display);

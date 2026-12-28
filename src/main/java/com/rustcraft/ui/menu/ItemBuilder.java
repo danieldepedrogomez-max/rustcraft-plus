@@ -1,6 +1,9 @@
 package com.rustcraft.ui.menu;
 
+import com.destroystokyo.paper.profile.PlayerProfile;
+import com.destroystokyo.paper.profile.ProfileProperty;
 import com.rustcraft.ui.BlockVisualService;
+import com.rustcraft.ui.CustomModelIds;
 import com.rustcraft.ui.Theme;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextDecoration;
@@ -14,13 +17,15 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.SkullMeta;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
 /**
  * Fluent builder for GUI and special ItemStacks using Adventure MiniMessage
- * with automatic non-italic styling and Rust palette support.
+ * with automatic non-italic styling, PipirodMC industrial palette, zHead Base64 skulls,
+ * and standardized navigation button factories.
  */
 public final class ItemBuilder {
     private static final MiniMessage MM = MiniMessage.miniMessage();
@@ -44,7 +49,11 @@ public final class ItemBuilder {
     }
 
     public static ItemBuilder pane(Material material) {
-        return of(material).name("<gray> </gray>").hideAll();
+        return of(material).name("<gray> </gray>").hideAll().hideTooltip();
+    }
+
+    public static ItemBuilder ironBar() {
+        return of(Material.IRON_BARS).name("<gray> </gray>").hideAll().hideTooltip();
     }
 
     public static ItemBuilder clanBanner(String tag) {
@@ -62,6 +71,70 @@ public final class ItemBuilder {
             }
         }
         return builder;
+    }
+
+    /**
+     * Creates a custom textured skull from a Minecraft-Heads / zHead Base64 value.
+     * Renders identically on Java (1.10-26.4) and Bedrock (Geyser) with zero network lookups.
+     */
+    public static ItemBuilder baseHead(String base64Texture) {
+        ItemBuilder builder = of(Material.PLAYER_HEAD);
+        if (base64Texture != null && !base64Texture.isBlank() && builder.meta instanceof SkullMeta skullMeta) {
+            UUID deterministicId = UUID.nameUUIDFromBytes(base64Texture.getBytes(StandardCharsets.UTF_8));
+            PlayerProfile profile = Bukkit.createProfile(deterministicId, "zhead");
+            profile.setProperty(new ProfileProperty("textures", base64Texture));
+            skullMeta.setPlayerProfile(profile);
+        }
+        return builder;
+    }
+
+    // === Standardized PipirodMC Navigation Controls ===
+
+    public static ItemBuilder navBack(boolean es, String label) {
+        String title = (label != null && !label.isBlank())
+                ? label
+                : (es ? "<warn><bold>« Volver</bold></warn>" : "<warn><bold>« Back</bold></warn>");
+        return of(Material.ARROW)
+                .customModelData(CustomModelIds.UI_NAV_BACK)
+                .name(title)
+                .lore(
+                        es ? "<dark_gray>▪ Navegación</dark_gray>" : "<dark_gray>▪ Navigation</dark_gray>",
+                        es ? "<yellow>▸ Clic para regresar al panel anterior</yellow>" : "<yellow>▸ Click to return to previous menu</yellow>"
+                )
+                .hideAll();
+    }
+
+    public static ItemBuilder navHome(boolean es) {
+        return of(Material.OAK_DOOR)
+                .customModelData(CustomModelIds.UI_NAV_HOME)
+                .name(es ? "<rust><bold>Menú Principal</bold></rust>" : "<rust><bold>Main Menu</bold></rust>")
+                .lore(
+                        es ? "<dark_gray>▪ Hub PipirodMC</dark_gray>" : "<dark_gray>▪ PipirodMC Hub</dark_gray>",
+                        es ? "<yellow>▸ Clic para volver a /menu</yellow>" : "<yellow>▸ Click to return to /menu</yellow>"
+                )
+                .hideAll();
+    }
+
+    public static ItemBuilder navClose(boolean es) {
+        return of(Material.BARRIER)
+                .customModelData(CustomModelIds.UI_NAV_CLOSE)
+                .name(es ? "<blood><bold>Cerrar</bold></blood>" : "<blood><bold>Close</bold></blood>")
+                .lore(es ? "<dark_gray>▸ Clic para salir del inventario</dark_gray>" : "<dark_gray>▸ Click to close inventory</dark_gray>")
+                .hideAll();
+    }
+
+    public static ItemBuilder navPrev(boolean es) {
+        return of(Material.SPECTRAL_ARROW)
+                .customModelData(CustomModelIds.UI_NAV_PREV)
+                .name(es ? "<warn><bold>« Página anterior</bold></warn>" : "<warn><bold>« Previous page</bold></warn>")
+                .hideAll();
+    }
+
+    public static ItemBuilder navNext(boolean es) {
+        return of(Material.SPECTRAL_ARROW)
+                .customModelData(CustomModelIds.UI_NAV_NEXT)
+                .name(es ? "<warn><bold>Siguiente página »</bold></warn>" : "<warn><bold>Next page »</bold></warn>")
+                .hideAll();
     }
 
     public ItemBuilder amount(int amount) {
@@ -116,6 +189,13 @@ public final class ItemBuilder {
     public ItemBuilder glow(boolean enabled) {
         if (meta != null && enabled) {
             meta.setEnchantmentGlintOverride(true);
+        }
+        return this;
+    }
+
+    public ItemBuilder hideTooltip() {
+        if (meta != null) {
+            meta.setHideTooltip(true);
         }
         return this;
     }

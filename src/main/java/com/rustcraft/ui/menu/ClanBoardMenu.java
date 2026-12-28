@@ -4,6 +4,7 @@ import com.rustcraft.domain.model.Clan;
 import com.rustcraft.domain.model.ClanAnnouncement;
 import com.rustcraft.domain.model.ClanPermission;
 import com.rustcraft.domain.model.ClanRule;
+import com.rustcraft.ui.Theme;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -31,18 +32,17 @@ public class ClanBoardMenu extends Menu {
     public Component getTitle() {
         boolean es = manager.isSpanish();
         return manager.getLocalizationService().parse(
-                es ? "<rust><bold>📢 Anuncios y Reglas · " + clan.getTag() + "</bold></rust>"
-                   : "<rust><bold>📢 Announcements & Rules · " + clan.getTag() + "</bold></rust>"
+                Theme.clanTitle(clan.getTag(), es ? "Anuncios y Reglas" : "Board & Rules")
         );
     }
 
     @Override
     public void render() {
         boolean es = manager.isSpanish();
-        fillBorder(Material.GRAY_STAINED_GLASS_PANE);
+        fillIndustrialFrame();
         // Vertical center divider
         for (int s : new int[]{13, 22, 31, 40}) {
-            setItem(s, ItemBuilder.pane(Material.ORANGE_STAINED_GLASS_PANE).build());
+            setItem(s, ItemBuilder.pane(Material.GRAY_STAINED_GLASS_PANE).build());
         }
 
         boolean canPost = clan.hasPermission(viewer.getUniqueId(), ClanPermission.MANAGE_ANNOUNCEMENTS);
@@ -124,10 +124,9 @@ public class ClanBoardMenu extends Menu {
             } : null);
         }
 
-        setItem(MenuLayout.LIST_BACK, ItemBuilder.of(Material.ARROW)
-                .name(es ? "<warn>« Volver</warn>" : "<warn>« Back</warn>")
-                .hideAll()
-                .build(), (p, c) -> new ClanMainMenu(manager, p, clan).open());
+        setFooterDock(() -> new ClanMainMenu(manager, viewer, clan).open(),
+                es ? "<warn><bold>« Volver al Clan</bold></warn>" : "<warn><bold>« Back to Clan</bold></warn>",
+                true, true);
     }
 
     private void promptAnnouncement(Player player) {

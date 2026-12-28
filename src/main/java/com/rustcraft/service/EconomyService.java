@@ -72,6 +72,10 @@ public class EconomyService {
                 + (marketState != null ? marketState.size() : 0) + " dynamic market entries.");
     }
 
+    public VaultHook getVaultHook() {
+        return vaultHook;
+    }
+
     public void reloadShopConfig() {
         double minMult = plugin.getConfig().getDouble("shop.market.min-multiplier", 0.5);
         double maxMult = plugin.getConfig().getDouble("shop.market.max-multiplier", 2.0);
@@ -327,9 +331,9 @@ public class EconomyService {
             localizationService.sendMessage(player, "economy-vault-required");
             return false;
         }
-        double unitPrice = marketCalculator.getCurrentBuyPrice(material.name()).doubleValue();
-        if (unitPrice <= 0) return false;
-        double total = unitPrice * amount;
+        if (amount <= 0) return false;
+        double total = marketCalculator.calculateBatchBuyTotal(material.name(), amount).doubleValue();
+        if (total <= 0) return false;
         if (!vaultHook.has(player, total) || !vaultHook.withdraw(player, total)) {
             localizationService.sendMessage(player, "economy-insufficient-funds");
             return false;
@@ -359,12 +363,14 @@ public class EconomyService {
             localizationService.sendMessage(player, "economy-vault-required");
             return false;
         }
-        double unitPrice = marketCalculator.getCurrentSellPrice(material.name()).doubleValue();
-        if (unitPrice <= 0) return false;
+        if (maxAmount <= 0) return false;
+        if (marketCalculator.getCurrentSellPrice(material.name()).doubleValue() <= 0) return false;
 
+        ItemStack[] storage = player.getInventory().getStorageContents();
         int found = 0;
-        for (ItemStack is : player.getInventory().getContents()) {
-            if (is != null && is.getType() == material && (specialItemService == null || !specialItemService.isSpecialItem(is))) {
+        for (ItemStack is : storage) {
+            if (is != null && is.getType() == material && !is.hasItemMeta()
+                    && (specialItemService == null || !specialItemService.isSpecialItem(is))) {
                 found += is.getAmount();
             }
         }
@@ -374,26 +380,33 @@ public class EconomyService {
             return false;
         }
 
+        double total = marketCalculator.calculateBatchSellTotal(material.name(), toSell).doubleValue();
+        if (total <= 0) return false;
+
         int rem = toSell;
-        ItemStack[] contents = player.getInventory().getContents();
-        for (int i = 0; i < contents.length && rem > 0; i++) {
-            ItemStack is = contents[i];
-            if (is != null && is.getType() == material && (specialItemService == null || !specialItemService.isSpecialItem(is))) {
+        for (int i = 0; i < storage.length && rem > 0; i++) {
+            ItemStack is = storage[i];
+            if (is != null && is.getType() == material && !is.hasItemMeta()
+                    && (specialItemService == null || !specialItemService.isSpecialItem(is))) {
                 int amt = is.getAmount();
                 if (amt <= rem) {
                     rem -= amt;
-                    player.getInventory().setItem(i, null);
+                    storage[i] = null;
                 } else {
                     is.setAmount(amt - rem);
+                    storage[i] = is;
                     rem = 0;
                 }
             }
         }
+        player.getInventory().setStorageContents(storage);
 
-        double total = unitPrice * toSell;
         if (!vaultHook.deposit(player, total)) {
-            // Refund items if Vault deposit failed
-            player.getInventory().addItem(new ItemStack(material, toSell));
+            // Refund items if Vault deposit failed (dropping overflow safely)
+            Map<Integer, ItemStack> refundOverflow = player.getInventory().addItem(new ItemStack(material, toSell));
+            for (ItemStack extra : refundOverflow.values()) {
+                player.getWorld().dropItemNaturally(player.getLocation(), extra);
+            }
             localizationService.sendMessage(player, "economy-vault-required");
             return false;
         }
@@ -509,14 +522,13 @@ public class EconomyService {
         if (killerClan != null && victimClan != null && killerClan.getId().equals(victimClan.getId())) {
             return;
         }
+        if (!isVaultAvailable()) return;
         Double bounty = bounties.remove(victim.getUniqueId());
         if (bounty != null && bounty > 0) {
             if (repository != null) {
                 repository.deleteBounty(victim.getUniqueId());
             }
-            if (isVaultAvailable()) {
-                vaultHook.deposit(killer, bounty);
-            }
+            vaultHook.deposit(killer, bounty);
             String formattedBounty = localizationService.formatMoney(bounty);
             for (Player p : Bukkit.getOnlinePlayers()) {
                 localizationService.sendMessage(p, "economy-bounty-claimed",

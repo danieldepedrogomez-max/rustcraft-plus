@@ -210,8 +210,11 @@ public class HudService implements Listener {
     // ==================== WAR BOSSBARS ====================
 
     public void refreshWarBossBars() {
-        soundCache.clear();
         tickWarBossBars();
+    }
+
+    public void clearSoundCache() {
+        soundCache.clear();
     }
 
     private void tickWarBossBars() {
