@@ -1,0 +1,20 @@
+{
+  "model": {
+    "type": "minecraft:range_dispatch",
+    "property": "minecraft:custom_model_data",
+    "fallback": { "type": "minecraft:model", "model": "minecraft:item/name_tag" },
+    "entries": [
+      {
+        "threshold": 9142.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "rustcraft:item/ui_clan_roles"
+        }
+      },
+      {
+        "threshold": 9143.0,
+        "model": { "type": "minecraft:model", "model": "minecraft:item/name_tag" }
+      }
+    ]
+  }
+}

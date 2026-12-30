@@ -1,19 +1,26 @@
 {
-    "model":  {
-                  "entries":  [
-                                  {
-                                      "model":  {
-                                                    "model":  "rustcraft:item/hazmat_chestplate",
-                                                    "type":  "minecraft:model"
-                                                },
-                                      "threshold":  1018
-                                  }
-                              ],
-                  "property":  "minecraft:custom_model_data",
-                  "fallback":  {
-                                   "model":  "minecraft:item/chainmail_chestplate",
-                                   "type":  "minecraft:model"
-                               },
-                  "type":  "minecraft:range_dispatch"
-              }
+    "model": {
+        "type": "minecraft:range_dispatch",
+        "property": "minecraft:custom_model_data",
+        "entries": [
+            {
+                "threshold": 1018,
+                "model": {
+                    "type": "minecraft:model",
+                    "model": "rustcraft:item/hazmat_chestplate"
+                }
+            },
+            {
+                "threshold": 1030,
+                "model": {
+                    "type": "minecraft:model",
+                    "model": "rustcraft:item/vault_chestplate"
+                }
+            }
+        ],
+        "fallback": {
+            "type": "minecraft:model",
+            "model": "minecraft:item/chainmail_chestplate"
+        }
+    }
 }

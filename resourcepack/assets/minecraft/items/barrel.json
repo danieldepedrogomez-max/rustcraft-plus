@@ -1,0 +1,36 @@
+{
+  "model": {
+    "type": "minecraft:range_dispatch",
+    "property": "minecraft:custom_model_data",
+    "fallback": { "type": "minecraft:model", "model": "minecraft:block/barrel" },
+    "entries": [
+      {
+        "threshold": 9143.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "rustcraft:item/ui_clan_upkeep"
+        }
+      },
+      {
+        "threshold": 9144.0,
+        "model": { "type": "minecraft:model", "model": "minecraft:block/barrel" }
+      },
+      {
+        "threshold": 9151.0,
+        "model": { "type": "minecraft:model", "model": "rustcraft:item/crate_chatarra" }
+      },
+      {
+        "threshold": 9152.0,
+        "model": { "type": "minecraft:model", "model": "rustcraft:item/crate_radiactiva" }
+      },
+      {
+        "threshold": 9153.0,
+        "model": { "type": "minecraft:model", "model": "rustcraft:item/crate_leyenda" }
+      },
+      {
+        "threshold": 9154.0,
+        "model": { "type": "minecraft:model", "model": "minecraft:block/barrel" }
+      }
+    ]
+  }
+}

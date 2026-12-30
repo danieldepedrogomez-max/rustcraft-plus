@@ -1,0 +1,14 @@
+{
+    "layers": {
+        "humanoid": [
+            {
+                "texture": "rustcraft:roadsign"
+            }
+        ],
+        "humanoid_leggings": [
+            {
+                "texture": "rustcraft:roadsign"
+            }
+        ]
+    }
+}

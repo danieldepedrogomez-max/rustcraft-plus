@@ -1,0 +1,14 @@
+{
+    "layers": {
+        "humanoid": [
+            {
+                "texture": "rustcraft:outlaw"
+            }
+        ],
+        "humanoid_leggings": [
+            {
+                "texture": "rustcraft:outlaw"
+            }
+        ]
+    }
+}

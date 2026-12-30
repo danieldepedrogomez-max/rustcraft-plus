@@ -186,6 +186,14 @@ public class DatabaseManager {
             """);
             stmt.execute("CREATE INDEX IF NOT EXISTS idx_loot_slots_struct ON rc_structure_loot_slots(structure_id);");
 
+            // Structure-wide loot refill cycle timestamps (shared by all chests in each monument or small structure)
+            stmt.execute("""
+                CREATE TABLE IF NOT EXISTS rc_structure_refill (
+                    structure_id INTEGER PRIMARY KEY,
+                    next_refill_at BIGINT NOT NULL
+                );
+            """);
+
             // Safe idempotent column migrations for pre-0.9.0 databases
             ensureColumn(conn, "rc_clans", "xp", "BIGINT NOT NULL DEFAULT 0");
             ensureColumn(conn, "rc_clans", "points", "INT NOT NULL DEFAULT 0");

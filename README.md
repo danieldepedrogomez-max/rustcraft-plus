@@ -44,7 +44,7 @@ Diseñado específicamente para servidores de alta exigencia que requieren máxi
   - **Vault:** Tesorería de clan y cobro de impuestos territoriales.
   - **PlaceholderAPI:** Variables de clan, nivel, bajas, valor y estado de guerra.
   - **Dynmap:** Cuadrantes de territorio dibujados automáticamente en el mapa web en tiempo real.
-  - **WorldEdit:** Generación de estructuras vía schematics (con fallback procedural si no está instalado).
+  - **WorldEdit:** Generación de estructuras vía schematics (sin WorldEdit no se generan estructuras).
 
 ---
 
@@ -138,7 +138,7 @@ Diseñado específicamente para servidores de alta exigencia que requieren máxi
 | `economy.territory-tax-rate` | `0.05` | Porcentaje sobre el valor del territorio cobrado por ciclo (5%). |
 | `economy.kill-reward` | `100.0` | Dinero otorgado a la tesorería del clan por baja enemiga en guerra. |
 | `economy.war-plunder-percentage` | `0.25` | Porcentaje de la tesorería del clan vencido saqueado por el vencedor (25%). |
-| `structures.min-distance-chunks` | `16` | Distancia mínima en chunks entre estructuras procedurales. |
+| `structures.min-distance-chunks` | `11` | Distancia mínima en chunks entre estructuras. |
 | `structures.max-structures-per-region` | `10` | Límite máximo de estructuras por región para proteger la memoria RAM. |
 | `structures.common-chest-respawn-seconds` | `300` | Tiempo de respawn de botín para cofres comunes (5 minutos). |
 | `structures.advanced-chest-respawn-seconds` | `900` | Tiempo de respawn de botín para cofres avanzados (15 minutos). |
@@ -177,7 +177,7 @@ Si vienes de utilizar **RustCraft (Valenwe)** en Spigot, **RustCraft+** ofrece u
 | **Compatibilidad de versiones** | Diseñado para Spigot 1.12 - 1.16 antiguo. | Diseñado nativamente para Paper 26.2 y Java 21 con compatibilidad moderna. |
 | **Rendimiento en Raspberry Pi** | Alta sobrecarga de I/O en microSD. | Optimizado con pooling, consultas compiladas y cero llamadas síncronas de disco. |
 | **Economía** | Moneda propia o dependencias rígidas. | Integración nativa con Vault y mercado dinámico estabilizado con límites estrictos. |
-| **Estructuras** | Carga masiva dependiente de WorldEdit. | Generador procedural independiente y asíncrono con salvaguarda de memoria RAM. |
+| **Estructuras** | Carga masiva dependiente de WorldEdit. | Esquemas `.schem` pegados por tramos con WorldEdit. |
 | **Placeholders y Mapa** | Limitados o hardcodeados. | Expansión PlaceholderAPI y soporte Dynmap desacoplado sin fallos por versión. |
 
 ---

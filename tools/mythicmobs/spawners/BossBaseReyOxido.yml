@@ -1,0 +1,24 @@
+BossBaseReyOxido:
+  MobName: SenorDelOxido
+  World: world
+  X: 105
+  Y: 97
+  Z: -1600
+  Radius: 0
+  UseTimer: true
+  MaxMobs: 1
+  MobLevel: 1
+  MobsPerSpawn: 1
+  Cooldown: 7200
+  CooldownTimer: 0
+  Warmup: 0
+  WarmupTimer: 0
+  CheckForPlayers: true
+  ActivationRange: 60
+  LeashRange: 28
+  HealOnLeash: true
+  ResetThreatOnLeash: true
+  ShowFlames: false
+  Breakable: false
+  Conditions: []
+  ActiveMobs: 0

@@ -3,18 +3,96 @@
     "type": "minecraft:range_dispatch",
     "property": "minecraft:custom_model_data",
     "fallback": {
-      "type": "minecraft:special",
-      "base": "minecraft:item/shield",
-      "model": {
-        "type": "minecraft:shield"
+      "type": "minecraft:condition",
+      "property": "minecraft:using_item",
+      "on_false": {
+        "type": "minecraft:special",
+        "base": "minecraft:item/shield",
+        "model": {
+          "type": "minecraft:shield"
+        }
+      },
+      "on_true": {
+        "type": "minecraft:special",
+        "base": "minecraft:item/shield_blocking",
+        "model": {
+          "type": "minecraft:shield"
+        }
+      },
+      "transformation": {
+        "left_rotation": [ 0, 0, 0, 1 ],
+        "right_rotation": [ 0, 0, 0, 1 ],
+        "scale": [ 1, -1, -1 ],
+        "translation": [ 0, 0, 0 ]
       }
     },
     "entries": [
       {
-        "threshold": 1016,
+        "threshold": 1016.0,
         "model": {
           "type": "minecraft:model",
           "model": "rustcraft:item/riot_shield"
+        }
+      },
+      {
+        "threshold": 1017.0,
+        "model": {
+          "type": "minecraft:condition",
+          "property": "minecraft:using_item",
+          "on_false": {
+            "type": "minecraft:special",
+            "base": "minecraft:item/shield",
+            "model": {
+              "type": "minecraft:shield"
+            }
+          },
+          "on_true": {
+            "type": "minecraft:special",
+            "base": "minecraft:item/shield_blocking",
+            "model": {
+              "type": "minecraft:shield"
+            }
+          },
+          "transformation": {
+            "left_rotation": [ 0, 0, 0, 1 ],
+            "right_rotation": [ 0, 0, 0, 1 ],
+            "scale": [ 1, -1, -1 ],
+            "translation": [ 0, 0, 0 ]
+          }
+        }
+      },
+      {
+        "threshold": 9101.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "rustcraft:item/gui_icon_clanes"
+        }
+      },
+      {
+        "threshold": 9102.0,
+        "model": {
+          "type": "minecraft:condition",
+          "property": "minecraft:using_item",
+          "on_false": {
+            "type": "minecraft:special",
+            "base": "minecraft:item/shield",
+            "model": {
+              "type": "minecraft:shield"
+            }
+          },
+          "on_true": {
+            "type": "minecraft:special",
+            "base": "minecraft:item/shield_blocking",
+            "model": {
+              "type": "minecraft:shield"
+            }
+          },
+          "transformation": {
+            "left_rotation": [ 0, 0, 0, 1 ],
+            "right_rotation": [ 0, 0, 0, 1 ],
+            "scale": [ 1, -1, -1 ],
+            "translation": [ 0, 0, 0 ]
+          }
         }
       }
     ]

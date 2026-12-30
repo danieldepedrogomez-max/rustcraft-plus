@@ -6,10 +6,10 @@ import java.util.Locale;
  * 4-tier Rust-inspired loot crate hierarchy for procedural & WorldEdit monuments.
  */
 public enum LootCrateTier {
-    COMMON("Caja de Chatarra", "Scrap Crate", false, 300L, 5L),
-    MEDICAL("Botiquín Táctico", "Medical Crate", false, 420L, 10L),
-    MILITARY("Caja Militar", "Military Crate", true, 900L, 25L),
-    ELITE("Caja Élite Blindada", "Armored Elite Crate", true, 1500L, 50L);
+    COMMON("Caja de Chatarra", "Scrap Crate", false, 10800L, 5L),
+    MEDICAL("Botiquín Táctico", "Medical Crate", false, 10800L, 10L),
+    MILITARY("Caja Militar", "Military Crate", true, 10800L, 25L),
+    ELITE("Caja Élite Blindada", "Armored Elite Crate", true, 10800L, 50L);
 
     private final String nameEs;
     private final String nameEn;

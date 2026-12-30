@@ -1,0 +1,845 @@
+# ==============================================================================
+# PipirodMC — Habilidades tácticas de Mobs Especiales y Bosses 3D · v2
+# Todas las habilidades de boss tienen aviso (telegraph), animación BetterModel
+# y daño híbrido (físico + 2-3 ignorearmor).
+# ==============================================================================
+
+# --- SAQUEADOR DE CHATARRA ---
+SaqueadorEmboscada:
+  Cooldown: 9
+  Conditions:
+  - targetwithin{d=12}
+  Skills:
+  - leap{velocity=1.15;noise=0.1} @target
+  - effect:sound{s=entity.pillager.ambient;v=1.0;p=0.8} @self
+  - effect:particles{p=crit;amount=18;hS=0.5;vS=0.5;speed=0.15} @self
+
+# --- ACECHADOR RADIACTIVO ---
+AcechadorVeneno:
+  Cooldown: 5
+  Skills:
+  - potion{type=POISON;duration=60;level=0} @target
+  - effect:particles{p=happy_villager;amount=12;hS=0.5;vS=0.5;speed=0.05} @target
+
+AcechadorNubeMuerte:
+  Skills:
+  - effect:particles{p=happy_villager;amount=35;hS=2.5;vS=0.8;speed=0.02} @self
+  - effect:sound{s=entity.slime.squish;v=1.0;p=0.6} @self
+  - damage{amount=3;ignorearmor=false} @PlayersInRadius{r=4}
+  - potion{type=POISON;duration=60;level=0} @PlayersInRadius{r=4}
+
+# --- MUTANTE SULFÚRICO ---
+MutantePulsoAcido:
+  Cooldown: 11
+  Conditions:
+  - targetwithin{d=6}
+  Skills:
+  - effect:sound{s=entity.husk.ambient;v=1.2;p=0.5} @self
+  - effect:particles{p=happy_villager;amount=45;hS=3.0;vS=0.6;speed=0.05} @self
+  - damage{amount=4;ignorearmor=false} @PlayersInRadius{r=5}
+  - potion{type=HUNGER;duration=100;level=1} @PlayersInRadius{r=5}
+  - potion{type=SLOWNESS;duration=60;level=0} @PlayersInRadius{r=5}
+
+# --- FRANCOTIRADOR DEL BÚNKER ---
+FrancotiradorRetirada:
+  Cooldown: 10
+  Conditions:
+  - targetwithin{d=4}
+  Skills:
+  - throw{velocity=1.2;velocityY=0.35} @target
+  - effect:sound{s=item.crossbow.loading_end;v=1.0;p=1.2} @self
+  - effect:particles{p=smoke;amount=20;hS=0.8;vS=0.5;speed=0.1} @self
+
+FrancotiradorDisparo:
+  Cooldown: 12
+  Conditions:
+  - targetwithin{d=20}
+  Skills:
+  - effect:sound{s=item.crossbow.shoot;v=1.1;p=0.7} @self
+  - effect:particles{p=electric_spark;amount=15;hS=0.4;vS=0.4;speed=0.1} @self
+  - damage{amount=5;ignorearmor=false} @target
+  - potion{type=SLOWNESS;duration=40;level=0} @target
+
+# --- PIRÓMANO DEL ÓXIDO ---
+PiromanoRafaga:
+  Cooldown: 10
+  Conditions:
+  - targetwithin{d=7}
+  Skills:
+  - effect:sound{s=entity.blaze.shoot;v=1.1;p=0.8} @self
+  - effect:particles{p=flame;amount=45;hS=2.8;vS=0.6;speed=0.12} @self
+  - damage{amount=5;ignorearmor=false} @PlayersInRadius{r=6}
+  - ignite{ticks=60} @PlayersInRadius{r=6}
+
+# --- CENTINELA DEL VACÍO ---
+CentinelaParpadeo:
+  Cooldown: 10
+  Conditions:
+  - targetwithin{d=18}
+  Skills:
+  - effect:particles{p=portal;amount=30;hS=0.8;vS=1.2;speed=0.2} @self
+  - teleport @target
+  - effect:sound{s=entity.enderman.teleport;v=1.0;p=0.7} @self
+  - damage{amount=5;ignorearmor=false} @PlayersInRadius{r=3}
+  - potion{type=WEAKNESS;duration=60;level=0} @PlayersInRadius{r=3}
+
+# ==============================================================================
+# UTILIDADES DE BOSSES (RESET DE COMBATE Y ANTI-DUPLICADO)
+# ==============================================================================
+
+ResetBossCombate:
+  Conditions:
+  - playerwithin{d=28} false
+  Skills:
+  - heal{amount=9999} @self
+
+UnicoCapataz:
+  Conditions:
+  - mobsinradius{types=CapatazChatarra;amount=>1;radius=200}
+  Skills:
+  - remove @self
+
+# --- SENSORES DE PROXIMIDAD (sienten jugadores a través de paredes en su recinto) ---
+SensorCapataz:
+  Skills:
+  - threat{amount=20} @PlayersInRadius{r=26;ignore=creative,spectator}
+
+SensorPerforador:
+  Skills:
+  - threat{amount=25} @PlayersInRadius{r=18;ignore=creative,spectator}
+
+SensorPaciente:
+  Skills:
+  - threat{amount=25} @PlayersInRadius{r=22;ignore=creative,spectator}
+
+SensorColoso:
+  Skills:
+  - threat{amount=25} @PlayersInRadius{r=20;ignore=creative,spectator}
+
+SensorJuggernaut:
+  Skills:
+  - threat{amount=25} @PlayersInRadius{r=28;ignore=creative,spectator}
+
+SensorReyOxido:
+  Skills:
+  - threat{amount=25} @PlayersInRadius{r=28;ignore=creative,spectator}
+
+# ==============================================================================
+# [T1] CAPATAZ DE LA CHATARRA (skills: 10-12 daño antes de armadura)
+# ==============================================================================
+
+CapatazGolpeSismico:
+  Cooldown: 10
+  Conditions:
+  - targetwithin{d=10}
+  Skills:
+  - state{model=boss_capataz;state=skill_1;li=2;lo=2} @self
+  - 'message{m="&8[&6☢&8] &6Capataz&7: ¡Aplastaré vuestro campamento!"} @PlayersInRadius{r=28}'
+  - effect:sound{s=block.anvil.place;v=1.2;p=0.6} @self
+  - effect:particlering{particle=flame;radius=5;points=20;amount=1;hS=0;vS=0} @self
+  - delay 18
+  - leap{velocity=0.95;noise=0.05} @target
+  - delay 6
+  - effect:sound{s=entity.generic.explode;v=1.2;p=0.7} @self
+  - effect:particles{p=explosion;amount=5;hS=2.0;vS=0.4;speed=0.05} @self
+  - effect:particles{p=large_smoke;amount=24;hS=2.5;vS=0.4;speed=0.06} @self
+  - damage{amount=9;ignorearmor=false} @PlayersInRadius{r=5}
+  - damage{amount=2;ignorearmor=true} @PlayersInRadius{r=5}
+  - throw{velocity=0.9;velocityY=0.35} @PlayersInRadius{r=5}
+
+CapatazLanzarChatarra:
+  Cooldown: 8
+  Conditions:
+  - targetwithin{d=22}
+  - targetwithin{d=8} false
+  Skills:
+  - state{model=boss_capataz;state=skill_2;li=2;lo=2} @self
+  - effect:sound{s=entity.iron_golem.attack;v=1.1;p=0.8} @self
+  - delay 8
+  - projectile{oT=ChatarraTick;oH=ChatarraHit;v=22;i=1;hR=1.1;vR=1.1;g=0.2;sE=true;sB=true} @target
+
+ChatarraTick:
+  Skills:
+  - effect:particles{p=crit;amount=3;hS=0.1;vS=0.1;speed=0.02} @origin
+
+ChatarraHit:
+  Skills:
+  - effect:sound{s=block.anvil.land;v=0.9;p=1.2} @target
+  - effect:particles{p=smoke;amount=12;hS=0.4;vS=0.4;speed=0.08} @target
+  - damage{amount=8;ignorearmor=false} @target
+  - damage{amount=2;ignorearmor=true} @target
+
+CapatazFase2:
+  Cooldown: 999
+  Skills:
+  - state{model=boss_capataz;state=phase;li=2;lo=2} @self
+  - 'message{m="&8[&6☢&8] &6Capataz&7: &c¡Saqueadores, a mí! ¡Sobrecarga de chatarra!"} @PlayersInRadius{r=35}'
+  - effect:sound{s=entity.ravager.roar;v=1.2;p=0.85} @self
+  - effect:particles{p=lava;amount=24;hS=1.0;vS=1.2;speed=0.18} @self
+  - potion{type=SPEED;duration=200;level=0} @self
+  - summon{type=SaqueadorChatarra;amount=2;radius=4} @self
+
+# ==============================================================================
+# [T2 · MINA] EL PERFORADOR (skills: 15-18 daño antes de armadura)
+# ==============================================================================
+
+PerforadorEmbestida:
+  Cooldown: 9
+  Conditions:
+  - targetwithin{d=14}
+  Skills:
+  - state{model=boss_perforador;state=skill_1;li=2;lo=2} @self
+  - 'message{m="&8[&6⛏&8] &ePerforador&7: ¡Taladro a máxima potencia!"} @PlayersInRadius{r=30}'
+  - effect:sound{s=block.grindstone.use;v=1.3;p=0.6} @self
+  - effect:particles{p=electric_spark;amount=20;hS=0.8;vS=0.8;speed=0.12} @self
+  - delay 16
+  - leap{velocity=1.45;noise=0.02} @target
+  - effect:sound{s=entity.ravager.attack;v=1.2;p=0.7} @self
+  - delay 8
+  - effect:particles{p=crit;amount=25;hS=1.8;vS=0.6;speed=0.15} @self
+  - damage{amount=13;ignorearmor=false} @PlayersInRadius{r=4}
+  - damage{amount=2;ignorearmor=true} @PlayersInRadius{r=4}
+  - potion{type=MINING_FATIGUE;duration=80;level=1} @PlayersInRadius{r=4}
+
+PerforadorDerrumbe:
+  Cooldown: 14
+  Conditions:
+  - targetwithin{d=20}
+  Skills:
+  - state{model=boss_perforador;state=skill_2;li=2;lo=2} @self
+  - 'message{m="&8[&6⛏&8] &ePerforador&7: &6¡El techo se viene abajo! ¡Salid de las marcas!"} @PlayersInRadius{r=32}'
+  - effect:sound{s=entity.warden.dig;v=1.3;p=0.7} @self
+  - skill{s=PerforadorMarcaRoca} @PlayersInRadius{r=18;limit=3;sort=NEAREST}
+
+PerforadorMarcaRoca:
+  Skills:
+  - skill{s=PerforadorImpactoRoca} @targetlocation
+
+PerforadorImpactoRoca:
+  Skills:
+  - effect:particlering{particle=campfire_cosy_smoke;radius=3;points=18;amount=1;hS=0;vS=0} @origin
+  - effect:sound{s=block.stone.break;v=1.1;p=0.6} @origin
+  - delay 11
+  - 'effect:particlering{particle=reddust;color=#F59E0B;radius=3;points=18;amount=1;hS=0;vS=0} @origin'
+  - delay 11
+  - effect:sound{s=entity.generic.explode;v=1.2;p=0.6} @origin
+  - effect:particles{p=explosion;amount=4;hS=1.4;vS=0.6;speed=0.05} @origin
+  - effect:particles{p=large_smoke;amount=20;hS=1.8;vS=0.8;speed=0.08} @origin
+  - damage{amount=15;ignorearmor=false} @PlayersInRadius{r=3.2}
+  - damage{amount=3;ignorearmor=true} @PlayersInRadius{r=3.2}
+
+PerforadorFase2:
+  Cooldown: 999
+  Skills:
+  - state{model=boss_perforador;state=phase;li=2;lo=2} @self
+  - 'message{m="&8[&6⛏&8] &ePerforador&7: &c¡Fuga de gas en la galería! ¡A por ellos!"} @PlayersInRadius{r=35}'
+  - effect:sound{s=entity.creeper.primed;v=1.3;p=0.5} @self
+  - effect:particles{p=campfire_cosy_smoke;amount=45;hS=4.5;vS=1.2;speed=0.04} @self
+  - potion{type=BLINDNESS;duration=40;level=0} @PlayersInRadius{r=9}
+  - potion{type=SPEED;duration=240;level=0} @self
+  - summon{type=MutanteSulfurico;amount=2;radius=5} @self
+
+# ==============================================================================
+# [T2.5 · HOSPITAL] PACIENTE CERO (skills: 17-19 daño antes de armadura)
+# ==============================================================================
+
+PacienteZarpazo:
+  Cooldown: 8
+  Conditions:
+  - targetwithin{d=12}
+  Skills:
+  - state{model=boss_paciente_cero;state=skill_1;li=2;lo=2} @self
+  - effect:sound{s=entity.enderman.scream;v=0.9;p=1.3} @self
+  - 'effect:particles{p=reddust;color=#2DD4BF;amount=18;hS=0.7;vS=0.9;speed=0.05} @self'
+  - delay 14
+  - leap{velocity=1.35;noise=0.05} @target
+  - delay 6
+  - effect:sound{s=entity.player.attack.crit;v=1.2;p=0.7} @self
+  - effect:particles{p=sweep_attack;amount=3;hS=1.2;vS=0.5;speed=0.05} @self
+  - damage{amount=14;ignorearmor=false} @PlayersInRadius{r=3.8}
+  - damage{amount=3;ignorearmor=true} @PlayersInRadius{r=3.8}
+  - potion{type=WITHER;duration=100;level=1} @PlayersInRadius{r=3.8}
+
+PacienteNubePatogenos:
+  Cooldown: 13
+  Conditions:
+  - targetwithin{d=20}
+  Skills:
+  - state{model=boss_paciente_cero;state=skill_2;li=2;lo=2} @self
+  - 'message{m="&8[&d☣&8] &dPaciente Cero&7: ¡Inhalad la cepa!"} @PlayersInRadius{r=35}'
+  - effect:sound{s=entity.witch.throw;v=1.2;p=0.7} @self
+  - delay 10
+  - skill{s=PacienteCharco} @targetlocation
+
+PacienteCharco:
+  Skills:
+  - effect:sound{s=entity.splash_potion.break;v=1.2;p=0.7} @origin
+  - effect:particlering{particle=happy_villager;radius=4;points=20;amount=1;hS=0;vS=0} @origin
+  - delay 12
+  - skill{s=PacienteCharcoPulso} @origin
+  - delay 20
+  - skill{s=PacienteCharcoPulso} @origin
+  - delay 20
+  - skill{s=PacienteCharcoPulso} @origin
+  - delay 20
+  - skill{s=PacienteCharcoPulso} @origin
+  - delay 20
+  - skill{s=PacienteCharcoPulso} @origin
+
+PacienteCharcoPulso:
+  Skills:
+  - effect:particlering{particle=happy_villager;radius=4;points=20;amount=1;hS=0;vS=0} @origin
+  - effect:particles{p=witch;amount=18;hS=2.2;vS=0.4;speed=0.04} @origin
+  - damage{amount=3.5;ignorearmor=false} @PlayersInRadius{r=4}
+  - damage{amount=0.5;ignorearmor=true} @PlayersInRadius{r=4}
+  - potion{type=POISON;duration=60;level=0} @PlayersInRadius{r=4}
+  - potion{type=NAUSEA;duration=60;level=0} @PlayersInRadius{r=4}
+
+PacienteTransfusion:
+  Cooldown: 999
+  Skills:
+  - state{model=boss_paciente_cero;state=phase;li=2;lo=2} @self
+  - 'message{m="&8[&d☣&8] &dPaciente Cero&7: &a¡Transfusión iniciada! ¡Matad a los acechadores en 12s o se curará!"} @PlayersInRadius{r=45}'
+  - effect:sound{s=entity.wither.spawn;v=1.0;p=1.2} @self
+  - summon{type=AcechadorRadiactivo;amount=2;radius=5} @self
+  - delay 240
+  - skill{s=PacienteTransfusionCura} @self
+
+PacienteTransfusionCura:
+  Conditions:
+  - mobsinradius{types=AcechadorRadiactivo;amount=>0;radius=24}
+  Skills:
+  - 'message{m="&8[&d☣&8] &dPaciente Cero&7: &c¡Ha absorbido la sangre infectada (+10% vida)!"} @PlayersInRadius{r=45}'
+  - effect:sound{s=entity.player.levelup;v=1.1;p=0.6} @self
+  - effect:particles{p=heart;amount=16;hS=1.0;vS=1.4;speed=0.08} @self
+  - heal{amount=90} @self
+
+# ==============================================================================
+# [T3 · BÚNKER] COLOSO RADIACTIVO (skills: 18-21 daño antes de armadura)
+# ==============================================================================
+
+ColosoPulsoRadiacion:
+  Cooldown: 12
+  Conditions:
+  - targetwithin{d=18}
+  - healthpercent{p=>0.2}
+  Skills:
+  - skill{s=ColosoPulsoEjecutar} @self
+
+ColosoPulsoSobrecarga:
+  Cooldown: 8
+  Conditions:
+  - targetwithin{d=18}
+  - healthpercent{p=<=0.2}
+  Skills:
+  - skill{s=ColosoPulsoEjecutar} @self
+
+ColosoPulsoEjecutar:
+  Skills:
+  - state{model=boss_coloso;state=skill_1;li=2;lo=2} @self
+  - 'message{m="&8[&a☢&8] &aColoso&7: ¡Pulso del reactor! ¡Cubríos tras las columnas!"} @PlayersInRadius{r=40}'
+  - effect:sound{s=entity.wither.ambient;v=1.2;p=0.55} @self
+  - effect:particlering{particle=happy_villager;radius=9;points=32;amount=1;hS=0;vS=0} @self
+  - delay 12
+  - 'effect:particlering{particle=reddust;color=#22C55E;radius=9;points=32;amount=1;hS=0;vS=0} @self'
+  - delay 12
+  - effect:sound{s=entity.generic.explode;v=1.3;p=0.5} @self
+  - effect:particles{p=happy_villager;amount=65;hS=4.5;vS=1.2;speed=0.06} @self
+  - skill{s=ColosoPulsoImpacto} @PlayersInRadius{r=9}
+
+ColosoPulsoImpacto:
+  TargetConditions:
+  - lineofsight true
+  Skills:
+  - damage{amount=16;ignorearmor=false} @target
+  - damage{amount=3;ignorearmor=true} @target
+  - potion{type=POISON;duration=100;level=1} @target
+
+ColosoFugaBarriles:
+  Cooldown: 15
+  Conditions:
+  - targetwithin{d=24}
+  Skills:
+  - state{model=boss_coloso;state=skill_2;li=2;lo=2} @self
+  - effect:sound{s=entity.witch.throw;v=1.2;p=0.6} @self
+  - delay 10
+  - projectile{oT=BarrilTick;oH=BarrilHit;oE=BarrilHit;v=18;i=1;hR=1.0;vR=1.0;g=0.22;sE=true;sB=true;syo=1.8} @PlayersInRadius{r=20;limit=2;sort=RANDOM}
+
+BarrilTick:
+  Skills:
+  - effect:particles{p=happy_villager;amount=3;hS=0.15;vS=0.15;speed=0.02} @origin
+
+BarrilHit:
+  Skills:
+  - effect:sound{s=entity.slime.squish;v=1.2;p=0.5} @origin
+  - skill{s=BarrilCharcoPulso} @origin
+  - delay 20
+  - skill{s=BarrilCharcoPulso} @origin
+  - delay 20
+  - skill{s=BarrilCharcoPulso} @origin
+  - delay 20
+  - skill{s=BarrilCharcoPulso} @origin
+
+BarrilCharcoPulso:
+  Skills:
+  - effect:particlering{particle=happy_villager;radius=3.5;points=16;amount=1;hS=0;vS=0} @origin
+  - damage{amount=4.5;ignorearmor=false} @PlayersInRadius{r=3.5}
+  - damage{amount=0.5;ignorearmor=true} @PlayersInRadius{r=3.5}
+
+ColosoFase2:
+  Cooldown: 999
+  Skills:
+  - state{model=boss_coloso;state=phase;li=2;lo=2} @self
+  - 'message{m="&8[&a☢&8] &aColoso&7: &2¡Contención rota! ¡Escudo de plomo y acechadores!"} @PlayersInRadius{r=45}'
+  - effect:sound{s=entity.wither.spawn;v=1.1;p=0.7} @self
+  - potion{type=RESISTANCE;duration=120;level=1} @self
+  - skill{s=ColosoInvocarMinions} @self
+
+ColosoInvocarMinions:
+  Conditions:
+  - mobsinradius{types=AcechadorRadiactivo;amount=<4;radius=28}
+  Skills:
+  - summon{type=AcechadorRadiactivo;amount=3;radius=5} @self
+
+ColosoSobrecargaAviso:
+  Cooldown: 999
+  Skills:
+  - state{model=boss_coloso;state=phase;li=2;lo=2} @self
+  - 'message{m="&8[&a☢&8] &aColoso&7: &c¡NÚCLEO EN SOBRECARGA! ¡Pulsos cada 8 segundos!"} @PlayersInRadius{r=45}'
+  - effect:sound{s=entity.ender_dragon.growl;v=1.2;p=0.6} @self
+
+# ==============================================================================
+# [T3.5 · CIUDAD EN RUINAS] JUGGERNAUT DE ASALTO (skills: 19-22; ráfaga 4/bala)
+# ==============================================================================
+
+JuggernautRafaga:
+  Cooldown: 10
+  Conditions:
+  - targetwithin{d=28}
+  Skills:
+  - state{model=boss_juggernaut;state=skill_1;li=2;lo=2} @self
+  - 'message{m="&8[&b🛡&8] &bJuggernaut&7: ¡Fuego de supresión! ¡A cubierto!"} @PlayersInRadius{r=45}'
+  - effect:sound{s=block.note_block.pling;v=1.3;p=1.6} @self
+  - effect:particles{p=electric_spark;amount=20;hS=0.6;vS=0.6;speed=0.1} @self
+  - delay 18
+  - skill{s=JuggernautDisparoBala} @target
+  - delay 4
+  - skill{s=JuggernautDisparoBala} @target
+  - delay 4
+  - skill{s=JuggernautDisparoBala} @target
+  - delay 4
+  - skill{s=JuggernautDisparoBala} @target
+  - delay 4
+  - skill{s=JuggernautDisparoBala} @target
+
+JuggernautDisparoBala:
+  Skills:
+  - effect:sound{s=entity.firework_rocket.blast;v=1.0;p=1.5} @self
+  - projectile{oT=BalaTick;oH=BalaHit;v=24;i=1;hR=0.8;vR=0.8;g=0;sE=true;sB=true;syo=2.6} @target
+
+BalaTick:
+  Skills:
+  - effect:particles{p=smoke;amount=2;hS=0.05;vS=0.05;speed=0.01} @origin
+
+BalaHit:
+  Skills:
+  - effect:particles{p=crit;amount=8;hS=0.2;vS=0.2;speed=0.1} @target
+  - damage{amount=3.5;ignorearmor=false} @target
+  - damage{amount=0.5;ignorearmor=true} @target
+
+JuggernautGranada:
+  Cooldown: 14
+  Conditions:
+  - targetwithin{d=26}
+  Skills:
+  - state{model=boss_juggernaut;state=skill_2;li=2;lo=2} @self
+  - 'message{m="&8[&b🛡&8] &bJuggernaut&7: &c¡Granada de fragmentación!"} @PlayersInRadius{r=45}'
+  - effect:sound{s=entity.witch.throw;v=1.2;p=0.8} @self
+  - delay 10
+  - projectile{oT=GranadaTick;oH=GranadaCae;oE=GranadaCae;v=18;i=1;hR=0.8;vR=0.8;g=0.65;sE=true;sB=true;syo=2.2} @target
+
+GranadaTick:
+  Skills:
+  - effect:particles{p=smoke;amount=3;hS=0.1;vS=0.1;speed=0.02} @origin
+
+GranadaCae:
+  Skills:
+  - effect:sound{s=block.note_block.bit;v=1.2;p=1.4} @origin
+  - 'effect:particlering{particle=reddust;color=#EF4444;radius=5;points=26;amount=1;hS=0;vS=0} @origin'
+  - delay 13
+  - effect:sound{s=block.note_block.bit;v=1.2;p=1.8} @origin
+  - 'effect:particlering{particle=reddust;color=#DC2626;radius=5;points=26;amount=1;hS=0;vS=0} @origin'
+  - delay 13
+  - effect:sound{s=entity.generic.explode;v=1.5;p=0.7} @origin
+  - effect:particles{p=explosion;amount=8;hS=2.2;vS=0.6;speed=0.05} @origin
+  - damage{amount=18;ignorearmor=false} @PlayersInRadius{r=5}
+  - damage{amount=3;ignorearmor=true} @PlayersInRadius{r=5}
+  - throw{velocity=0.85;velocityY=0.35} @PlayersInRadius{r=5}
+
+JuggernautCargaEscudo:
+  Cooldown: 16
+  Conditions:
+  - targetwithin{d=16}
+  Skills:
+  - state{model=boss_juggernaut;state=skill_2;li=2;lo=2} @self
+  - effect:sound{s=entity.ravager.roar;v=1.1;p=0.8} @self
+  - potion{type=RESISTANCE;duration=80;level=0} @self
+  - delay 14
+  - leap{velocity=1.4;noise=0.03} @target
+  - delay 8
+  - effect:sound{s=item.shield.block;v=1.4;p=0.6} @self
+  - effect:particles{p=cloud;amount=24;hS=2.0;vS=0.6;speed=0.1} @self
+  - damage{amount=16;ignorearmor=false} @PlayersInRadius{r=4.2}
+  - damage{amount=3;ignorearmor=true} @PlayersInRadius{r=4.2}
+  - throw{velocity=1.1;velocityY=0.4} @PlayersInRadius{r=4.2}
+
+JuggernautFase2:
+  Cooldown: 999
+  Skills:
+  - state{model=boss_juggernaut;state=phase;li=2;lo=2} @self
+  - 'message{m="&8[&b🛡&8] &bJuggernaut&7: &c¡Código Rojo! ¡Refuerzos a la plaza central!"} @PlayersInRadius{r=55}'
+  - effect:sound{s=entity.ravager.roar;v=1.3;p=0.7} @self
+  - summon{type=FrancotiradorBunker;amount=2;radius=7} @self
+  - summon{type=SaqueadorChatarra;amount=2;radius=6} @self
+
+# ==============================================================================
+# [T4 · BASE MILITAR] REY ÓXIDO (skills: 20-22 daño antes de armadura)
+# ==============================================================================
+
+SenorSaltoAplastante:
+  Cooldown: 11
+  Conditions:
+  - targetwithin{d=20}
+  Skills:
+  - state{model=boss_rey_oxido;state=skill_1;li=2;lo=2} @self
+  - 'message{m="&8[&c☢&8] &4Rey Óxido&7: ¡Nadie sale vivo del silo!"} @PlayersInRadius{r=50}'
+  - effect:sound{s=entity.blaze.ambient;v=1.3;p=0.6} @self
+  - effect:particlering{particle=flame;radius=6;points=26;amount=1;hS=0;vS=0} @target
+  - delay 18
+  - leap{velocity=1.45;noise=0.05} @target
+  - delay 10
+  - effect:sound{s=entity.generic.explode;v=1.5;p=0.6} @self
+  - effect:particles{p=explosion;amount=8;hS=2.8;vS=0.6;speed=0.05} @self
+  - effect:particles{p=flame;amount=55;hS=3.2;vS=0.8;speed=0.14} @self
+  - damage{amount=18;ignorearmor=false} @PlayersInRadius{r=6}
+  - damage{amount=3;ignorearmor=true} @PlayersInRadius{r=6}
+  - throw{velocity=1.1;velocityY=0.4} @PlayersInRadius{r=6}
+  - ignite{ticks=80} @PlayersInRadius{r=6}
+
+SenorLanzallamas:
+  Cooldown: 9
+  Conditions:
+  - targetwithin{d=10}
+  Skills:
+  - state{model=boss_rey_oxido;state=skill_2;li=2;lo=2} @self
+  - effect:sound{s=entity.blaze.shoot;v=1.3;p=0.6} @self
+  - delay 8
+  - skill{s=SenorLlamaCono} @self
+  - delay 7
+  - skill{s=SenorLlamaCono} @self
+  - delay 7
+  - skill{s=SenorLlamaCono} @self
+  - delay 7
+  - skill{s=SenorLlamaCono} @self
+
+SenorLlamaCono:
+  Skills:
+  - skill{s=SenorLlamaImpacto} @Forward{f=4;y=1.4}
+
+SenorLlamaImpacto:
+  Skills:
+  - effect:particles{p=flame;amount=24;hS=2.0;vS=0.7;speed=0.12} @origin
+  - damage{amount=4.5;ignorearmor=false} @PlayersInRadius{r=4.2}
+  - damage{amount=0.5;ignorearmor=true} @PlayersInRadius{r=4.2}
+  - ignite{ticks=60} @PlayersInRadius{r=4.2}
+
+SenorFase2:
+  Cooldown: 999
+  Skills:
+  - state{model=boss_rey_oxido;state=phase;li=2;lo=2} @self
+  - 'message{m="&8[&c☢&8] &4Rey Óxido&7: &6¡Escuadrón de asalto! ¡Activando morteros del silo!"} @PlayersInRadius{r=60}'
+  - effect:sound{s=entity.ravager.roar;v=1.4;p=0.6} @self
+  - summon{type=PiromanoOxido;amount=2;radius=6} @self
+  - summon{type=FrancotiradorBunker;amount=2;radius=7} @self
+
+SenorMortero:
+  Cooldown: 15
+  Conditions:
+  - healthpercent{p=<0.6}
+  - targetwithin{d=32}
+  Skills:
+  - state{model=boss_rey_oxido;state=skill_2;li=2;lo=2} @self
+  - 'message{m="&8[&c☢&8] &4Rey Óxido&7: &c¡Descarga de mortero! ¡Apartaos del humo rojo!"} @PlayersInRadius{r=55}'
+  - effect:sound{s=entity.firework_rocket.launch;v=1.3;p=0.6} @self
+  - skill{s=SenorMorteroMarca} @PlayersInRadius{r=28;limit=3;sort=RANDOM}
+
+SenorMorteroMarca:
+  Skills:
+  - skill{s=SenorMorteroImpacto} @targetlocation
+
+SenorMorteroImpacto:
+  Skills:
+  - 'effect:particlering{particle=reddust;color=#DC2626;radius=4;points=22;amount=1;hS=0;vS=0} @origin'
+  - delay 14
+  - 'effect:particlering{particle=reddust;color=#F97316;radius=4;points=22;amount=1;hS=0;vS=0} @origin'
+  - delay 14
+  - effect:sound{s=entity.generic.explode;v=1.5;p=0.55} @origin
+  - effect:particles{p=explosion;amount=6;hS=1.8;vS=0.6;speed=0.05} @origin
+  - effect:particles{p=flame;amount=35;hS=2.4;vS=0.8;speed=0.1} @origin
+  - damage{amount=19;ignorearmor=false} @PlayersInRadius{r=4.2}
+  - damage{amount=3;ignorearmor=true} @PlayersInRadius{r=4.2}
+  - ignite{ticks=60} @PlayersInRadius{r=4.2}
+
+SenorSobrecarga:
+  Cooldown: 999
+  Skills:
+  - state{model=boss_rey_oxido;state=phase;li=2;lo=2} @self
+  - 'message{m="&8[&c☢&8] &4Rey Óxido&7: &4¡SOBRECARGA FINAL! ¡PROTOCOLO ORBITAL ACTIVADO!"} @PlayersInRadius{r=60}'
+  - effect:sound{s=entity.wither.spawn;v=1.3;p=0.5} @self
+  - potion{type=STRENGTH;duration=300;level=0} @self
+  - potion{type=SPEED;duration=300;level=0} @self
+
+SenorImpactoOrbital:
+  Cooldown: 12
+  Conditions:
+  - healthpercent{p=<0.25}
+  - targetwithin{d=28}
+  Skills:
+  - state{model=boss_rey_oxido;state=phase;li=2;lo=2} @self
+  - 'message{m="&8[&c☢&8] &4Rey Óxido&7: &e¡Objetivo fijado! ¡Impacto orbital en 1.5s!"} @PlayersInRadius{r=55}'
+  - effect:sound{s=block.beacon.activate;v=1.4;p=1.4} @self
+  - skill{s=SenorOrbitalMarca} @PlayersInRadius{r=24;limit=3;sort=NEAREST}
+
+SenorOrbitalMarca:
+  Skills:
+  - skill{s=SenorOrbitalRayo} @targetlocation
+
+SenorOrbitalRayo:
+  Skills:
+  - effect:particlering{particle=electric_spark;radius=3;points=20;amount=1;hS=0;vS=0} @origin
+  - effect:particles{p=electric_spark;amount=24;hS=0.3;vS=4.5;speed=0.05} @origin
+  - delay 15
+  - 'effect:particlering{particle=reddust;color=#FACC15;radius=3;points=20;amount=1;hS=0;vS=0} @origin'
+  - effect:particles{p=electric_spark;amount=28;hS=0.3;vS=5.5;speed=0.08} @origin
+  - delay 15
+  - effect:lightning @origin
+  - effect:sound{s=entity.generic.explode;v=1.4;p=0.7} @origin
+  - damage{amount=18;ignorearmor=false} @PlayersInRadius{r=3.2}
+  - damage{amount=3;ignorearmor=true} @PlayersInRadius{r=3.2}
+
+# ==============================================================================
+# RECOMPENSAS ESPECIALES RUSTCRAFT+ (IDs 100% verificados en RustCraftCommand)
+# ==============================================================================
+
+RecompensaSaqueador:
+  TargetConditions:
+  - isplayer
+  Skills:
+  - command{c="rustcraft give <trigger.name> syringe"} @trigger 0.12
+  - command{c="rustcraft give <trigger.name> blade"} @trigger 0.04
+
+RecompensaAcechador:
+  TargetConditions:
+  - isplayer
+  Skills:
+  - command{c="rustcraft give <trigger.name> landmine"} @trigger 0.08
+  - command{c="rustcraft give <trigger.name> hazmat"} @trigger 0.03
+
+RecompensaMutante:
+  TargetConditions:
+  - isplayer
+  Skills:
+  - command{c="rustcraft give <trigger.name> lock"} @trigger 0.10
+  - command{c="rustcraft give <trigger.name> cleaver"} @trigger 0.04
+
+RecompensaFrancotirador:
+  TargetConditions:
+  - isplayer
+  Skills:
+  - command{c="rustcraft give <trigger.name> radar"} @trigger 0.10
+  - command{c="rustcraft give <trigger.name> crossbow"} @trigger 0.03
+
+RecompensaPiromano:
+  TargetConditions:
+  - isplayer
+  Skills:
+  - command{c="rustcraft give <trigger.name> syringe"} @trigger 0.10
+  - command{c="rustcraft give <trigger.name> flamethrower"} @trigger 0.04
+
+RecompensaCentinela:
+  TargetConditions:
+  - isplayer
+  Skills:
+  - command{c="rustcraft give <trigger.name> key"} @trigger 0.10
+  - command{c="rustcraft give <trigger.name> berserk"} @trigger 0.03
+
+RecompensaCapataz:
+  TargetConditions:
+  - isplayer
+  Skills:
+  - message{m="&8[&6☢&8] &e<trigger.name> &7ha derrotado al &6&lCapataz de la Chatarra&7!"} @PlayersInRadius{r=60}
+  - randomskill{skills=DarKey,DarFlare,DarSyringe,DarRadar} @trigger 1.0
+  - randomskill{skills=DarCleaver,DarBlade,DarScrapChest,DarScrapHelmet} @trigger 0.35
+
+RecompensaPerforador:
+  TargetConditions:
+  - isplayer
+  Skills:
+  - message{m="&8[&6⛏&8] &e<trigger.name> &7ha destruido a &e&lEl Perforador &7en la Mina Abandonada!"} @PlayersInRadius{r=80}
+  - command{c="rustcraft give <trigger.name> key"} @trigger 0.50
+  - command{c="rustcraft give <trigger.name> c4"} @trigger 0.15
+  - randomskill{skills=DarCleaver,DarHammer,DarRoadsignHead,DarRoadsignChest,DarRoadsignLegs,DarRoadsignBoots} @trigger 0.35
+
+RecompensaPacienteCero:
+  TargetConditions:
+  - isplayer
+  Skills:
+  - message{m="&8[&d☣&8] &e<trigger.name> &7ha neutralizado a &d&lPaciente Cero &7en el Hospital!"} @PlayersInRadius{r=80}
+  - command{c="rustcraft give <trigger.name> syringe"} @trigger 1.0
+  - command{c="rustcraft give <trigger.name> syringe"} @trigger 1.0
+  - randomskill{skills=DarHazmatHead,DarHazmatChest,DarHazmatLegs,DarHazmatBoots} @trigger 0.35
+
+RecompensaColoso:
+  TargetConditions:
+  - isplayer
+  Skills:
+  - message{m="&8[&a☢&8] &e<trigger.name> &7ha purgado al &a&lColoso Radiactivo &7en el Búnker!"} @PlayersInRadius{r=90}
+  - command{c="rustcraft give <trigger.name> key"} @trigger 1.0
+  - command{c="rustcraft give <trigger.name> flare"} @trigger 0.50
+  - randomskill{skills=DarHazmatHead,DarHazmatChest,DarHazmatLegs,DarHazmatBoots} @trigger 0.45
+  - randomskill{skills=DarC4,DarBerserk} @trigger 0.30
+
+RecompensaJuggernaut:
+  TargetConditions:
+  - isplayer
+  Skills:
+  - message{m="&8[&b🛡&8] &e<trigger.name> &7ha derribado al &b&lJuggernaut de Asalto &7en la Ciudad en Ruinas!"} @PlayersInRadius{r=120}
+  - command{c="rustcraft give <trigger.name> key"} @trigger 1.0
+  - command{c="rustcraft give <trigger.name> flare"} @trigger 0.75
+  - randomskill{skills=DarCrossbow,DarShield,DarRoadsignHead,DarRoadsignChest,DarRoadsignLegs,DarRoadsignBoots} @trigger 0.45
+  - command{c="rustcraft give <trigger.name> c4"} @trigger 0.40
+
+RecompensaSenorOxido:
+  TargetConditions:
+  - isplayer
+  Skills:
+  - message{m="&8[&c☢&8] &e<trigger.name> &7ha derrocado al &4&lRey Óxido &7en la Base Militar!"} @PlayersInRadius{r=150}
+  - command{c="rustcraft give <trigger.name> flare"} @trigger 1.0
+  - command{c="rustcraft give <trigger.name> c4"} @trigger 1.0
+  - randomskill{skills=DarFlamethrower,DarCrossbow,DarCleaver,DarShield} @trigger 1.0
+  - command{c="rustcraft give <trigger.name> berserk"} @trigger 0.50
+  - randomskill{skills=DarT60Head,DarT60Chest,DarT60Legs,DarT60Boots} @trigger 0.25
+
+# Helpers para randomskill (1 item aleatorio del pool sin duplicar)
+DarKey:
+  Skills:
+  - command{c="rustcraft give <trigger.name> key"} @trigger
+DarFlare:
+  Skills:
+  - command{c="rustcraft give <trigger.name> flare"} @trigger
+DarSyringe:
+  Skills:
+  - command{c="rustcraft give <trigger.name> syringe"} @trigger
+DarRadar:
+  Skills:
+  - command{c="rustcraft give <trigger.name> radar"} @trigger
+DarBlade:
+  Skills:
+  - command{c="rustcraft give <trigger.name> blade"} @trigger
+DarCleaver:
+  Skills:
+  - command{c="rustcraft give <trigger.name> cleaver"} @trigger
+DarHammer:
+  Skills:
+  - command{c="rustcraft give <trigger.name> hammer"} @trigger
+DarShield:
+  Skills:
+  - command{c="rustcraft give <trigger.name> shield"} @trigger
+DarScrapChest:
+  Skills:
+  - command{c="rustcraft give <trigger.name> scrap_chest"} @trigger
+DarScrapHelmet:
+  Skills:
+  - command{c="rustcraft give <trigger.name> scrap_helmet"} @trigger
+DarRoadsignHead:
+  Skills:
+  - command{c="rustcraft give <trigger.name> roadsign_helmet"} @trigger
+DarRoadsignChest:
+  Skills:
+  - command{c="rustcraft give <trigger.name> roadsign_chest"} @trigger
+DarRoadsignLegs:
+  Skills:
+  - command{c="rustcraft give <trigger.name> roadsign_legs"} @trigger
+DarRoadsignBoots:
+  Skills:
+  - command{c="rustcraft give <trigger.name> roadsign_boots"} @trigger
+DarHazmatHead:
+  Skills:
+  - command{c="rustcraft give <trigger.name> hazmat"} @trigger
+DarHazmatChest:
+  Skills:
+  - command{c="rustcraft give <trigger.name> hazmat_chest"} @trigger
+DarHazmatLegs:
+  Skills:
+  - command{c="rustcraft give <trigger.name> hazmat_legs"} @trigger
+DarHazmatBoots:
+  Skills:
+  - command{c="rustcraft give <trigger.name> hazmat_boots"} @trigger
+DarT60Head:
+  Skills:
+  - command{c="rustcraft give <trigger.name> t60_helmet"} @trigger
+DarT60Chest:
+  Skills:
+  - command{c="rustcraft give <trigger.name> t60_chest"} @trigger
+DarT60Legs:
+  Skills:
+  - command{c="rustcraft give <trigger.name> t60_legs"} @trigger
+DarT60Boots:
+  Skills:
+  - command{c="rustcraft give <trigger.name> t60_boots"} @trigger
+DarC4:
+  Skills:
+  - command{c="rustcraft give <trigger.name> c4"} @trigger
+DarBerserk:
+  Skills:
+  - command{c="rustcraft give <trigger.name> berserk"} @trigger
+DarFlamethrower:
+  Skills:
+  - command{c="rustcraft give <trigger.name> flamethrower"} @trigger
+DarCrossbow:
+  Skills:
+  - command{c="rustcraft give <trigger.name> crossbow"} @trigger
+
+# ==============================================================================
+# PLACA DINÁMICA ENCIMA DE MOBS ESPECIALES (los bosses usan solo BossBar)
+# ==============================================================================
+
+PlacaSaqueador:
+  Skills:
+  - delay 1
+  - 'setname{name="<#E85D04>⚔ <gradient:#E85D04:#F48C06>ꜱᴀǫᴜᴇᴀᴅᴏʀ</gradient> <#64748B>· <#EF4444>❤ <caster.hp>/<caster.mhp> <#64748B>· <#F59E0B>⚔6 <#38BDF8>🛡4"} @self'
+
+PlacaAcechador:
+  Skills:
+  - delay 1
+  - 'setname{name="<#22C55E>☣ <gradient:#22C55E:#84CC16>ᴀᴄᴇᴄʜᴀᴅᴏʀ</gradient> <#64748B>· <#EF4444>❤ <caster.hp>/<caster.mhp> <#64748B>· <#F59E0B>⚔6 <#38BDF8>🛡4"} @self'
+
+PlacaMutante:
+  Skills:
+  - delay 1
+  - 'setname{name="<#84CC16>☠ <gradient:#16A34A:#A3E635>ᴍᴜᴛᴀɴᴛᴇ</gradient> <#64748B>· <#EF4444>❤ <caster.hp>/<caster.mhp> <#64748B>· <#F59E0B>⚔8 <#38BDF8>🛡8"} @self'
+
+PlacaFrancotirador:
+  Skills:
+  - delay 1
+  - 'setname{name="<#FACC15>🏹 <gradient:#FDE047:#F97316>ꜰʀᴀɴᴄᴏᴛɪʀᴀᴅᴏʀ</gradient> <#64748B>· <#EF4444>❤ <caster.hp>/<caster.mhp> <#64748B>· <#F59E0B>⚔8 <#38BDF8>🛡6"} @self'
+
+PlacaPiromano:
+  Skills:
+  - delay 1
+  - 'setname{name="<#F97316>🔥 <gradient:#EF4444:#FB923C>ᴘɪʀóᴍᴀɴᴏ</gradient> <#64748B>· <#EF4444>❤ <caster.hp>/<caster.mhp> <#64748B>· <#F59E0B>⚔9 <#38BDF8>🛡8"} @self'
+
+PlacaCentinela:
+  Skills:
+  - delay 1
+  - 'setname{name="<#C084FC>✦ <gradient:#9333EA:#E879F9>ᴄᴇɴᴛɪɴᴇʟᴀ</gradient> <#64748B>· <#EF4444>❤ <caster.hp>/<caster.mhp> <#64748B>· <#F59E0B>⚔11 <#38BDF8>🛡8"} @self'

@@ -1,0 +1,20 @@
+{
+  "model": {
+    "type": "minecraft:range_dispatch",
+    "property": "minecraft:custom_model_data",
+    "fallback": { "type": "minecraft:model", "model": "minecraft:item/diamond" },
+    "entries": [
+      {
+        "threshold": 9123.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "rustcraft:item/gui_rank_veterano"
+        }
+      },
+      {
+        "threshold": 9124.0,
+        "model": { "type": "minecraft:model", "model": "minecraft:item/diamond" }
+      }
+    ]
+  }
+}

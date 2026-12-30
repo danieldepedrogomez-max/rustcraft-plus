@@ -1,0 +1,130 @@
+# ==============================================================================
+# PipirodMC — Spawners de Bosses en los 5 Monumentos Únicos · v2
+# Coordenadas verificadas contra los .schem de producción (25/25 suelo sólido
+# + 5x5x4..5 bloques de aire despejado).
+# ==============================================================================
+
+BossMinaPerforador:
+  MobName: ElPerforador
+  World: world
+  X: -621
+  Y: 44
+  Z: -739
+  Radius: 0
+  UseTimer: true
+  MaxMobs: 1
+  MobLevel: 1
+  MobsPerSpawn: 1
+  Cooldown: 2700
+  CooldownTimer: 0
+  Warmup: 0
+  WarmupTimer: 0
+  CheckForPlayers: true
+  ActivationRange: 40
+  LeashRange: 26
+  HealOnLeash: true
+  ResetThreatOnLeash: true
+  ShowFlames: false
+  Breakable: false
+  Conditions: []
+  ActiveMobs: 0
+
+BossHospitalPacienteCero:
+  MobName: PacienteCero
+  World: world
+  X: 708
+  Y: 93
+  Z: 100
+  Radius: 0
+  UseTimer: true
+  MaxMobs: 1
+  MobLevel: 1
+  MobsPerSpawn: 1
+  Cooldown: 3600
+  CooldownTimer: 0
+  Warmup: 0
+  WarmupTimer: 0
+  CheckForPlayers: true
+  ActivationRange: 45
+  LeashRange: 28
+  HealOnLeash: true
+  ResetThreatOnLeash: true
+  ShowFlames: false
+  Breakable: false
+  Conditions: []
+  ActiveMobs: 0
+
+BossBunkerColoso:
+  MobName: ColosoRadiactivo
+  World: world
+  X: -716
+  Y: 50
+  Z: 655
+  Radius: 0
+  UseTimer: true
+  MaxMobs: 1
+  MobLevel: 1
+  MobsPerSpawn: 1
+  Cooldown: 4500
+  CooldownTimer: 0
+  Warmup: 0
+  WarmupTimer: 0
+  CheckForPlayers: true
+  ActivationRange: 45
+  LeashRange: 26
+  HealOnLeash: true
+  ResetThreatOnLeash: true
+  ShowFlames: false
+  Breakable: false
+  Conditions: []
+  ActiveMobs: 0
+
+BossCiudadJuggernaut:
+  MobName: JuggernautAsalto
+  World: world
+  X: 1000
+  Y: 70
+  Z: 1050
+  Radius: 0
+  UseTimer: true
+  MaxMobs: 1
+  MobLevel: 1
+  MobsPerSpawn: 1
+  Cooldown: 5400
+  CooldownTimer: 0
+  Warmup: 0
+  WarmupTimer: 0
+  CheckForPlayers: true
+  ActivationRange: 55
+  LeashRange: 42
+  HealOnLeash: true
+  ResetThreatOnLeash: true
+  ShowFlames: false
+  Breakable: false
+  Conditions: []
+  ActiveMobs: 0
+
+BossBaseReyOxido:
+  MobName: SenorDelOxido
+  World: world
+  X: 105
+  Y: 97
+  Z: -1600
+  Radius: 0
+  UseTimer: true
+  MaxMobs: 1
+  MobLevel: 1
+  MobsPerSpawn: 1
+  Cooldown: 7200
+  CooldownTimer: 0
+  Warmup: 0
+  WarmupTimer: 0
+  CheckForPlayers: true
+  ActivationRange: 60
+  LeashRange: 45
+  HealOnLeash: true
+  ResetThreatOnLeash: true
+  ShowFlames: false
+  Breakable: false
+  Conditions: []
+  ActiveMobs: 0

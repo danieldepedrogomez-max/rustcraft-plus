@@ -1,0 +1,20 @@
+{
+  "model": {
+    "type": "minecraft:range_dispatch",
+    "property": "minecraft:custom_model_data",
+    "fallback": { "type": "minecraft:model", "model": "minecraft:item/coal" },
+    "entries": [
+      {
+        "threshold": 9121.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "rustcraft:item/gui_rank_recluta"
+        }
+      },
+      {
+        "threshold": 9122.0,
+        "model": { "type": "minecraft:model", "model": "minecraft:item/coal" }
+      }
+    ]
+  }
+}

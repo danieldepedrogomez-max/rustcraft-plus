@@ -12,6 +12,7 @@ import com.rustcraft.hook.WorldEditHook;
 import com.rustcraft.hook.WorldGuardHook;
 import com.rustcraft.storage.SqliteClanRepository;
 import com.rustcraft.ui.BlockVisualService;
+import com.rustcraft.ui.FloatingTitleService;
 import com.rustcraft.ui.HudService;
 import com.rustcraft.ui.TerritoryIndex;
 import com.rustcraft.ui.WorldEffectsService;
@@ -24,6 +25,7 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
+import org.bukkit.block.BlockState;
 import org.bukkit.block.Container;
 import org.bukkit.block.Sign;
 import org.bukkit.block.data.Directional;
@@ -65,6 +67,7 @@ public class StructureService implements Listener {
     private static final int[] CARDINAL_ROTATIONS = {0, 90, 180, 270};
 
     public record PasteResult(boolean success, StructureInstance instance, int cratesConverted, String message) {}
+    public record StructureLootStatus(boolean cycleActive, boolean hasActiveLoot, long remainingMillis) {}
 
     private final JavaPlugin plugin;
     private final ConfigService configService;
@@ -82,6 +85,7 @@ public class StructureService implements Listener {
     private HudService hudService;
     private WorldEffectsService worldEffectsService;
     private BlockVisualService blockVisualService;
+    private FloatingTitleService floatingTitleService;
     private SpecialItemService specialItemService;
     private LocalizationService localizationService;
     private ClanProgressionService progressionService;
@@ -95,6 +99,7 @@ public class StructureService implements Listener {
     private final Map<String, Map<Long, List<StructureInstance>>> structuresByChunk = new ConcurrentHashMap<>();
     private final Map<Long, List<SqliteClanRepository.LootSlotRecord>> lootSlotsByStructure = new ConcurrentHashMap<>();
     private final Map<Long, Long> smallNextCycleMillis = new ConcurrentHashMap<>();
+    private final Map<Long, Long> monumentNextCycleMillis = new ConcurrentHashMap<>();
     private final List<StructureInstance> structureInstances = Collections.synchronizedList(new ArrayList<>());
     private final List<SqliteClanRepository.StructureRecord> structureRecords = Collections.synchronizedList(new ArrayList<>());
 
@@ -122,6 +127,7 @@ public class StructureService implements Listener {
     private boolean randomGenerationEnabled;
     private boolean protectSmallStructures;
     private long smallRefillMillis;
+    private long monumentRefillMillis;
     private int smallMaxActiveCrates;
     private double smallCountWeight1;
     private double smallCountWeight2;
@@ -152,6 +158,7 @@ public class StructureService implements Listener {
     public void setHudService(HudService hudService) { this.hudService = hudService; }
     public void setWorldEffectsService(WorldEffectsService worldEffectsService) { this.worldEffectsService = worldEffectsService; }
     public void setBlockVisualService(BlockVisualService blockVisualService) { this.blockVisualService = blockVisualService; }
+    public void setFloatingTitleService(FloatingTitleService floatingTitleService) { this.floatingTitleService = floatingTitleService; }
     public void setSpecialItemService(SpecialItemService specialItemService) { this.specialItemService = specialItemService; }
     public void setLocalizationService(LocalizationService localizationService) { this.localizationService = localizationService; }
     public void setProgressionService(ClanProgressionService progressionService) { this.progressionService = progressionService; }
@@ -173,6 +180,20 @@ public class StructureService implements Listener {
         Map<Long, List<SqliteClanRepository.LootSlotRecord>> loadedSlots = repository.loadAllStructureLootSlots().join();
         if (loadedSlots != null) {
             lootSlotsByStructure.putAll(loadedSlots);
+        }
+
+        // 1c. Load structure-wide refill cycle timestamps
+        Map<Long, Long> loadedRefills = repository.loadAllStructureRefillTimes().join();
+        if (loadedRefills != null) {
+            for (Map.Entry<Long, Long> entry : loadedRefills.entrySet()) {
+                long sid = entry.getKey();
+                long nextAt = entry.getValue();
+                if (lootSlotsByStructure.containsKey(sid)) {
+                    smallNextCycleMillis.put(sid, nextAt);
+                } else {
+                    monumentNextCycleMillis.put(sid, nextAt);
+                }
+            }
         }
 
         // 2. Also load legacy rc_structures chunks not already indexed
@@ -241,7 +262,8 @@ public class StructureService implements Listener {
 
         this.randomGenerationEnabled = plugin.getConfig().getBoolean("structures.random-generation-enabled", true);
         this.protectSmallStructures = plugin.getConfig().getBoolean("structures.protect-small-structures", true);
-        this.smallRefillMillis = Math.max(30L, plugin.getConfig().getLong("structures.small-loot.refill-seconds", 420L)) * 1000L;
+        this.smallRefillMillis = Math.max(30L, plugin.getConfig().getLong("structures.small-loot.refill-seconds", 3600L)) * 1000L;
+        this.monumentRefillMillis = Math.max(30L, plugin.getConfig().getLong("structures.monument-loot.refill-seconds", 10800L)) * 1000L;
         this.smallMaxActiveCrates = Math.max(1, Math.min(3, plugin.getConfig().getInt("structures.small-loot.max-active-crates", 3)));
         this.smallCountWeight1 = Math.max(0.0, plugin.getConfig().getDouble("structures.small-loot.count-weights.one", 0.45));
         this.smallCountWeight2 = Math.max(0.0, plugin.getConfig().getDouble("structures.small-loot.count-weights.two", 0.40));
@@ -266,13 +288,13 @@ public class StructureService implements Listener {
         this.ring3Mult = Math.max(0.5, plugin.getConfig().getDouble("structures.loot-distance-scaling.ring-3-multiplier", 1.50));
 
         respawnMillisByTier.put(LootCrateTier.COMMON,
-                Math.max(10L, plugin.getConfig().getLong("structures.common-chest-respawn-seconds", 300L)) * 1000L);
+                Math.max(10L, plugin.getConfig().getLong("structures.common-chest-respawn-seconds", 10800L)) * 1000L);
         respawnMillisByTier.put(LootCrateTier.MEDICAL,
-                Math.max(10L, plugin.getConfig().getLong("structures.medical-chest-respawn-seconds", 420L)) * 1000L);
+                Math.max(10L, plugin.getConfig().getLong("structures.medical-chest-respawn-seconds", 10800L)) * 1000L);
         respawnMillisByTier.put(LootCrateTier.MILITARY,
-                Math.max(10L, plugin.getConfig().getLong("structures.advanced-chest-respawn-seconds", 900L)) * 1000L);
+                Math.max(10L, plugin.getConfig().getLong("structures.advanced-chest-respawn-seconds", 10800L)) * 1000L);
         respawnMillisByTier.put(LootCrateTier.ELITE,
-                Math.max(10L, plugin.getConfig().getLong("structures.elite-chest-respawn-seconds", 1500L)) * 1000L);
+                Math.max(10L, plugin.getConfig().getLong("structures.elite-chest-respawn-seconds", 10800L)) * 1000L);
 
         if (worldEditHook != null && worldEditHook.isAvailable()) {
             worldEditHook.reloadSchematics();
@@ -333,10 +355,13 @@ public class StructureService implements Listener {
 
     @EventHandler(priority = EventPriority.LOW)
     public void onChunkLoad(ChunkLoadEvent event) {
-        if (!event.isNewChunk() || !randomGenerationEnabled) return;
-        if (worldEditHook == null || !worldEditHook.isAvailable()) return;
-
         Chunk chunk = event.getChunk();
+        if (!event.isNewChunk()) {
+            rehydrateChunkLootChests(chunk);
+            return;
+        }
+        if (!randomGenerationEnabled) return;
+        if (worldEditHook == null || !worldEditHook.isAvailable()) return;
         World world = chunk.getWorld();
         if (world.getEnvironment() != World.Environment.NORMAL) return;
 
@@ -735,10 +760,12 @@ public class StructureService implements Listener {
         }
         lootSlotsByStructure.remove(finalTarget.id());
         smallNextCycleMillis.remove(finalTarget.id());
+        monumentNextCycleMillis.remove(finalTarget.id());
         if (repository != null) {
             repository.deleteStructureInstance(target.id());
             repository.deleteGeneratedStructure(target.world(), target.chunkX(), target.chunkZ());
             repository.deleteStructureLootSlots(target.id());
+            repository.deleteStructureRefillTime(target.id());
         }
         undoFile.delete();
 
@@ -1100,6 +1127,7 @@ public class StructureService implements Listener {
 
         for (int i = 0; i < shuffled.size(); i++) {
             SqliteClanRepository.LootSlotRecord s = shuffled.get(i);
+            if (!world.isChunkLoaded(s.x() >> 4, s.z() >> 4)) continue;
             Block b = world.getBlockAt(s.x(), s.y(), s.z());
             if (!(b.getState() instanceof Container container)) continue;
 
@@ -1135,13 +1163,65 @@ public class StructureService implements Listener {
             }
         }
         smallNextCycleMillis.put(structureId, Long.MAX_VALUE);
+        if (repository != null) {
+            repository.deleteStructureRefillTime(structureId);
+        }
+        if (floatingTitleService != null) {
+            StructureInstance inst = findStructureById(structureId);
+            if (inst != null) floatingTitleService.updateStructureTitle(inst);
+        }
         return activeCount;
+    }
+
+    private void persistSmallNextCycle(World world, long structureId, long nextCycleAt) {
+        smallNextCycleMillis.put(structureId, nextCycleAt);
+        if (repository != null) {
+            repository.saveStructureRefillTime(structureId, nextCycleAt);
+        }
+        List<SqliteClanRepository.LootSlotRecord> slots = lootSlotsByStructure.get(structureId);
+        if (world == null || slots == null) return;
+        for (SqliteClanRepository.LootSlotRecord s : slots) {
+            if (!world.isChunkLoaded(s.x() >> 4, s.z() >> 4)) continue;
+            Block sb = world.getBlockAt(s.x(), s.y(), s.z());
+            if (sb.getState() instanceof Container sc) {
+                sc.getPersistentDataContainer().set(lootNextRefillKey, PersistentDataType.LONG, nextCycleAt);
+                sc.update();
+            }
+        }
+    }
+
+    private void persistMonumentNextCycle(long structureId, long nextCycleAt) {
+        monumentNextCycleMillis.put(structureId, nextCycleAt);
+        if (repository != null) {
+            repository.saveStructureRefillTime(structureId, nextCycleAt);
+        }
+    }
+
+    private StructureInstance findStructureAt(Location loc) {
+        if (loc == null || loc.getWorld() == null) return null;
+        String wKey = loc.getWorld().getName().toLowerCase(Locale.ROOT);
+        Map<Long, List<StructureInstance>> chunkMap = structuresByChunk.get(wKey);
+        if (chunkMap == null) return null;
+        int bx = loc.getBlockX();
+        int by = loc.getBlockY();
+        int bz = loc.getBlockZ();
+        List<StructureInstance> bucket = chunkMap.get(TerritoryIndex.chunkKey(Math.floorDiv(bx, 16), Math.floorDiv(bz, 16)));
+        if (bucket == null) return null;
+        synchronized (bucket) {
+            for (StructureInstance inst : bucket) {
+                if (inst.contains(loc.getWorld().getName(), bx, by, bz, 2)) {
+                    return inst;
+                }
+            }
+        }
+        return null;
     }
 
     private boolean hasAnyActiveBarrelLeft(World world, long structureId) {
         List<SqliteClanRepository.LootSlotRecord> slots = lootSlotsByStructure.get(structureId);
         if (world == null || slots == null) return false;
         for (SqliteClanRepository.LootSlotRecord s : slots) {
+            if (!world.isChunkLoaded(s.x() >> 4, s.z() >> 4)) continue;
             Block b = world.getBlockAt(s.x(), s.y(), s.z());
             if (b.getState() instanceof Container c) {
                 byte act = c.getPersistentDataContainer().getOrDefault(lootActiveKey, PersistentDataType.BYTE, (byte) 0);
@@ -1233,6 +1313,107 @@ public class StructureService implements Listener {
         return false;
     }
 
+    /**
+     * Rehydrates monument and small-structure loot barrels inside a loaded chunk from their PDC tags
+     * so 3D ItemDisplay visuals, particles, and refill timers survive chunk unloads and server restarts.
+     */
+    public void rehydrateChunkLootChests(Chunk chunk) {
+        if (chunk == null) return;
+        World world = chunk.getWorld();
+        if (world.getEnvironment() != World.Environment.NORMAL) return;
+
+        long now = System.currentTimeMillis();
+        for (BlockState tile : chunk.getTileEntities()) {
+            if (!(tile instanceof Container container)) continue;
+            Material type = tile.getType();
+            if (type != Material.BARREL && type != Material.CHEST && type != Material.TRAPPED_CHEST) continue;
+
+            PersistentDataContainer pdc = container.getPersistentDataContainer();
+            String tierRaw = pdc.get(lootTierKey, PersistentDataType.STRING);
+            Long structId = pdc.get(lootStructureIdKey, PersistentDataType.LONG);
+            if (tierRaw == null && structId == null) continue;
+
+            Location loc = tile.getLocation();
+            String key = locationKey(loc);
+
+            if (structId != null && lootSlotsByStructure.containsKey(structId)) {
+                long persistedNext = pdc.getOrDefault(lootNextRefillKey, PersistentDataType.LONG, Long.MAX_VALUE);
+                if (persistedNext > 0L && persistedNext < Long.MAX_VALUE) {
+                    long existingNext = smallNextCycleMillis.getOrDefault(structId, Long.MAX_VALUE);
+                    if (existingNext == Long.MAX_VALUE || persistedNext < existingNext) {
+                        smallNextCycleMillis.put(structId, persistedNext);
+                    }
+                }
+                long nextCycle = smallNextCycleMillis.getOrDefault(structId, Long.MAX_VALUE);
+                if (now >= nextCycle) {
+                    // Wait until all slots or player interaction? Re-roll immediately only if already expired
+                    rollSmallStructureCycle(world, structId);
+                    continue;
+                }
+                byte active = pdc.getOrDefault(lootActiveKey, PersistentDataType.BYTE, (byte) 0);
+                if (active == 1) {
+                    LootCrateTier rolled = LootCrateTier.fromString(tierRaw);
+                    LootCrateTier capped = (rolled == LootCrateTier.ELITE) ? LootCrateTier.MILITARY : rolled;
+                    LootChestState state = new LootChestState(capped, false, 0L);
+                    lootChests.put(key, state);
+                    lootChestLocations.put(loc, state);
+                } else {
+                    lootChests.remove(key);
+                    lootChestLocations.remove(loc);
+                }
+            } else if (tierRaw != null) {
+                LootCrateTier tier = LootCrateTier.fromString(tierRaw);
+                long chestCycleEnd = pdc.getOrDefault(lootNextRefillKey, PersistentDataType.LONG, 0L);
+                StructureInstance owner = (structId != null)
+                        ? findStructureById(structId)
+                        : findStructureAt(loc);
+                if (owner != null && owner.category() == StructureCategory.MONUMENT) {
+                    long structCycleEnd = monumentNextCycleMillis.getOrDefault(owner.id(), 0L);
+                    boolean lootedInActiveCycle = (structCycleEnd > now) && (chestCycleEnd >= structCycleEnd);
+                    LootChestState state = new LootChestState(tier, lootedInActiveCycle, lootedInActiveCycle ? structCycleEnd : 0L);
+                    lootChests.put(key, state);
+                    lootChestLocations.put(loc, state);
+                } else {
+                    boolean looted = chestCycleEnd > now;
+                    LootChestState state = new LootChestState(tier, looted, chestCycleEnd);
+                    lootChests.put(key, state);
+                    lootChestLocations.put(loc, state);
+                }
+            }
+        }
+    }
+
+    /**
+     * Rolls any small structure whose 1h structure-wide cycle has expired while its chunk is loaded,
+     * so 3D crate visuals and particles refresh automatically even if players stay nearby.
+     */
+    public void tickExpiredSmallCycles() {
+        long now = System.currentTimeMillis();
+        for (Map.Entry<Long, Long> entry : smallNextCycleMillis.entrySet()) {
+            long nextAt = entry.getValue();
+            if (nextAt == Long.MAX_VALUE || now < nextAt) continue;
+            long structId = entry.getKey();
+            List<SqliteClanRepository.LootSlotRecord> slots = lootSlotsByStructure.get(structId);
+            if (slots == null || slots.isEmpty()) continue;
+            SqliteClanRepository.LootSlotRecord first = slots.get(0);
+            World w = Bukkit.getWorld(first.world());
+            if (w == null || !w.isChunkLoaded(first.x() >> 4, first.z() >> 4)) continue;
+            rollSmallStructureCycle(w, structId);
+        }
+    }
+
+    /**
+     * Rehydrates all currently loaded chunks (called once on startup/reload after DB load).
+     */
+    public void rehydrateLoadedChunks() {
+        for (World world : Bukkit.getWorlds()) {
+            if (world.getEnvironment() != World.Environment.NORMAL) continue;
+            for (Chunk chunk : world.getLoadedChunks()) {
+                rehydrateChunkLootChests(chunk);
+            }
+        }
+    }
+
     // ==================== LOOT INTERACTION & DISTANCE-SCALED REFILL ====================
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -1252,6 +1433,13 @@ public class StructureService implements Listener {
             Long structId = pdc.get(lootStructureIdKey, PersistentDataType.LONG);
             if (structId != null && lootSlotsByStructure.containsKey(structId)) {
                 long nextCycle = smallNextCycleMillis.getOrDefault(structId, Long.MAX_VALUE);
+                if (nextCycle == Long.MAX_VALUE) {
+                    long persistedNext = pdc.getOrDefault(lootNextRefillKey, PersistentDataType.LONG, Long.MAX_VALUE);
+                    if (persistedNext > 0L && persistedNext < Long.MAX_VALUE) {
+                        nextCycle = persistedNext;
+                        smallNextCycleMillis.put(structId, nextCycle);
+                    }
+                }
                 if (now >= nextCycle) {
                     rollSmallStructureCycle(b.getWorld(), structId);
                     if (!(b.getState() instanceof Container refreshed)) return;
@@ -1261,6 +1449,11 @@ public class StructureService implements Listener {
 
                 byte isActive = pdc.getOrDefault(lootActiveKey, PersistentDataType.BYTE, (byte) 0);
                 if (isActive != 1) {
+                    // Restart safety: if no active barrels remain and no cycle timer is scheduled, start one
+                    if (!hasAnyActiveBarrelLeft(b.getWorld(), structId)
+                            && smallNextCycleMillis.getOrDefault(structId, Long.MAX_VALUE) == Long.MAX_VALUE) {
+                        persistSmallNextCycle(b.getWorld(), structId, now + smallRefillMillis);
+                    }
                     // Inactive barrel in this cycle -> opens empty cleanly
                     return;
                 }
@@ -1282,8 +1475,15 @@ public class StructureService implements Listener {
                     hand.subtract(1);
                 }
 
+                // Start structure-wide 1h refill cycle as soon as the first active barrel is looted
+                long activeCycleEnd = smallNextCycleMillis.getOrDefault(structId, Long.MAX_VALUE);
+                if (activeCycleEnd == Long.MAX_VALUE || now >= activeCycleEnd) {
+                    activeCycleEnd = now + smallRefillMillis;
+                    persistSmallNextCycle(b.getWorld(), structId, activeCycleEnd);
+                }
+
                 pdc.set(lootActiveKey, PersistentDataType.BYTE, (byte) 0);
-                pdc.set(lootNextRefillKey, PersistentDataType.LONG, now + smallRefillMillis);
+                pdc.set(lootNextRefillKey, PersistentDataType.LONG, activeCycleEnd);
                 container.update();
                 refillChest(b, tier);
 
@@ -1291,11 +1491,15 @@ public class StructureService implements Listener {
                 LootChestState tracked = lootChests.computeIfAbsent(locationKey(loc),
                         k -> new LootChestState(tier, true, now + smallRefillMillis));
                 tracked.looted = true;
-                tracked.nextRefillTime = now + smallRefillMillis;
+                tracked.nextRefillTime = activeCycleEnd;
                 lootChestLocations.put(loc, tracked);
 
                 if (blockVisualService != null) {
                     blockVisualService.hideLootCrateVisual(loc);
+                }
+                if (floatingTitleService != null) {
+                    StructureInstance inst = findStructureById(structId);
+                    if (inst != null) floatingTitleService.updateStructureTitle(inst);
                 }
                 if (tier.requiresKeycard() && hudService != null) {
                     hudService.playSoundAt(loc, "keycard-unlock", 1.0f);
@@ -1307,20 +1511,38 @@ public class StructureService implements Listener {
                         progressionService.awardXp(c, tier.getClanXpReward(), tier.getDisplayName(es));
                     }
                 }
-
-                // Start next rotation cooldown once all active barrels in this small structure are looted
-                if (!hasAnyActiveBarrelLeft(b.getWorld(), structId)) {
-                    smallNextCycleMillis.put(structId, now + smallRefillMillis);
-                }
                 return;
             }
 
-            // 2. Monument / fixed-tier loot crates (COMMON / MEDICAL / MILITARY / ELITE)
+            // 2. Monument / fixed-tier loot crates (structure-wide refill cycle!)
             String tierRaw = pdc.get(lootTierKey, PersistentDataType.STRING);
             if (tierRaw != null) {
                 LootCrateTier tier = LootCrateTier.fromString(tierRaw);
-                long nextRefill = pdc.getOrDefault(lootNextRefillKey, PersistentDataType.LONG, 0L);
-                if (now >= nextRefill) {
+                StructureInstance owner = (structId != null)
+                        ? findStructureById(structId)
+                        : findStructureAt(b.getLocation());
+
+                long chestCycleEnd = pdc.getOrDefault(lootNextRefillKey, PersistentDataType.LONG, 0L);
+                long cycleEnd;
+                boolean canLoot;
+
+                if (owner != null && owner.category() == StructureCategory.MONUMENT) {
+                    cycleEnd = monumentNextCycleMillis.getOrDefault(owner.id(), 0L);
+                    if (cycleEnd <= now) {
+                        // Previous cycle ended (or none started yet) -> ready to start a new 3h structure-wide cycle
+                        canLoot = true;
+                        cycleEnd = now + monumentRefillMillis;
+                    } else {
+                        // Cycle is active: each chest can still be looted once during this cycle
+                        canLoot = chestCycleEnd < cycleEnd;
+                    }
+                } else {
+                    canLoot = now >= chestCycleEnd;
+                    long respawnMs = respawnMillisByTier.getOrDefault(tier, monumentRefillMillis);
+                    cycleEnd = now + respawnMs;
+                }
+
+                if (canLoot) {
                     if (tier.requiresKeycard() && configService.isAdvancedChestRequireKey() && specialItemService != null) {
                         Player opener = event.getPlayer();
                         ItemStack hand = opener.getInventory().getItemInMainHand();
@@ -1335,20 +1557,30 @@ public class StructureService implements Listener {
                         hand.subtract(1);
                     }
 
-                    long respawnMs = respawnMillisByTier.getOrDefault(tier, tier.getDefaultRespawnSeconds() * 1000L);
-                    long nextTime = now + respawnMs;
-                    pdc.set(lootNextRefillKey, PersistentDataType.LONG, nextTime);
+                    // Persist structure-wide cycle timestamp when this is the first chest looted in the cycle
+                    if (owner != null && owner.category() == StructureCategory.MONUMENT) {
+                        if (monumentNextCycleMillis.getOrDefault(owner.id(), 0L) <= now) {
+                            persistMonumentNextCycle(owner.id(), cycleEnd);
+                        }
+                        pdc.set(lootStructureIdKey, PersistentDataType.LONG, owner.id());
+                    }
+
+                    pdc.set(lootNextRefillKey, PersistentDataType.LONG, cycleEnd);
                     container.update();
                     refillChest(b, tier);
 
+                    final long finalCycleEnd = cycleEnd;
                     LootChestState tracked = lootChests.computeIfAbsent(locationKey(b.getLocation()),
-                            k -> new LootChestState(tier, true, nextTime));
+                            k -> new LootChestState(tier, true, finalCycleEnd));
                     tracked.looted = true;
-                    tracked.nextRefillTime = nextTime;
+                    tracked.nextRefillTime = finalCycleEnd;
                     lootChestLocations.put(b.getLocation(), tracked);
 
                     if (blockVisualService != null) {
                         blockVisualService.hideLootCrateVisual(b.getLocation());
+                    }
+                    if (floatingTitleService != null && owner != null) {
+                        floatingTitleService.updateStructureTitle(owner);
                     }
                     if (tier.requiresKeycard() && hudService != null) {
                         hudService.playSoundAt(b.getLocation(), "keycard-unlock", tier == LootCrateTier.ELITE ? 0.85f : 1.0f);
@@ -1406,7 +1638,9 @@ public class StructureService implements Listener {
         switch (tier) {
             case COMMON -> {
                 if (specialItemService != null && random.nextDouble() <= Math.min(0.65, 0.35 * distMult)) {
-                    String[] commonDrops = {"key", "lock", "hammer", "syringe"};
+                    String[] commonDrops = {"key", "lock", "hammer", "syringe",
+                            "vault_visor", "vault_chest", "vault_legs", "vault_boots",
+                            "outlaw_hat", "outlaw_boots"};
                     ItemStack drop = specialItemService.createByType(commonDrops[random.nextInt(commonDrops.length)], "Scrap");
                     if (drop != null) putRandomEmptySlot(inv, drop);
                 }
@@ -1417,8 +1651,9 @@ public class StructureService implements Listener {
                     putRandomEmptySlot(inv, createPotion(random.nextBoolean() ? PotionType.STRONG_REGENERATION : PotionType.STRONG_SWIFTNESS));
                 }
                 if (specialItemService != null && random.nextDouble() <= Math.min(0.90, 0.70 * distMult)) {
-                    String pick = random.nextDouble() <= 0.65 ? "syringe" : (random.nextBoolean() ? "hazmat" : "banner");
-                    ItemStack drop = specialItemService.createByType(pick, "Medical");
+                    String[] medDrops = {"syringe", "syringe", "syringe", "hazmat", "hazmat_chest", "hazmat_legs", "hazmat_boots",
+                            "vault_chest", "vault_legs", "arctic_hood", "arctic_boots", "banner"};
+                    ItemStack drop = specialItemService.createByType(medDrops[random.nextInt(medDrops.length)], "Medical");
                     if (drop != null) putRandomEmptySlot(inv, drop);
                 }
             }
@@ -1427,7 +1662,12 @@ public class StructureService implements Listener {
                     putRandomEmptySlot(inv, createEnchantedCombatGear(distMult >= 1.45));
                 }
                 if (specialItemService != null && random.nextDouble() <= Math.min(0.90, 0.65 * distMult)) {
-                    String[] milDrops = {"c4", "syringe", "radar", "landmine", "flare", "lock", "berserk", "banner", "cleaver", "blade", "crossbow", "shield"};
+                    String[] milDrops = {"c4", "syringe", "radar", "landmine", "flare", "lock", "berserk", "banner",
+                            "cleaver", "blade", "crossbow", "shield",
+                            "scrap_helmet", "scrap_chest", "scrap_legs", "scrap_boots",
+                            "outlaw_hat", "outlaw_chest", "outlaw_legs", "outlaw_boots",
+                            "roadsign_helmet", "roadsign_chest", "roadsign_legs", "roadsign_boots",
+                            "arctic_hood", "arctic_chest", "arctic_legs", "arctic_boots"};
                     ItemStack drop = specialItemService.createByType(milDrops[random.nextInt(milDrops.length)], "Military");
                     if (drop != null) putRandomEmptySlot(inv, drop);
                 }
@@ -1435,7 +1675,11 @@ public class StructureService implements Listener {
             case ELITE -> {
                 putRandomEmptySlot(inv, createEnchantedCombatGear(true));
                 if (specialItemService != null) {
-                    String[] eliteDrops = {"c4", "flare", "berserk", "core", "radar", "banner", "landmine", "flamethrower", "crossbow", "hazmat", "cleaver"};
+                    String[] eliteDrops = {"c4", "flare", "berserk", "core", "radar", "banner", "landmine",
+                            "flamethrower", "crossbow", "hazmat", "cleaver",
+                            "t60_helmet", "t60_chest", "t60_legs", "t60_boots",
+                            "arctic_hood", "arctic_chest", "arctic_legs", "arctic_boots",
+                            "roadsign_helmet", "roadsign_chest"};
                     int count = random.nextDouble() <= Math.min(0.85, 0.45 * distMult) ? 2 : 1;
                     for (int i = 0; i < count; i++) {
                         ItemStack drop = specialItemService.createByType(eliteDrops[random.nextInt(eliteDrops.length)], "Elite");
@@ -1538,6 +1782,15 @@ public class StructureService implements Listener {
         hudService.onStructureDiscovered(player, type.getDisplayName());
     }
 
+    private StructureInstance findStructureById(long id) {
+        synchronized (structureInstances) {
+            for (StructureInstance inst : structureInstances) {
+                if (inst.id() == id) return inst;
+            }
+        }
+        return null;
+    }
+
     public Location getStructureTeleportLocationById(long id) {
         synchronized (structureInstances) {
             for (StructureInstance inst : structureInstances) {
@@ -1567,6 +1820,40 @@ public class StructureService implements Listener {
     public List<StructureInstance> getStructureInstances() {
         synchronized (structureInstances) {
             return new ArrayList<>(structureInstances);
+        }
+    }
+
+    /**
+     * Computes live loot availability and remaining refill time for a placed structure
+     * without force-loading any chunks.
+     */
+    public StructureLootStatus getStructureLootStatus(StructureInstance inst) {
+        if (inst == null) return new StructureLootStatus(false, true, 0L);
+        long now = System.currentTimeMillis();
+        if (inst.category() == StructureCategory.MONUMENT) {
+            long nextCycle = monumentNextCycleMillis.getOrDefault(inst.id(), 0L);
+            if (nextCycle <= now) {
+                return new StructureLootStatus(false, true, 0L);
+            }
+            boolean hasUnlooted = false;
+            for (Map.Entry<Location, LootChestState> e : lootChestLocations.entrySet()) {
+                Location loc = e.getKey();
+                if (loc.getWorld() == null) continue;
+                if (!inst.contains(loc.getWorld().getName(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ(), 2)) continue;
+                if (!e.getValue().looted) {
+                    hasUnlooted = true;
+                    break;
+                }
+            }
+            return new StructureLootStatus(true, hasUnlooted, Math.max(0L, nextCycle - now));
+        } else {
+            long nextCycle = smallNextCycleMillis.getOrDefault(inst.id(), Long.MAX_VALUE);
+            if (nextCycle == Long.MAX_VALUE || nextCycle <= now) {
+                return new StructureLootStatus(false, true, 0L);
+            }
+            World w = Bukkit.getWorld(inst.world());
+            boolean hasActive = hasAnyActiveBarrelLeft(w, inst.id());
+            return new StructureLootStatus(true, hasActive, Math.max(0L, nextCycle - now));
         }
     }
 

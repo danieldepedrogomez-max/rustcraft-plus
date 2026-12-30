@@ -381,6 +381,7 @@ public class WorldEffectsService implements Listener {
             Location loc = entry.getKey();
             StructureService.LootChestState state = entry.getValue();
             if (loc == null || loc.getWorld() == null) continue;
+            if (!loc.getWorld().isChunkLoaded(loc.getBlockX() >> 4, loc.getBlockZ() >> 4)) continue;
 
             // Only ready (non-looted or refilled) chests emit particles
             if (state.looted && now < state.nextRefillTime) {

@@ -15,7 +15,7 @@ class CustomModelIdsTest {
         List<Integer> ids = CustomModelIds.allModelIds();
         Set<Integer> unique = new HashSet<>(ids);
 
-        assertThat(ids).hasSize(50);
+        assertThat(ids).hasSize(72);
         assertThat(unique).as("No overlapping CustomModelData IDs allowed").hasSameSizeAs(ids);
         assertThat(ids).allMatch(id -> id > 0);
     }
@@ -46,6 +46,28 @@ class CustomModelIdsTest {
         assertThat(CustomModelIds.cmdForSpecialId("SCRAP_CHESTPLATE")).isEqualTo(CustomModelIds.SCRAP_CHESTPLATE);
         assertThat(CustomModelIds.cmdForSpecialId("SCRAP_LEGGINGS")).isEqualTo(CustomModelIds.SCRAP_LEGGINGS);
         assertThat(CustomModelIds.cmdForSpecialId("SCRAP_BOOTS")).isEqualTo(CustomModelIds.SCRAP_BOOTS);
+        assertThat(CustomModelIds.cmdForSpecialId("POWER_T60_HELMET")).isEqualTo(CustomModelIds.POWER_T60_HELMET);
+        assertThat(CustomModelIds.cmdForSpecialId("POWER_T60_CHESTPLATE")).isEqualTo(CustomModelIds.POWER_T60_CHESTPLATE);
+        assertThat(CustomModelIds.cmdForSpecialId("POWER_T60_LEGGINGS")).isEqualTo(CustomModelIds.POWER_T60_LEGGINGS);
+        assertThat(CustomModelIds.cmdForSpecialId("POWER_T60_BOOTS")).isEqualTo(CustomModelIds.POWER_T60_BOOTS);
+        assertThat(CustomModelIds.cmdForSpecialId("VAULT_VISOR")).isEqualTo(CustomModelIds.VAULT_VISOR);
+        assertThat(CustomModelIds.cmdForSpecialId("VAULT_CHESTPLATE")).isEqualTo(CustomModelIds.VAULT_CHESTPLATE);
+        assertThat(CustomModelIds.cmdForSpecialId("VAULT_LEGGINGS")).isEqualTo(CustomModelIds.VAULT_LEGGINGS);
+        assertThat(CustomModelIds.cmdForSpecialId("VAULT_BOOTS")).isEqualTo(CustomModelIds.VAULT_BOOTS);
+        assertThat(CustomModelIds.cmdForSpecialId("OUTLAW_HAT")).isEqualTo(CustomModelIds.OUTLAW_HAT);
+        assertThat(CustomModelIds.cmdForSpecialId("OUTLAW_CHESTPLATE")).isEqualTo(CustomModelIds.OUTLAW_CHESTPLATE);
+        assertThat(CustomModelIds.cmdForSpecialId("OUTLAW_LEGGINGS")).isEqualTo(CustomModelIds.OUTLAW_LEGGINGS);
+        assertThat(CustomModelIds.cmdForSpecialId("OUTLAW_BOOTS")).isEqualTo(CustomModelIds.OUTLAW_BOOTS);
+        assertThat(CustomModelIds.cmdForSpecialId("ARCTIC_HOOD")).isEqualTo(CustomModelIds.ARCTIC_HOOD);
+        assertThat(CustomModelIds.cmdForSpecialId("ARCTIC_CHESTPLATE")).isEqualTo(CustomModelIds.ARCTIC_CHESTPLATE);
+        assertThat(CustomModelIds.cmdForSpecialId("ARCTIC_LEGGINGS")).isEqualTo(CustomModelIds.ARCTIC_LEGGINGS);
+        assertThat(CustomModelIds.cmdForSpecialId("ARCTIC_BOOTS")).isEqualTo(CustomModelIds.ARCTIC_BOOTS);
+        assertThat(CustomModelIds.cmdForSpecialId("ROADSIGN_HELMET")).isEqualTo(CustomModelIds.ROADSIGN_HELMET);
+        assertThat(CustomModelIds.cmdForSpecialId("ROADSIGN_CHESTPLATE")).isEqualTo(CustomModelIds.ROADSIGN_CHESTPLATE);
+        assertThat(CustomModelIds.cmdForSpecialId("ROADSIGN_LEGGINGS")).isEqualTo(CustomModelIds.ROADSIGN_LEGGINGS);
+        assertThat(CustomModelIds.cmdForSpecialId("ROADSIGN_BOOTS")).isEqualTo(CustomModelIds.ROADSIGN_BOOTS);
+        assertThat(CustomModelIds.cmdForSpecialId("ROCKET_LAUNCHER")).isEqualTo(CustomModelIds.ROCKET_LAUNCHER);
+        assertThat(CustomModelIds.cmdForSpecialId("ROCKET_AMMO")).isEqualTo(CustomModelIds.ROCKET_AMMO);
         assertThat(CustomModelIds.cmdForSpecialId("UNKNOWN")).isNull();
         assertThat(CustomModelIds.cmdForSpecialId(null)).isNull();
     }

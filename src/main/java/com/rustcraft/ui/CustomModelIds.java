@@ -41,6 +41,36 @@ public final class CustomModelIds {
     public static final int SCRAP_LEGGINGS    = 1023; // Material.IRON_LEGGINGS
     public static final int SCRAP_BOOTS       = 1024; // Material.IRON_BOOTS
 
+    // Fallout & Rust Extended Armor Sets (equippable asset_id -> assets/rustcraft/equipment/*.json)
+    public static final int POWER_T60_HELMET     = 1025; // Material.NETHERITE_HELMET (3D)
+    public static final int POWER_T60_CHESTPLATE = 1026; // Material.NETHERITE_CHESTPLATE
+    public static final int POWER_T60_LEGGINGS   = 1027; // Material.NETHERITE_LEGGINGS
+    public static final int POWER_T60_BOOTS      = 1028; // Material.NETHERITE_BOOTS
+
+    public static final int VAULT_VISOR          = 1029; // Material.CHAINMAIL_HELMET (3D)
+    public static final int VAULT_CHESTPLATE     = 1030; // Material.CHAINMAIL_CHESTPLATE
+    public static final int VAULT_LEGGINGS       = 1031; // Material.CHAINMAIL_LEGGINGS
+    public static final int VAULT_BOOTS          = 1032; // Material.CHAINMAIL_BOOTS
+
+    public static final int OUTLAW_HAT           = 1033; // Material.IRON_HELMET (3D cowboy hat on top of head)
+    public static final int OUTLAW_CHESTPLATE    = 1034; // Material.IRON_CHESTPLATE
+    public static final int OUTLAW_LEGGINGS      = 1035; // Material.IRON_LEGGINGS
+    public static final int OUTLAW_BOOTS         = 1036; // Material.IRON_BOOTS
+
+    public static final int ARCTIC_HOOD          = 1037; // Material.DIAMOND_HELMET (3D)
+    public static final int ARCTIC_CHESTPLATE    = 1038; // Material.DIAMOND_CHESTPLATE
+    public static final int ARCTIC_LEGGINGS      = 1039; // Material.DIAMOND_LEGGINGS
+    public static final int ARCTIC_BOOTS         = 1040; // Material.DIAMOND_BOOTS
+
+    public static final int ROADSIGN_HELMET      = 1041; // Material.IRON_HELMET (3D Coffee Can)
+    public static final int ROADSIGN_CHESTPLATE  = 1042; // Material.IRON_CHESTPLATE
+    public static final int ROADSIGN_LEGGINGS    = 1043; // Material.IRON_LEGGINGS
+    public static final int ROADSIGN_BOOTS       = 1044; // Material.IRON_BOOTS
+
+    // Heavy Siege Launcher & Ammo (3D)
+    public static final int ROCKET_LAUNCHER      = 1045; // Material.NETHERITE_SCRAP (3D RPG)
+    public static final int ROCKET_AMMO          = 1046; // Material.FIREWORK_STAR (3D Warhead)
+
     // 10 3D World Block Visuals (dispatched on Material.PAPER inside per-player ItemDisplays)
     public static final int CLAN_CHEST_PROTECTED = 2001;
     public static final int CLAN_CHEST_EXPIRED   = 2002;
@@ -96,6 +126,12 @@ public final class CustomModelIds {
                 RUST_CLEAVER, SCRAP_BLADE, BOLT_CROSSBOW, FLAMETHROWER, RIOT_SHIELD, HAZMAT_MASK,
                 HAZMAT_CHESTPLATE, HAZMAT_LEGGINGS, HAZMAT_BOOTS,
                 SCRAP_HELMET, SCRAP_CHESTPLATE, SCRAP_LEGGINGS, SCRAP_BOOTS,
+                POWER_T60_HELMET, POWER_T60_CHESTPLATE, POWER_T60_LEGGINGS, POWER_T60_BOOTS,
+                VAULT_VISOR, VAULT_CHESTPLATE, VAULT_LEGGINGS, VAULT_BOOTS,
+                OUTLAW_HAT, OUTLAW_CHESTPLATE, OUTLAW_LEGGINGS, OUTLAW_BOOTS,
+                ARCTIC_HOOD, ARCTIC_CHESTPLATE, ARCTIC_LEGGINGS, ARCTIC_BOOTS,
+                ROADSIGN_HELMET, ROADSIGN_CHESTPLATE, ROADSIGN_LEGGINGS, ROADSIGN_BOOTS,
+                ROCKET_LAUNCHER, ROCKET_AMMO,
                 CLAN_CHEST_PROTECTED, CLAN_CHEST_EXPIRED, CLAN_CHEST_DRAGON,
                 LOOT_CRATE_MILITARY, LOOT_CRATE_COMMON, C4_PLANTED, PADLOCK_3D, LANDMINE_3D,
                 LOOT_CRATE_MEDICAL, LOOT_CRATE_ELITE,
@@ -132,6 +168,28 @@ public final class CustomModelIds {
             case "SCRAP_CHEST", "SCRAP_CHESTPLATE" -> SCRAP_CHESTPLATE;
             case "SCRAP_LEGS", "SCRAP_LEGGINGS" -> SCRAP_LEGGINGS;
             case "SCRAP_BOOTS" -> SCRAP_BOOTS;
+            case "T60_HELMET", "POWER_T60_HELMET" -> POWER_T60_HELMET;
+            case "T60_CHEST", "POWER_T60_CHESTPLATE" -> POWER_T60_CHESTPLATE;
+            case "T60_LEGS", "POWER_T60_LEGGINGS" -> POWER_T60_LEGGINGS;
+            case "T60_BOOTS", "POWER_T60_BOOTS" -> POWER_T60_BOOTS;
+            case "VAULT_VISOR", "VAULT_HELMET" -> VAULT_VISOR;
+            case "VAULT_CHEST", "VAULT_CHESTPLATE" -> VAULT_CHESTPLATE;
+            case "VAULT_LEGS", "VAULT_LEGGINGS" -> VAULT_LEGGINGS;
+            case "VAULT_BOOTS" -> VAULT_BOOTS;
+            case "OUTLAW_HAT", "OUTLAW_HELMET" -> OUTLAW_HAT;
+            case "OUTLAW_CHEST", "OUTLAW_CHESTPLATE" -> OUTLAW_CHESTPLATE;
+            case "OUTLAW_LEGS", "OUTLAW_LEGGINGS" -> OUTLAW_LEGGINGS;
+            case "OUTLAW_BOOTS" -> OUTLAW_BOOTS;
+            case "ARCTIC_HOOD", "ARCTIC_HELMET" -> ARCTIC_HOOD;
+            case "ARCTIC_CHEST", "ARCTIC_CHESTPLATE" -> ARCTIC_CHESTPLATE;
+            case "ARCTIC_LEGS", "ARCTIC_LEGGINGS" -> ARCTIC_LEGGINGS;
+            case "ARCTIC_BOOTS" -> ARCTIC_BOOTS;
+            case "ROADSIGN_HELMET" -> ROADSIGN_HELMET;
+            case "ROADSIGN_CHEST", "ROADSIGN_CHESTPLATE" -> ROADSIGN_CHESTPLATE;
+            case "ROADSIGN_LEGS", "ROADSIGN_LEGGINGS" -> ROADSIGN_LEGGINGS;
+            case "ROADSIGN_BOOTS" -> ROADSIGN_BOOTS;
+            case "ROCKET_LAUNCHER", "RPG", "LAUNCHER" -> ROCKET_LAUNCHER;
+            case "ROCKET_AMMO", "ROCKET", "AMMO" -> ROCKET_AMMO;
             default -> null;
         };
     }

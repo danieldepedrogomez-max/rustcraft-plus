@@ -1,0 +1,135 @@
+# ==============================================================================
+# PipirodMC — Tablas de Drops Balanceadas · v2
+# ==============================================================================
+
+DropsSaqueador:
+  Conditions:
+  - playerwithin{d=32}
+  Drops:
+  - money 8-18 1
+  - exp 25-45 1
+  - IRON_INGOT 1-3 0.75
+  - IRON_NUGGET 4-10 0.85
+  - COAL 2-5 0.6
+
+DropsAcechador:
+  Conditions:
+  - playerwithin{d=32}
+  Drops:
+  - money 10-22 1
+  - exp 30-50 1
+  - ARROW 6-14 0.85
+  - BONE 2-4 0.7
+  - SLIME_BALL 1-2 0.45
+
+DropsMutante:
+  Conditions:
+  - playerwithin{d=32}
+  Drops:
+  - money 15-28 1
+  - exp 45-70 1
+  - GUNPOWDER 2-5 0.8
+  - COPPER_INGOT 2-6 0.75
+  - IRON_INGOT 1-3 0.6
+
+DropsFrancotirador:
+  Conditions:
+  - playerwithin{d=32}
+  Drops:
+  - money 18-32 1
+  - exp 50-75 1
+  - ARROW 8-16 0.9
+  - IRON_INGOT 2-4 0.7
+  - EMERALD 1-2 0.4
+
+DropsPiromano:
+  Conditions:
+  - playerwithin{d=32}
+  Drops:
+  - money 22-40 1
+  - exp 65-95 1
+  - BLAZE_ROD 1-2 0.65
+  - GOLD_INGOT 2-5 0.75
+  - MAGMA_CREAM 1-3 0.6
+
+DropsCentinela:
+  Conditions:
+  - playerwithin{d=32}
+  Drops:
+  - money 30-50 1
+  - exp 85-120 1
+  - ENDER_PEARL 1-3 0.85
+  - AMETHYST_SHARD 2-5 0.6
+  - DIAMOND 1 0.25
+
+# ==============================================================================
+# DROPS DE BOSSES (v2)
+# ==============================================================================
+
+DropsCapataz:
+  Conditions:
+  - playerwithin{d=45}
+  Drops:
+  - money 100-160 1
+  - exp 250 1
+  - IRON_BLOCK 1-2 0.85
+  - GUNPOWDER 6-12 0.90
+  - DIAMOND 1-3 0.65
+  - GOLDEN_APPLE 1-2 0.75
+
+DropsPerforador:
+  Conditions:
+  - playerwithin{d=45}
+  Drops:
+  - money 160-240 1
+  - exp 350 1
+  - IRON_BLOCK 2-3 0.90
+  - GOLD_INGOT 8-14 0.85
+  - DIAMOND 2-4 0.75
+  - TNT 2-4 0.80
+  - COAL_BLOCK 2-3 0.85
+
+DropsPacienteCero:
+  Conditions:
+  - playerwithin{d=50}
+  Drops:
+  - money 200-300 1
+  - exp 420 1
+  - GOLDEN_APPLE 2-4 0.95
+  - GLISTERING_MELON_SLICE 4-8 0.80
+  - BLAZE_POWDER 3-6 0.70
+  - DIAMOND 2-5 0.80
+  - EMERALD 4-8 0.75
+
+DropsColoso:
+  Conditions:
+  - playerwithin{d=55}
+  Drops:
+  - money 280-400 1
+  - exp 550 1
+  - DIAMOND 3-6 0.90
+  - EMERALD_BLOCK 1-2 0.75
+  - GUNPOWDER 10-18 0.90
+  - GOLDEN_APPLE 2-4 0.85
+
+DropsJuggernaut:
+  Conditions:
+  - playerwithin{d=65}
+  Drops:
+  - money 380-520 1
+  - exp 750 1
+  - DIAMOND 5-8 0.95
+  - IRON_BLOCK 3-5 0.90
+  - TNT 3-6 0.85
+  - GOLDEN_APPLE 3-5 0.90
+
+DropsSenorOxido:
+  Conditions:
+  - playerwithin{d=75}
+  Drops:
+  - money 550-800 1
+  - exp 1200 1
+  - NETHERITE_SCRAP 1-2 0.85
+  - DIAMOND_BLOCK 1 0.85
+  - TNT 4-8 0.90
+  - ENCHANTED_GOLDEN_APPLE 1 0.40

@@ -1,19 +1,33 @@
 {
-    "model":  {
-                  "entries":  [
-                                  {
-                                      "model":  {
-                                                    "model":  "rustcraft:item/scrap_leggings",
-                                                    "type":  "minecraft:model"
-                                                },
-                                      "threshold":  1023
-                                  }
-                              ],
-                  "property":  "minecraft:custom_model_data",
-                  "fallback":  {
-                                   "model":  "minecraft:item/iron_leggings",
-                                   "type":  "minecraft:model"
-                               },
-                  "type":  "minecraft:range_dispatch"
-              }
+    "model": {
+        "type": "minecraft:range_dispatch",
+        "property": "minecraft:custom_model_data",
+        "entries": [
+            {
+                "threshold": 1023,
+                "model": {
+                    "type": "minecraft:model",
+                    "model": "rustcraft:item/scrap_leggings"
+                }
+            },
+            {
+                "threshold": 1035,
+                "model": {
+                    "type": "minecraft:model",
+                    "model": "rustcraft:item/outlaw_leggings"
+                }
+            },
+            {
+                "threshold": 1043,
+                "model": {
+                    "type": "minecraft:model",
+                    "model": "rustcraft:item/roadsign_leggings"
+                }
+            }
+        ],
+        "fallback": {
+            "type": "minecraft:model",
+            "model": "minecraft:item/iron_leggings"
+        }
+    }
 }

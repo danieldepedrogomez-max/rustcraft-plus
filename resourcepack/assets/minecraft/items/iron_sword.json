@@ -1,19 +1,31 @@
 {
-    "model":  {
-                  "entries":  [
-                                  {
-                                      "model":  {
-                                                    "model":  "rustcraft:item/scrap_blade",
-                                                    "type":  "minecraft:model"
-                                                },
-                                      "threshold":  1013
-                                  }
-                              ],
-                  "property":  "minecraft:custom_model_data",
-                  "fallback":  {
-                                   "model":  "minecraft:item/iron_sword",
-                                   "type":  "minecraft:model"
-                               },
-                  "type":  "minecraft:range_dispatch"
-              }
+  "model": {
+    "type": "minecraft:range_dispatch",
+    "property": "minecraft:custom_model_data",
+    "fallback": { "type": "minecraft:model", "model": "minecraft:item/iron_sword" },
+    "entries": [
+      {
+        "threshold": 1013.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "rustcraft:item/scrap_blade"
+        }
+      },
+      {
+        "threshold": 1014.0,
+        "model": { "type": "minecraft:model", "model": "minecraft:item/iron_sword" }
+      },
+      {
+        "threshold": 9109.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "rustcraft:item/gui_icon_arena"
+        }
+      },
+      {
+        "threshold": 9110.0,
+        "model": { "type": "minecraft:model", "model": "minecraft:item/iron_sword" }
+      }
+    ]
+  }
 }

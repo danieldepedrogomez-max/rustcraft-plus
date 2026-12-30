@@ -1,0 +1,26 @@
+{
+  "model": {
+    "type": "minecraft:range_dispatch",
+    "property": "minecraft:custom_model_data",
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "minecraft:item/netherite_scrap"
+    },
+    "entries": [
+      {
+        "threshold": 1045.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "rustcraft:item/rocket_launcher"
+        }
+      },
+      {
+        "threshold": 1046.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "minecraft:item/netherite_scrap"
+        }
+      }
+    ]
+  }
+}

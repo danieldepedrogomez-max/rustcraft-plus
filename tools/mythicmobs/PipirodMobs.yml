@@ -1,0 +1,184 @@
+# ==============================================================================
+# PipirodMC — Mobs Especiales de Mundo (Rebalanceados v2)
+# ==============================================================================
+
+SaqueadorChatarra:
+  Type: ZOMBIE
+  Display: '<#E85D04>⚔ <gradient:#E85D04:#F48C06>ꜱᴀǫᴜᴇᴀᴅᴏʀ</gradient> <#64748B>· <#EF4444>❤ 40/40 <#64748B>· <#F59E0B>⚔6 <#38BDF8>🛡4'
+  Health: 40
+  Damage: 6
+  Armor: 4
+  Faction: Bandidos
+  Equipment:
+  - CascoChatarraMob HEAD
+  - PetoChatarraMob CHEST
+  - PantalonChatarraMob LEGS
+  - BotasChatarraMob FEET
+  - HachaOxidadaMob HAND
+  Drops:
+  - DropsSaqueador
+  Skills:
+  - skill{s=PlacaSaqueador} @self ~onSpawn
+  - skill{s=PlacaSaqueador} @self ~onDamaged
+  - skill{s=SaqueadorEmboscada} @target ~onTimer:80 0.55
+  - skill{s=RecompensaSaqueador} @trigger ~onDeath
+  Options:
+    AlwaysShowName: true
+    MovementSpeed: 0.28
+    PreventOtherDrops: true
+    PreventItemPickup: true
+    PreventSunburn: true
+    MaxCombatDistance: 24
+    Despawn: true
+
+AcechadorRadiactivo:
+  Type: STRAY
+  Display: '<#22C55E>☣ <gradient:#22C55E:#84CC16>ᴀᴄᴇᴄʜᴀᴅᴏʀ</gradient> <#64748B>· <#EF4444>❤ 35/35 <#64748B>· <#F59E0B>⚔6 <#38BDF8>🛡4'
+  Health: 35
+  Damage: 6
+  Armor: 4
+  Faction: Radiacion
+  Equipment:
+  - CascoRadiactivoMob HEAD
+  - PetoRadiactivoMob CHEST
+  - PantalonRadiactivoMob LEGS
+  - BotasRadiactivoMob FEET
+  - ArcoRadiactivoMob HAND
+  Drops:
+  - DropsAcechador
+  DamageModifiers:
+  - POISON 0
+  Skills:
+  - skill{s=PlacaAcechador} @self ~onSpawn
+  - skill{s=PlacaAcechador} @self ~onDamaged
+  - skill{s=AcechadorVeneno} @target ~onAttack 0.45
+  - skill{s=AcechadorNubeMuerte} @self ~onDeath
+  - skill{s=RecompensaAcechador} @trigger ~onDeath
+  - effect:particles{p=happy_villager;amount=4;hS=0.35;vS=0.8;speed=0.01} @self ~onTimer:20
+  Options:
+    AlwaysShowName: true
+    MovementSpeed: 0.26
+    PreventOtherDrops: true
+    PreventItemPickup: true
+    PreventSunburn: true
+    MaxCombatDistance: 26
+    Despawn: true
+
+MutanteSulfurico:
+  Type: HUSK
+  Display: '<#84CC16>☠ <gradient:#16A34A:#A3E635>ᴍᴜᴛᴀɴᴛᴇ</gradient> <#64748B>· <#EF4444>❤ 70/70 <#64748B>· <#F59E0B>⚔8 <#38BDF8>🛡8'
+  Health: 70
+  Damage: 8
+  Armor: 8
+  Faction: Radiacion
+  Equipment:
+  - CascoRadiactivoMob HEAD
+  - IRON_CHESTPLATE CHEST
+  - PantalonRadiactivoMob LEGS
+  - IRON_BOOTS FEET
+  Drops:
+  - DropsMutante
+  DamageModifiers:
+  - POISON 0
+  Skills:
+  - skill{s=PlacaMutante} @self ~onSpawn
+  - skill{s=PlacaMutante} @self ~onDamaged
+  - skill{s=MutantePulsoAcido} @self ~onTimer:100 0.65
+  - skill{s=RecompensaMutante} @trigger ~onDeath
+  - effect:particles{p=campfire_cosy_smoke;amount=3;hS=0.4;vS=0.9;speed=0.02} @self ~onTimer:20
+  Options:
+    AlwaysShowName: true
+    MovementSpeed: 0.23
+    KnockbackResistance: 0.6
+    PreventOtherDrops: true
+    PreventItemPickup: true
+    PreventSunburn: true
+    MaxCombatDistance: 24
+    Despawn: true
+
+FrancotiradorBunker:
+  Type: PILLAGER
+  Display: '<#FACC15>🏹 <gradient:#FDE047:#F97316>ꜰʀᴀɴᴄᴏᴛɪʀᴀᴅᴏʀ</gradient> <#64748B>· <#EF4444>❤ 50/50 <#64748B>· <#F59E0B>⚔8 <#38BDF8>🛡6'
+  Health: 50
+  Damage: 8
+  Armor: 6
+  Faction: Bandidos
+  Equipment:
+  - IRON_HELMET HEAD
+  - PetoChatarraMob CHEST
+  - PantalonChatarraMob LEGS
+  - IRON_BOOTS FEET
+  - BallestaBunkerMob HAND
+  Drops:
+  - DropsFrancotirador
+  Skills:
+  - skill{s=PlacaFrancotirador} @self ~onSpawn
+  - skill{s=PlacaFrancotirador} @self ~onDamaged
+  - skill{s=FrancotiradorRetirada} @target ~onTimer:60 0.7
+  - skill{s=FrancotiradorDisparo} @target ~onTimer:110 0.6
+  - skill{s=RecompensaFrancotirador} @trigger ~onDeath
+  Options:
+    AlwaysShowName: true
+    MovementSpeed: 0.27
+    PreventOtherDrops: true
+    PreventItemPickup: true
+    MaxCombatDistance: 28
+    Despawn: true
+
+PiromanoOxido:
+  Type: WITHER_SKELETON
+  Display: '<#F97316>🔥 <gradient:#EF4444:#FB923C>ᴘɪʀóᴍᴀɴᴏ</gradient> <#64748B>· <#EF4444>❤ 80/80 <#64748B>· <#F59E0B>⚔9 <#38BDF8>🛡8'
+  Health: 80
+  Damage: 9
+  Armor: 8
+  Faction: Oxido
+  Equipment:
+  - GOLDEN_HELMET HEAD
+  - IRON_CHESTPLATE CHEST
+  - PantalonChatarraMob LEGS
+  - GOLDEN_BOOTS FEET
+  - HachaPiromanoMob HAND
+  Drops:
+  - DropsPiromano
+  DamageModifiers:
+  - FIRE 0
+  - FIRE_TICK 0
+  - LAVA 0
+  Skills:
+  - skill{s=PlacaPiromano} @self ~onSpawn
+  - skill{s=PlacaPiromano} @self ~onDamaged
+  - skill{s=PiromanoRafaga} @self ~onTimer:90 0.65
+  - skill{s=RecompensaPiromano} @trigger ~onDeath
+  - effect:particles{p=flame;amount=5;hS=0.35;vS=0.8;speed=0.02} @self ~onTimer:15
+  Options:
+    AlwaysShowName: true
+    MovementSpeed: 0.27
+    KnockbackResistance: 0.4
+    PreventOtherDrops: true
+    PreventItemPickup: true
+    MaxCombatDistance: 26
+    Despawn: true
+
+CentinelaVacio:
+  Type: ENDERMAN
+  Display: '<#C084FC>✦ <gradient:#9333EA:#E879F9>ᴄᴇɴᴛɪɴᴇʟᴀ</gradient> <#64748B>· <#EF4444>❤ 105/105 <#64748B>· <#F59E0B>⚔11 <#38BDF8>🛡8'
+  Health: 105
+  Damage: 11
+  Armor: 8
+  Faction: Vacio
+  Drops:
+  - DropsCentinela
+  Skills:
+  - skill{s=PlacaCentinela} @self ~onSpawn
+  - skill{s=PlacaCentinela} @self ~onDamaged
+  - skill{s=CentinelaParpadeo} @target ~onTimer:100 0.6
+  - skill{s=RecompensaCentinela} @trigger ~onDeath
+  - effect:particles{p=portal;amount=6;hS=0.4;vS=1.2;speed=0.05} @self ~onTimer:20
+  Options:
+    AlwaysShowName: true
+    MovementSpeed: 0.30
+    KnockbackResistance: 0.5
+    PreventOtherDrops: true
+    PreventItemPickup: true
+    MaxCombatDistance: 30
+    Despawn: true

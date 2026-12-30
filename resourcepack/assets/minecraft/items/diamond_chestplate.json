@@ -1,0 +1,19 @@
+{
+    "model": {
+        "type": "minecraft:range_dispatch",
+        "property": "minecraft:custom_model_data",
+        "entries": [
+            {
+                "threshold": 1038,
+                "model": {
+                    "type": "minecraft:model",
+                    "model": "rustcraft:item/arctic_chestplate"
+                }
+            }
+        ],
+        "fallback": {
+            "type": "minecraft:model",
+            "model": "minecraft:item/diamond_chestplate"
+        }
+    }
+}

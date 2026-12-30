@@ -1,0 +1,81 @@
+# ==============================================================================
+# PipirodMC — RandomSpawns por mundo y dificultad (Action: REPLACE, TPS-friendly)
+# Excluye la region 'spawn' y limita densidad para evitar acumulaciones.
+# ==============================================================================
+
+SpawnSaqueadorChatarra:
+  Type: SaqueadorChatarra
+  Worlds: world
+  Chance: 0.03
+  Priority: 10
+  Action: REPLACE
+  Conditions:
+  - night true
+  - outside true
+  - inregion{r=spawn} false
+  - mobsinradius{types=SaqueadorChatarra;amount=<3;radius=48}
+
+SpawnAcechadorRadiactivo:
+  Type: AcechadorRadiactivo
+  Worlds: world
+  Chance: 0.02
+  Priority: 10
+  Action: REPLACE
+  Conditions:
+  - night true
+  - outside true
+  - inregion{r=spawn} false
+  - mobsinradius{types=AcechadorRadiactivo;amount=<3;radius=48}
+
+SpawnMutanteSulfurico:
+  Type: MutanteSulfurico
+  Worlds: world
+  Chance: 0.02
+  Priority: 10
+  Action: REPLACE
+  Conditions:
+  - height{h=<62}
+  - inregion{r=spawn} false
+  - mobsinradius{types=MutanteSulfurico;amount=<3;radius=48}
+
+SpawnFrancotiradorBunker:
+  Type: FrancotiradorBunker
+  Worlds: world
+  Chance: 0.012
+  Priority: 15
+  Action: REPLACE
+  Conditions:
+  - height{h=<62}
+  - inregion{r=spawn} false
+  - mobsinradius{types=FrancotiradorBunker;amount=<2;radius=48}
+
+SpawnCapatazChatarra:
+  Type: CapatazChatarra
+  Worlds: world
+  Chance: 0.002
+  Priority: 20
+  Action: REPLACE
+  Conditions:
+  - night true
+  - outside true
+  - inregion{r=spawn} false
+  - mobsinradius{types=CapatazChatarra;amount=0;radius=500}
+  - mobsinradius{types=ElPerforador,PacienteCero,ColosoRadiactivo,JuggernautAsalto,SenorDelOxido;amount=0;radius=160}
+
+SpawnPiromanoOxido:
+  Type: PiromanoOxido
+  Worlds: world_nether
+  Chance: 0.03
+  Priority: 10
+  Action: REPLACE
+  Conditions:
+  - mobsinradius{types=PiromanoOxido;amount=<3;radius=48}
+
+SpawnCentinelaVacio:
+  Type: CentinelaVacio
+  Worlds: world_the_end
+  Chance: 0.03
+  Priority: 10
+  Action: REPLACE
+  Conditions:
+  - mobsinradius{types=CentinelaVacio;amount=<3;radius=48}

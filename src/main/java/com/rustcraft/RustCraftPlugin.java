@@ -15,6 +15,7 @@ import com.rustcraft.service.*;
 import com.rustcraft.storage.DatabaseManager;
 import com.rustcraft.storage.SqliteClanRepository;
 import com.rustcraft.ui.BlockVisualService;
+import com.rustcraft.ui.FloatingTitleService;
 import com.rustcraft.ui.HudService;
 import com.rustcraft.ui.ResourcePackService;
 import com.rustcraft.ui.WorldEffectsService;
@@ -48,6 +49,7 @@ public final class RustCraftPlugin extends JavaPlugin {
     private WorldEffectsService worldEffectsService;
     private ResourcePackService resourcePackService;
     private BlockVisualService blockVisualService;
+    private FloatingTitleService floatingTitleService;
     private ChatPromptManager chatPromptManager;
     private MenuManager menuManager;
     private ExternalMenuBridgeListener externalMenuBridgeListener;
@@ -55,6 +57,7 @@ public final class RustCraftPlugin extends JavaPlugin {
     private WorldEditHook worldEditHook;
     private WorldGuardHook worldGuardHook;
     private MetricsService metricsService;
+    private AnnouncementService announcementService;
 
     private boolean vaultHooked = false;
     private boolean worldEditHooked = false;
@@ -132,6 +135,8 @@ public final class RustCraftPlugin extends JavaPlugin {
                 this, configService, localizationService, clanService, warService, structureService, hudService);
         this.worldEffectsService.setBlockVisualService(blockVisualService);
 
+        this.floatingTitleService = new FloatingTitleService(this, localizationService, structureService);
+
         this.airdropService = new AirdropService(this, localizationService, configService, specialItemService, hudService, blockVisualService);
         this.landmineService = new LandmineService(this, clanService, localizationService, clanRepository, hudService, blockVisualService);
         this.landmineService.initialize();
@@ -170,6 +175,8 @@ public final class RustCraftPlugin extends JavaPlugin {
         this.structureService.setHudService(hudService);
         this.structureService.setWorldEffectsService(worldEffectsService);
         this.structureService.setBlockVisualService(blockVisualService);
+        this.structureService.setFloatingTitleService(floatingTitleService);
+        this.structureService.rehydrateLoadedChunks();
 
         // Start scheduled tasks
         this.warService.initialize();
@@ -179,6 +186,7 @@ public final class RustCraftPlugin extends JavaPlugin {
         this.hudService.start();
         this.worldEffectsService.start();
         this.blockVisualService.start();
+        this.floatingTitleService.start();
         this.menuManager.start();
 
         // 5. Soft-Dependencies Checking
@@ -191,7 +199,9 @@ public final class RustCraftPlugin extends JavaPlugin {
 
         pm.registerEvents(new BlockProtectionListener(protectionService), this);
         pm.registerEvents(new ContainerProtectionListener(protectionService, lockService, landmineService, clanService, resupplyService, specialItemService), this);
-        pm.registerEvents(new PlayerConnectionListener(clanService, hudService, worldEffectsService, structureService, managementService), this);
+        PlayerConnectionListener connectionListener = new PlayerConnectionListener(clanService, hudService, worldEffectsService, structureService, managementService);
+        connectionListener.setAirdropService(airdropService);
+        pm.registerEvents(connectionListener, this);
         pm.registerEvents(new WarCombatListener(warService, economyService), this);
         pm.registerEvents(structureService, this);
         pm.registerEvents(specialItemService, this);
@@ -200,10 +210,14 @@ public final class RustCraftPlugin extends JavaPlugin {
         pm.registerEvents(worldEffectsService, this);
         pm.registerEvents(resourcePackService, this);
         pm.registerEvents(blockVisualService, this);
+        pm.registerEvents(floatingTitleService, this);
         pm.registerEvents(menuManager, this);
         this.externalMenuBridgeListener = new ExternalMenuBridgeListener(this, configService);
         pm.registerEvents(externalMenuBridgeListener, this);
         this.externalMenuBridgeListener.start();
+
+        this.announcementService = new AnnouncementService(this);
+        pm.registerEvents(announcementService, this);
 
         // 7. Commands Registration
         ClanCommand clanCommand = new ClanCommand(
@@ -231,12 +245,17 @@ public final class RustCraftPlugin extends JavaPlugin {
     public void onDisable() {
         getLogger().info("Disabling RustCraft+...");
 
+        if (announcementService != null) {
+            announcementService.stop();
+            announcementService.cleanupServerLinks();
+        }
         if (externalMenuBridgeListener != null) externalMenuBridgeListener.stop();
         if (menuManager != null) menuManager.stop();
         if (airdropService != null) airdropService.stop();
         if (landmineService != null) landmineService.stop();
         if (specialItemService != null) specialItemService.stop();
         if (blockVisualService != null) blockVisualService.stop();
+        if (floatingTitleService != null) floatingTitleService.stop();
         if (worldEffectsService != null) worldEffectsService.stop();
         if (hudService != null) hudService.stop();
         if (resourcePackService != null) resourcePackService.clear();
@@ -317,9 +336,11 @@ public final class RustCraftPlugin extends JavaPlugin {
     public WorldEffectsService getWorldEffectsService() { return worldEffectsService; }
     public ResourcePackService getResourcePackService() { return resourcePackService; }
     public BlockVisualService getBlockVisualService() { return blockVisualService; }
+    public FloatingTitleService getFloatingTitleService() { return floatingTitleService; }
     public MenuManager getMenuManager() { return menuManager; }
     public DynmapHook getDynmapHook() { return dynmapHook; }
     public MetricsService getMetricsService() { return metricsService; }
+    public AnnouncementService getAnnouncementService() { return announcementService; }
     public boolean isVaultHooked() { return vaultHooked; }
     public boolean isWorldEditHooked() { return worldEditHooked; }
     public boolean isWorldGuardHooked() { return worldGuardHooked; }

@@ -1,0 +1,53 @@
+{
+  "model": {
+    "type": "minecraft:range_dispatch",
+    "property": "minecraft:custom_model_data",
+    "fallback": { "type": "minecraft:model", "model": "minecraft:item/nether_star" },
+    "entries": [
+      {
+        "threshold": 9106.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "rustcraft:item/gui_icon_rangos"
+        }
+      },
+      {
+        "threshold": 9107.0,
+        "model": { "type": "minecraft:model", "model": "minecraft:item/nether_star" }
+      },
+      {
+        "threshold": 9126.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "rustcraft:item/gui_rank_leyenda"
+        }
+      },
+      {
+        "threshold": 9127.0,
+        "model": { "type": "minecraft:model", "model": "minecraft:item/nether_star" }
+      },
+      {
+        "threshold": 9136.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "rustcraft:item/ui_nav_refresh"
+        }
+      },
+      {
+        "threshold": 9137.0,
+        "model": { "type": "minecraft:model", "model": "minecraft:item/nether_star" }
+      },
+      {
+        "threshold": 9146.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "rustcraft:item/ui_clan_upgrades"
+        }
+      },
+      {
+        "threshold": 9147.0,
+        "model": { "type": "minecraft:model", "model": "minecraft:item/nether_star" }
+      }
+    ]
+  }
+}

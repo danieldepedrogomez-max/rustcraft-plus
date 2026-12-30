@@ -1,0 +1,212 @@
+# ============================================================================
+# PIPIRODMC — Anuncios de Chat, Bienvenida y Eventos (MiniMessage)
+# ============================================================================
+# Recarga en caliente sin reiniciar el servidor: /rc reload
+# Probar / lanzar anuncios manualmente:
+#   /rc announce list
+#   /rc announce preview <id>           (solo lo ves tú)
+#   /rc announce <id>                   (lo envía a todo el servidor)
+#   /rc announce next                   (lanza el siguiente de la rotación)
+#   /rc announce tienda <jugador> <producto...>
+#   /rc announce evento <título> | <descripción...>
+#
+# Etiquetas útiles:
+#   - Pon "[center]" al inicio de cualquier línea para centrarla automáticamente
+#     por píxeles reales de Minecraft (sin cortes feos de línea).
+#   - Placeholders en bienvenida: {PLAYER}, {ONLINE}, {MAX_PLAYERS}
+#   - Clicables: <click:run_command:'/menu'>...</click> o <click:open_url:'https://...'>...</click>
+# ============================================================================
+
+enabled: true
+
+# Cada cuántos segundos sale un anuncio periódico (240 = 4 minutos)
+interval-seconds: 240
+
+# Mínimo de jugadores conectados para lanzar anuncios periódicos
+min-players: 1
+
+# false = rotación ordenada, true = orden aleatorio sin repetir seguido
+random-order: false
+
+# Sonido suave al aparecer un anuncio ("NONE" para silenciar)
+sound: "BLOCK_NOTE_BLOCK_CHIME"
+sound-volume: 0.30
+sound-pitch: 1.25
+
+# ----------------------------------------------------------------------------
+# 1. MENSAJE DE BIENVENIDA AL ENTRAR (estilo Dioses MC, adaptado a PipirodMC)
+# ----------------------------------------------------------------------------
+welcome:
+  enabled: true
+  # Espera 25 ticks (~1.25s) tras entrar para aparecer limpio debajo de AuthMe
+  delay-ticks: 25
+  lines:
+    - ""
+    - "[center]<#FFFFFF>¡Hola <#FACC15><underlined>{PLAYER}</underlined></#FACC15>! Bienvenido a <#E85D04><bold>PIPIRODMC</bold></#E85D04></#FFFFFF>"
+    - "[center]<#CBD5E1>Survival tipo Rust · <#FFFFFF></#FFFFFF> <#22C55E>{ONLINE} conectados</#22C55E></#CBD5E1>"
+    - ""
+    - "[center]<#64748B>(<#FFFFFF></#FFFFFF>)</#64748B> <click:run_command:'/menu'><hover:show_text:'<#F48C06>Click para abrir /menu'><#F48C06><bold>MENÚ</bold></#F48C06> <#64748B>▸</#64748B> <#FFFFFF>/menu</#FFFFFF></hover></click>   <#64748B>(<#FFFFFF></#FFFFFF>)</#64748B> <click:run_command:'/jobs'><hover:show_text:'<#22C55E>Click para abrir /jobs'><#22C55E><bold>TRABAJOS</bold></#22C55E> <#64748B>▸</#64748B> <#FFFFFF>/jobs</#FFFFFF></hover></click>"
+    - "[center]<#64748B>(<#38BDF8>⚑</#38BDF8>)</#64748B> <click:run_command:'/clan'><hover:show_text:'<#38BDF8>Click para abrir /clan'><#38BDF8><bold>CLANES</bold></#38BDF8> <#64748B>▸</#64748B> <#FFFFFF>/clan</#FFFFFF></hover></click>   <#64748B>(<#FACC15>⚡</#FACC15>)</#64748B> <click:run_command:'/rtp'><hover:show_text:'<#FACC15>Click para salir al yermo'><#FACC15><bold>YERMO</bold></#FACC15> <#64748B>▸</#64748B> <#FFFFFF>/rtp</#FFFFFF></hover></click>"
+    - ""
+
+# ----------------------------------------------------------------------------
+# 2. ANUNCIOS PERIÓDICOS EN EL CHAT
+# ----------------------------------------------------------------------------
+periodic:
+  normas:
+    enabled: true
+    lines:
+      - ""
+      - "[center]<#FFFFFF></#FFFFFF> <#F48C06><bold>NORMAS BÁSICAS</bold></#F48C06>"
+      - "[center]<#94A3B8>Reglas principales de PipirodMC</#94A3B8>"
+      - ""
+      - "[center]<#64748B>▸</#64748B> <#FFFFFF>No uses hacks, X-Ray, autoclick ni exploits.</#FFFFFF>"
+      - "[center]<#64748B>▸</#64748B> <#FFFFFF>No salgas en combate (<#EF4444>CombatLOG 30s</#EF4444>).</#FFFFFF>"
+      - "[center]<#64748B>▸</#64748B> <#FFFFFF>Raids y PvP legales fuera del Outpost.</#FFFFFF>"
+      - ""
+      - "[center]<#FFFFFF>Ver guía completa</#FFFFFF> <#64748B>▸</#64748B> <click:run_command:'/ayuda'><hover:show_text:'<#F48C06>Click para abrir /ayuda'><#F48C06><underlined>/ayuda</underlined></#F48C06></hover></click>"
+      - ""
+
+  trabajos:
+    enabled: true
+    lines:
+      - ""
+      - "[center]<#FFFFFF></#FFFFFF> <#22C55E><bold>TRABAJOS, MISIONES Y PASE</bold></#22C55E> <#FFFFFF></#FFFFFF>"
+      - "[center]<#94A3B8>Gana Chatarra ($) subiendo 12 profesiones</#94A3B8>"
+      - ""
+      - "[center]<#FFFFFF>Haz misiones diarias, semanales y mensuales</#FFFFFF>"
+      - "[center]<#FFFFFF>para ganar <#FACC15>Cajas Ruleta</#FACC15> y subir tu Pase.</#FFFFFF>"
+      - ""
+      - "[center]<#FFFFFF>Empieza aquí</#FFFFFF> <#64748B>▸</#64748B> <click:run_command:'/jobs'><hover:show_text:'<#22C55E>Abrir /jobs'><#22C55E><underlined>/jobs</underlined></#22C55E></hover></click> <#64748B>·</#64748B> <click:run_command:'/misiones'><hover:show_text:'<#FACC15>Abrir /misiones'><#FACC15><underlined>/misiones</underlined></#FACC15></hover></click> <#64748B>·</#64748B> <click:run_command:'/pase'><hover:show_text:'<#38BDF8>Abrir /pase'><#38BDF8><underlined>/pase</underlined></#38BDF8></hover></click>"
+      - ""
+
+  clanes:
+    enabled: true
+    lines:
+      - ""
+      - "[center]<#E85D04><bold>CLANES, RAIDS Y MONUMENTOS</bold></#E85D04>"
+      - "[center]<#94A3B8>¿Listo para dominar el yermo con tu equipo?</#94A3B8>"
+      - ""
+      - "[center]<#FFFFFF>Funda tu base con <#F48C06>/clan</#F48C06> y pon candados</#FFFFFF>"
+      - "[center]<#FFFFFF>y sigue las rutas a los <#EF4444>5 Monumentos</#EF4444>.</#FFFFFF>"
+      - ""
+      - "[center]<#FFFFFF>Gestiona tu clan</#FFFFFF> <#64748B>▸</#64748B> <click:run_command:'/clan'><hover:show_text:'<#E85D04>Click para abrir /clan'><#E85D04><underlined>/clan</underlined></#E85D04></hover></click>"
+      - ""
+
+  tops:
+    enabled: true
+    lines:
+      - ""
+      - "[center]<#FFFFFF></#FFFFFF> <#FACC15><bold>TOPS DEL OUTPOST Y PREMIOS VIP</bold></#FACC15> <#FFFFFF></#FFFFFF>"
+      - "[center]<#94A3B8>Compite en Kills PvP, Clanes y Chatarra ($)</#94A3B8>"
+      - ""
+      - "[center]<#FFFFFF>El <#FACC15>#1</#FACC15> en PvP o Chatarra gana <#FACC15>1 mes VIP</#FACC15>.</#FFFFFF>"
+      - "[center]<#FFFFFF>El <#38BDF8>#1 Clan</#38BDF8> gana <#FACC15>3 VIPs</#FACC15> y <#22C55E>-10% upkeep</#22C55E>.</#FFFFFF>"
+      - ""
+      - "[center]<#FFFFFF>Mira los rankings</#FFFFFF> <#64748B>▸</#64748B> <click:run_command:'/spawn'><hover:show_text:'<#FACC15>Ir al Outpost (/spawn)'><#FACC15><underlined>/spawn</underlined></#FACC15></hover></click>"
+      - ""
+
+  comercio:
+    enabled: true
+    lines:
+      - ""
+      - "[center]<#FFFFFF></#FFFFFF> <#F59E0B><bold>SUBASTAS Y COMERCIO SEGURO</bold></#F59E0B> <#FFFFFF></#FFFFFF>"
+      - "[center]<#94A3B8>Compra y vende loot sin riesgo de estafas</#94A3B8>"
+      - ""
+      - "[center]<#FFFFFF>Publica tus ítems en <#F59E0B>/ah</#F59E0B> o intercambia</#FFFFFF>"
+      - "[center]<#FFFFFF>cara a cara de forma segura con <#22C55E>/trade</#22C55E>.</#FFFFFF>"
+      - ""
+      - "[center]<#FFFFFF>Abrir mercado</#FFFFFF> <#64748B>▸</#64748B> <click:run_command:'/ah'><hover:show_text:'<#F59E0B>Click para abrir /ah'><#F59E0B><underlined>/ah</underlined></#F59E0B></hover></click> <#64748B>·</#64748B> <click:run_command:'/comercio'><hover:show_text:'<#22C55E>Click para abrir /comercio'><#22C55E><underlined>/comercio</underlined></#22C55E></hover></click>"
+      - ""
+
+  voz:
+    enabled: true
+    lines:
+      - ""
+      - "[center]<#38BDF8><bold>CHAT DE VOZ POR PROXIMIDAD</bold></#38BDF8>"
+      - "[center]<#94A3B8>¿Tienes Simple Voice Chat instalado?</#94A3B8>"
+      - ""
+      - "[center]<#FFFFFF>Habla hasta <#38BDF8>48 bloques</#38BDF8> o crea grupos.</#FFFFFF>"
+      - "[center]<#FFFFFF>Teclas: <#FACC15>V</#FACC15> menú, <#FACC15>M</#FACC15> mute, <#FACC15>G</#FACC15> grupos.</#FFFFFF>"
+      - ""
+      - "[center]<#FFFFFF>Más info aquí</#FFFFFF> <#64748B>▸</#64748B> <click:run_command:'/ayuda'><hover:show_text:'<#38BDF8>Abrir /ayuda'><#38BDF8><underlined>/ayuda</underlined></#38BDF8></hover></click>"
+      - ""
+
+  ayuda:
+    enabled: true
+    lines:
+      - ""
+      - "[center]<#FFFFFF></#FFFFFF> <#EF4444><bold>¿NECESITAS NUESTRA AYUDA?</bold></#EF4444>"
+      - ""
+      - "[center]<#FFFFFF>Consulta comandos, rangos y guías</#FFFFFF>"
+      - "[center]<#FFFFFF>o avisa al Staff si tienes dudas.</#FFFFFF>"
+      - ""
+      - "[center]<#FFFFFF>Abre la guía</#FFFFFF> <#64748B>▸</#64748B> <click:run_command:'/ayuda'><hover:show_text:'<#EF4444>Click para abrir /ayuda'><#EF4444><underlined>/ayuda</underlined></#EF4444></hover></click> <#64748B>·</#64748B> <click:run_command:'/menu'><hover:show_text:'<#F48C06>Click para abrir /menu'><#F48C06><underlined>/menu</underlined></#F48C06></hover></click>"
+      - ""
+
+  # Plantilla lista para cuando pongas tu link real de Discord / Tienda:
+  # cambia los enlaces, pon enabled: true y ejecuta /rc reload
+  redes:
+    enabled: false
+    lines:
+      - ""
+      - "[center]<#FACC15><bold>NUESTRAS REDES Y TIENDA</bold></#FACC15>"
+      - "[center]<#94A3B8>Entérate de novedades, sorteos y eventos</#94A3B8>"
+      - ""
+      - "[center]<#FFFFFF>Nuestro Discord</#FFFFFF> <#64748B>▸</#64748B> <click:open_url:'https://discord.gg/pipirodmc'><#5865F2><underlined>discord.gg/pipirodmc</underlined></#5865F2></click>"
+      - "[center]<#FFFFFF>Nuestra Tienda</#FFFFFF> <#64748B>▸</#64748B> <click:open_url:'https://tienda.pipirod.es'><#FACC15><underlined>tienda.pipirod.es</underlined></#FACC15></click>"
+      - ""
+
+# ----------------------------------------------------------------------------
+# 3. PLANTILLAS DE EVENTOS EN DIRECTO (se disparan con /rc announce ...)
+# ----------------------------------------------------------------------------
+events:
+  # /rc announce tienda <jugador> <producto...>
+  store-purchase:
+    sound: "ENTITY_PLAYER_LEVELUP"
+    sound-volume: 0.55
+    sound-pitch: 1.15
+    lines:
+      - ""
+      - "<#FFFFFF></#FFFFFF> <#FACC15><bold>TIENDA</bold></#FACC15> <#64748B>▸</#64748B> <#FFFFFF>El jugador <#FDE047>{PLAYER}</#FDE047> acaba de <#FACC15><bold>COMPRAR</bold></#FACC15> en la tienda <#64748B>|</#64748B> <#FDE047>{PRODUCT}</#FDE047> <#64748B>|</#64748B> <#22C55E><bold>¡GRACIAS POR APOYARNOS!</bold></#22C55E></#FFFFFF>"
+      - ""
+
+  # /rc announce evento <título> | <descripción...>
+  custom-event:
+    sound: "UI_TOAST_CHALLENGE_COMPLETE"
+    sound-volume: 0.65
+    sound-pitch: 1.0
+    lines:
+      - ""
+      - "[center]<#FFFFFF></#FFFFFF> <#E85D04><bold>{TITLE}</bold></#E85D04> <#FFFFFF></#FFFFFF>"
+      - "[center]<#FFFFFF>{MESSAGE}</#FFFFFF>"
+      - ""
+
+# ----------------------------------------------------------------------------
+# 4. MENÚ DE PAUSA: "ENLACES DEL SERVIDOR..." (ESC -> Enlaces del servidor)
+# ----------------------------------------------------------------------------
+# Soporta colores hex MiniMessage, <bold> y los iconos pixel-art del RP.
+# Cambia las URLs reales aquí y ejecuta /rc reload (se actualiza en vivo).
+server-links:
+  enabled: true
+  links:
+    discord:
+      enabled: true
+      label: "<#FFFFFF></#FFFFFF> <#5865F2><bold>DISCORD · PIPIRODMC</bold></#5865F2>"
+      url: "https://discord.gg/pipirodmc"
+    tienda:
+      enabled: true
+      label: "<#FFFFFF></#FFFFFF> <#FACC15><bold>TIENDA · RANGOS VIP</bold></#FACC15>"
+      url: "https://tienda.pipirod.es"
+    guia:
+      enabled: true
+      label: "<#FFFFFF></#FFFFFF> <#F48C06><bold>GUÍA · CLANES Y MONUMENTOS</bold></#F48C06>"
+      url: "https://github.com/danieldepedrogomez-max/rustcraft-plus"
+    mods:
+      enabled: true
+      label: "<#FFFFFF></#FFFFFF> <#22C55E><bold>PACK DE MODS · CHAT DE VOZ</bold></#22C55E>"
+      url: "https://modrinth.com/plugin/simple-voice-chat"
+    soporte:
+      enabled: true
+      label: "<#FFFFFF></#FFFFFF> <#EF4444><bold>SOPORTE · REPORTAR BUG</bold></#EF4444>"
+      url: "https://discord.gg/pipirodmc"

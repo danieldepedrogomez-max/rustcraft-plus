@@ -1,0 +1,31 @@
+{
+  "model": {
+    "type": "minecraft:range_dispatch",
+    "property": "minecraft:custom_model_data",
+    "fallback": { "type": "minecraft:model", "model": "minecraft:item/book" },
+    "entries": [
+      {
+        "threshold": 9108.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "rustcraft:item/gui_icon_ayuda"
+        }
+      },
+      {
+        "threshold": 9109.0,
+        "model": { "type": "minecraft:model", "model": "minecraft:item/book" }
+      },
+      {
+        "threshold": 9148.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "rustcraft:item/ui_clan_tasks"
+        }
+      },
+      {
+        "threshold": 9149.0,
+        "model": { "type": "minecraft:model", "model": "minecraft:item/book" }
+      }
+    ]
+  }
+}

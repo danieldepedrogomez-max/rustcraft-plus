@@ -1,0 +1,14 @@
+{
+    "layers": {
+        "humanoid": [
+            {
+                "texture": "rustcraft:vault_suit"
+            }
+        ],
+        "humanoid_leggings": [
+            {
+                "texture": "rustcraft:vault_suit"
+            }
+        ]
+    }
+}

@@ -684,6 +684,52 @@ public class SqliteClanRepository {
         });
     }
 
+    public CompletableFuture<Map<Long, Long>> loadAllStructureRefillTimes() {
+        return databaseManager.supplyAsync(() -> {
+            Map<Long, Long> map = new HashMap<>();
+            String sql = "SELECT structure_id, next_refill_at FROM rc_structure_refill;";
+            try (Connection conn = databaseManager.getConnection();
+                 PreparedStatement ps = conn.prepareStatement(sql);
+                 ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    map.put(rs.getLong("structure_id"), rs.getLong("next_refill_at"));
+                }
+            } catch (SQLException e) {
+                logger.log(Level.SEVERE, "Failed to load structure refill times from SQLite", e);
+            }
+            return map;
+        });
+    }
+
+    public CompletableFuture<Void> saveStructureRefillTime(long structureId, long nextRefillAt) {
+        return databaseManager.runAsync(() -> {
+            String sql = """
+                INSERT OR REPLACE INTO rc_structure_refill (structure_id, next_refill_at)
+                VALUES (?, ?);
+            """;
+            try (Connection conn = databaseManager.getConnection();
+                 PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setLong(1, structureId);
+                ps.setLong(2, nextRefillAt);
+                ps.executeUpdate();
+            } catch (SQLException e) {
+                logger.log(Level.SEVERE, "Failed to save refill time for structure #" + structureId, e);
+            }
+        });
+    }
+
+    public CompletableFuture<Void> deleteStructureRefillTime(long structureId) {
+        return databaseManager.runAsync(() -> {
+            try (Connection conn = databaseManager.getConnection();
+                 PreparedStatement ps = conn.prepareStatement("DELETE FROM rc_structure_refill WHERE structure_id = ?;")) {
+                ps.setLong(1, structureId);
+                ps.executeUpdate();
+            } catch (SQLException e) {
+                logger.log(Level.SEVERE, "Failed to delete refill time for structure #" + structureId, e);
+            }
+        });
+    }
+
     // ==================== UPGRADES ====================
 
     public CompletableFuture<Void> saveUpgrade(UUID clanId, ClanUpgradeType type, int level) {

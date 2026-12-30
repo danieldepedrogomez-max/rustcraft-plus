@@ -2,10 +2,7 @@
   "model": {
     "type": "minecraft:range_dispatch",
     "property": "minecraft:custom_model_data",
-    "fallback": {
-      "type": "minecraft:model",
-      "model": "minecraft:item/amethyst_shard"
-    },
+    "fallback": { "type": "minecraft:model", "model": "minecraft:item/amethyst_shard" },
     "entries": [
       {
         "threshold": 1006.0,
@@ -16,10 +13,18 @@
       },
       {
         "threshold": 1007.0,
+        "model": { "type": "minecraft:model", "model": "minecraft:item/amethyst_shard" }
+      },
+      {
+        "threshold": 9125.0,
         "model": {
           "type": "minecraft:model",
-          "model": "minecraft:item/amethyst_shard"
+          "model": "rustcraft:item/gui_rank_elite"
         }
+      },
+      {
+        "threshold": 9126.0,
+        "model": { "type": "minecraft:model", "model": "minecraft:item/amethyst_shard" }
       }
     ]
   }

@@ -1,0 +1,353 @@
+# ==============================================================================
+# PipirodMC — Bosses 3D (BetterModel 3.10 + MythicMobs 5.14) · v2.1
+# Base sin no-muertos (inmunes a Golpeo V). Sin Invisible:true (fallback Bedrock).
+# Anti-grief, apertura de puertas, FollowRange largo, sensor a través de paredes
+# y límites estrictos de recinto por monumento.
+# ==============================================================================
+
+# --- [T1 · NÓMADA] CAPATAZ DE LA CHATARRA ---
+CapatazChatarra:
+  Type: VINDICATOR
+  Display: '<#F59E0B>★ <bold><gradient:#FBBF24:#EA580C>ᴄᴀᴘᴀᴛᴀᴢ ᴅᴇ ʟᴀ ᴄʜᴀᴛᴀʀʀᴀ</gradient></bold>'
+  Health: 280
+  Damage: 10
+  Armor: 10
+  Faction: Bandidos
+  Modules:
+    ThreatTable: true
+  BossBar:
+    Enabled: true
+    Title: '<#F59E0B>☢ <bold><gradient:#FBBF24:#EA580C>ᴄᴀᴘᴀᴛᴀᴢ ᴅᴇ ʟᴀ ᴄʜᴀᴛᴀʀʀᴀ</gradient></bold> <#64748B>· <#FBBF24>T1'
+    Range: 35
+    Color: YELLOW
+    Style: SEGMENTED_10
+  AIGoalSelectors:
+  - clear
+  - opendoors
+  - meleeattack
+  - movetowardstarget
+  - lookatplayers
+  - randomstroll
+  AITargetSelectors:
+  - clear
+  - attacker
+  - players
+  DamageModifiers:
+  - FALL 0
+  - SUFFOCATION 0
+  Drops:
+  - DropsCapataz
+  Skills:
+  - model{mid=boss_capataz;st=false;dt=true;da=true} @self ~onSpawn
+  - skill{s=UnicoCapataz} @self ~onSpawn
+  - skill{s=SensorCapataz} @self ~onTimer:40
+  - state{model=boss_capataz;state=attack;li=1;lo=2} @self ~onAttack
+  - skill{s=CapatazGolpeSismico} @target ~onTimer:80 0.75
+  - skill{s=CapatazLanzarChatarra} @target ~onTimer:60 0.75
+  - skill{s=CapatazFase2} @self ~onDamaged <45% 1.0
+  - skill{s=ResetBossCombate} @self ~onLeaveCombat
+  - state{model=boss_capataz;state=death;li=2;lo=0} @self ~onDeath
+  - skill{s=RecompensaCapataz} @trigger ~onDeath
+  Options:
+    AlwaysShowName: false
+    Silent: true
+    FollowRange: 36
+    MovementSpeed: 0.27
+    KnockbackResistance: 0.75
+    PreventOtherDrops: true
+    PreventItemPickup: true
+    PreventRandomEquipment: true
+    MaxCombatDistance: 34
+    Despawn: true
+
+# --- [T2 · MINA ABANDONADA] EL PERFORADOR ---
+ElPerforador:
+  Type: VINDICATOR
+  Display: '<#F97316>⛏ <bold><gradient:#FACC15:#EA580C>ᴇʟ ᴘᴇʀꜰᴏʀᴀᴅᴏʀ</gradient></bold>'
+  Health: 600
+  Damage: 12
+  Armor: 12
+  Faction: Mineros
+  Modules:
+    ThreatTable: true
+  BossBar:
+    Enabled: true
+    Title: '<#F97316>⛏ <bold><gradient:#FACC15:#EA580C>ᴇʟ ᴘᴇʀꜰᴏʀᴀᴅᴏʀ</gradient></bold> <#64748B>· <#F97316>T2'
+    Range: 35
+    Color: YELLOW
+    Style: SEGMENTED_10
+  AIGoalSelectors:
+  - clear
+  - opendoors
+  - meleeattack
+  - movetowardstarget
+  - lookatplayers
+  - randomstroll
+  AITargetSelectors:
+  - clear
+  - attacker
+  - players
+  DamageModifiers:
+  - FALL 0
+  - SUFFOCATION 0
+  - BLOCK_EXPLOSION 0.4
+  Drops:
+  - DropsPerforador
+  Skills:
+  - model{mid=boss_perforador;st=false;dt=true;da=true} @self ~onSpawn
+  - skill{s=SensorPerforador} @self ~onTimer:40
+  - state{model=boss_perforador;state=attack;li=1;lo=2} @self ~onAttack
+  - skill{s=PerforadorEmbestida} @target ~onTimer:75 0.75
+  - skill{s=PerforadorDerrumbe} @target ~onTimer:110 0.75
+  - skill{s=PerforadorFase2} @self ~onDamaged <40% 1.0
+  - skill{s=ResetBossCombate} @self ~onLeaveCombat
+  - state{model=boss_perforador;state=death;li=2;lo=0} @self ~onDeath
+  - skill{s=RecompensaPerforador} @trigger ~onDeath
+  Options:
+    AlwaysShowName: false
+    Silent: true
+    FollowRange: 26
+    MovementSpeed: 0.25
+    KnockbackResistance: 0.85
+    PreventOtherDrops: true
+    PreventItemPickup: true
+    PreventRandomEquipment: true
+    MaxCombatDistance: 18
+    Despawn: persistent
+
+# --- [T2.5 · HOSPITAL] PACIENTE CERO ---
+PacienteCero:
+  Type: VINDICATOR
+  Display: '<#E879F9>☣ <bold><gradient:#EC4899:#2DD4BF>ᴘᴀᴄɪᴇɴᴛᴇ ᴄᴇʀᴏ</gradient></bold>'
+  Health: 900
+  Damage: 13
+  Armor: 10
+  Faction: Radiacion
+  Modules:
+    ThreatTable: true
+  BossBar:
+    Enabled: true
+    Title: '<#E879F9>☣ <bold><gradient:#EC4899:#2DD4BF>ᴘᴀᴄɪᴇɴᴛᴇ ᴄᴇʀᴏ</gradient></bold> <#64748B>· <#E879F9>T2.5'
+    Range: 45
+    Color: PINK
+    Style: SEGMENTED_12
+  AIGoalSelectors:
+  - clear
+  - opendoors
+  - meleeattack
+  - movetowardstarget
+  - lookatplayers
+  - randomstroll
+  AITargetSelectors:
+  - clear
+  - attacker
+  - players
+  DamageModifiers:
+  - FALL 0
+  - POISON 0
+  - WITHER 0
+  - MAGIC 0.5
+  Drops:
+  - DropsPacienteCero
+  Skills:
+  - model{mid=boss_paciente_cero;st=false;dt=true;da=true} @self ~onSpawn
+  - skill{s=SensorPaciente} @self ~onTimer:40
+  - state{model=boss_paciente_cero;state=attack;li=1;lo=2} @self ~onAttack
+  - skill{s=PacienteZarpazo} @target ~onTimer:65 0.80
+  - skill{s=PacienteNubePatogenos} @target ~onTimer:105 0.75
+  - skill{s=PacienteTransfusion} @self ~onDamaged <50% 1.0
+  - skill{s=ResetBossCombate} @self ~onLeaveCombat
+  - state{model=boss_paciente_cero;state=death;li=2;lo=0} @self ~onDeath
+  - skill{s=RecompensaPacienteCero} @trigger ~onDeath
+  - effect:particles{p=happy_villager;amount=5;hS=0.5;vS=1.1;speed=0.02} @self ~onTimer:20
+  Options:
+    AlwaysShowName: false
+    Silent: true
+    FollowRange: 30
+    MovementSpeed: 0.28
+    KnockbackResistance: 0.75
+    PreventOtherDrops: true
+    PreventItemPickup: true
+    PreventRandomEquipment: true
+    MaxCombatDistance: 22
+    Despawn: persistent
+
+# --- [T3 · BÚNKER SUBTERRÁNEO] COLOSO RADIACTIVO ---
+ColosoRadiactivo:
+  Type: IRON_GOLEM
+  Display: '<#22C55E>☢ <bold><gradient:#10B981:#A3E635>ᴄᴏʟᴏꜱᴏ ʀᴀᴅɪᴀᴄᴛɪᴠᴏ</gradient></bold>'
+  Health: 1300
+  Damage: 14
+  Armor: 14
+  Faction: Radiacion
+  Modules:
+    ThreatTable: true
+  BossBar:
+    Enabled: true
+    Title: '<#22C55E>☢ <bold><gradient:#10B981:#A3E635>ᴄᴏʟᴏꜱᴏ ʀᴀᴅɪᴀᴄᴛɪᴠᴏ</gradient></bold> <#64748B>· <#22C55E>T3'
+    Range: 45
+    Color: GREEN
+    Style: SEGMENTED_12
+  AIGoalSelectors:
+  - clear
+  - meleeattack
+  - movetowardstarget
+  - lookatplayers
+  - randomstroll
+  AITargetSelectors:
+  - clear
+  - attacker
+  - players
+  DamageModifiers:
+  - POISON 0
+  - WITHER 0
+  - FIRE 0.35
+  - FALL 0
+  - SUFFOCATION 0
+  Drops:
+  - DropsColoso
+  Skills:
+  - model{mid=boss_coloso;st=false;dt=true;da=true} @self ~onSpawn
+  - skill{s=SensorColoso} @self ~onTimer:40
+  - state{model=boss_coloso;state=attack;li=1;lo=2} @self ~onAttack
+  - skill{s=ColosoPulsoRadiacion} @self ~onTimer:90 0.80
+  - skill{s=ColosoPulsoSobrecarga} @self ~onTimer:60 0.85
+  - skill{s=ColosoFugaBarriles} @target ~onTimer:115 0.75
+  - skill{s=ColosoFase2} @self ~onDamaged <50% 1.0
+  - skill{s=ColosoSobrecargaAviso} @self ~onDamaged <20% 1.0
+  - skill{s=ResetBossCombate} @self ~onLeaveCombat
+  - state{model=boss_coloso;state=death;li=2;lo=0} @self ~onDeath
+  - skill{s=RecompensaColoso} @trigger ~onDeath
+  - effect:particles{p=happy_villager;amount=8;hS=0.8;vS=1.5;speed=0.02} @self ~onTimer:20
+  Options:
+    AlwaysShowName: false
+    Silent: true
+    FollowRange: 28
+    MovementSpeed: 0.25
+    KnockbackResistance: 1.0
+    PreventOtherDrops: true
+    PreventItemPickup: true
+    PreventRandomEquipment: true
+    MaxCombatDistance: 20
+    Despawn: persistent
+
+# --- [T3.5 · CIUDAD EN RUINAS] JUGGERNAUT DE ASALTO ---
+JuggernautAsalto:
+  Type: RAVAGER
+  Display: '<#38BDF8>🛡 <bold><gradient:#0EA5E9:#6366F1>ᴊᴜɢɢᴇʀɴᴀᴜᴛ ᴅᴇ ᴀꜱᴀʟᴛᴏ</gradient></bold>'
+  Health: 1700
+  Damage: 15
+  Armor: 16
+  Faction: Bandidos
+  Modules:
+    ThreatTable: true
+  BossBar:
+    Enabled: true
+    Title: '<#38BDF8>🛡 <bold><gradient:#0EA5E9:#6366F1>ᴊᴜɢɢᴇʀɴᴀᴜᴛ ᴅᴇ ᴀꜱᴀʟᴛᴏ</gradient></bold> <#64748B>· <#38BDF8>T3.5'
+    Range: 55
+    Color: BLUE
+    Style: SEGMENTED_12
+  AIGoalSelectors:
+  - clear
+  - meleeattack
+  - movetowardstarget
+  - lookatplayers
+  - randomstroll
+  AITargetSelectors:
+  - clear
+  - attacker
+  - players
+  DamageModifiers:
+  - FALL 0
+  - SUFFOCATION 0
+  - BLOCK_EXPLOSION 0.35
+  - ENTITY_EXPLOSION 0.35
+  - PROJECTILE 0.75
+  Drops:
+  - DropsJuggernaut
+  Skills:
+  - model{mid=boss_juggernaut;st=false;dt=true;da=true} @self ~onSpawn
+  - skill{s=SensorJuggernaut} @self ~onTimer:40
+  - state{model=boss_juggernaut;state=attack;li=1;lo=2} @self ~onAttack
+  - skill{s=JuggernautRafaga} @target ~onTimer:80 0.80
+  - skill{s=JuggernautGranada} @target ~onTimer:110 0.75
+  - skill{s=JuggernautCargaEscudo} @target ~onTimer:130 0.75
+  - skill{s=JuggernautFase2} @self ~onDamaged <50% 1.0
+  - skill{s=ResetBossCombate} @self ~onLeaveCombat
+  - state{model=boss_juggernaut;state=death;li=2;lo=0} @self ~onDeath
+  - skill{s=RecompensaJuggernaut} @trigger ~onDeath
+  Options:
+    AlwaysShowName: false
+    Silent: true
+    FollowRange: 42
+    MovementSpeed: 0.26
+    KnockbackResistance: 1.0
+    PreventBlockBreaking: true
+    PreventOtherDrops: true
+    PreventItemPickup: true
+    PreventRandomEquipment: true
+    MaxCombatDistance: 28
+    Despawn: persistent
+
+# --- [T4 · BASE MILITAR] REY ÓXIDO ---
+SenorDelOxido:
+  Type: VINDICATOR
+  Display: '<#EF4444>👑 <bold><gradient:#DC2626:#E85D04:#F48C06>ʀᴇʏ óxɪᴅᴏ</gradient></bold>'
+  Health: 2200
+  Damage: 16
+  Armor: 16
+  Faction: Oxido
+  Modules:
+    ThreatTable: true
+  BossBar:
+    Enabled: true
+    Title: '<#EF4444>👑 <bold><gradient:#DC2626:#E85D04:#F48C06>ʀᴇʏ óxɪᴅᴏ</gradient></bold> <#64748B>· <#EF4444>T4'
+    Range: 60
+    Color: RED
+    Style: SEGMENTED_20
+  AIGoalSelectors:
+  - clear
+  - opendoors
+  - meleeattack
+  - movetowardstarget
+  - lookatplayers
+  - randomstroll
+  AITargetSelectors:
+  - clear
+  - attacker
+  - players
+  DamageModifiers:
+  - FIRE 0
+  - FIRE_TICK 0
+  - LAVA 0
+  - BLOCK_EXPLOSION 0.25
+  - ENTITY_EXPLOSION 0.25
+  - FALL 0
+  - SUFFOCATION 0
+  Drops:
+  - DropsSenorOxido
+  Skills:
+  - model{mid=boss_rey_oxido;st=false;dt=true;da=true} @self ~onSpawn
+  - skill{s=SensorReyOxido} @self ~onTimer:40
+  - state{model=boss_rey_oxido;state=attack;li=1;lo=2} @self ~onAttack
+  - skill{s=SenorSaltoAplastante} @target ~onTimer:85 0.75
+  - skill{s=SenorLanzallamas} @target ~onTimer:75 0.75
+  - skill{s=SenorFase2} @self ~onDamaged <60% 1.0
+  - skill{s=SenorMortero} @target ~onTimer:120 0.80
+  - skill{s=SenorSobrecarga} @self ~onDamaged <25% 1.0
+  - skill{s=SenorImpactoOrbital} @self ~onTimer:95 0.80
+  - skill{s=ResetBossCombate} @self ~onLeaveCombat
+  - state{model=boss_rey_oxido;state=death;li=2;lo=0} @self ~onDeath
+  - skill{s=RecompensaSenorOxido} @trigger ~onDeath
+  - effect:particles{p=flame;amount=10;hS=0.9;vS=1.8;speed=0.04} @self ~onTimer:20
+  Options:
+    AlwaysShowName: false
+    Silent: true
+    FollowRange: 45
+    MovementSpeed: 0.27
+    KnockbackResistance: 1.0
+    PreventOtherDrops: true
+    PreventItemPickup: true
+    PreventRandomEquipment: true
+    MaxCombatDistance: 28
+    Despawn: persistent

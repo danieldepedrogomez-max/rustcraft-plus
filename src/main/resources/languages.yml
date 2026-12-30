@@ -13,6 +13,7 @@ es:
   clan-must-look-chest: "<blood>Debes estar mirando a un barril para fundar tu clan o mover tu centro.</blood>"
   clan-overlap: "<blood>Esa ubicación está demasiado cerca del territorio del clan <warn>{CLAN}</warn>.</blood>"
   territory-expansion-capped: "<warn>⚠ Expansión limitada a <white>{RADIUS}m</white> (en vez de {DESIRED}m) para no invadir a <rust>{CLAN}</rust>.</warn>"
+  territory-absorbed-structure: "<warn>⚠ Tu territorio ha absorbido la mini estructura <rust>{STRUCTURE}</rust>. Seguirá protegida: no podréis construir ni romper en ella.</warn>"
 
   invite-sent: "<rad>Invitación enviada a <warn>{PLAYER}</warn>. Expira en <white>{SECONDS}s</white>.</rad>"
   invite-received: "<rad>Has recibido una invitación para unirte al clan <rust><bold>{CLAN}</bold></rust>.</rad>"
@@ -114,6 +115,7 @@ es:
   admin-help-structure: "<warn>/rustcraft structure <paste|undo|list|tp|reload></warn> <metal>- Pega, deshace, lista, teletransporta o recarga estructuras.</metal>"
   admin-help-xp: "<warn>/rustcraft xp <clan> <cantidad></warn> <metal>- Otorga XP de progresión a un clan.</metal>"
   admin-help-stats: "<warn>/rustcraft stats</warn> <metal>- Muestra diagnóstico en vivo (clanes, minas, candados, RAM).</metal>"
+  admin-help-announce: "<warn>/rustcraft announce <list|id|next|preview|tienda|evento></warn> <metal>- Prueba o lanza anuncios y eventos en el chat.</metal>"
   admin-stats-header: "<rust><bold>RustCraft+ v{VERSION}</bold></rust> <metal>· Diagnóstico del Servidor</metal>"
   admin-stats-line: "<metal>Clanes:</metal> <warn>{CLANS}</warn> <metal>({MEMBERS} miembros) · Guerras:</metal> <blood>{WARS}</blood>\n<metal>Candados:</metal> <money>{LOCKS}</money> <metal>· Minas:</metal> <blood>{MINES}</blood> <metal>· Bounties:</metal> <rad>{BOUNTIES}</rad>\n<metal>Estructuras:</metal> <warn>{STRUCTURES}</warn> <metal>(WE schematics: {SCHEMS}) · RAM:</metal> <white>{RAM_USED}/{RAM_MAX} MB</white>"
   admin-xp-given: "<rad>Otorgados <warn>+{XP} XP</warn> al clan <rust>{CLAN}</rust>.</rad>"
@@ -310,6 +312,7 @@ en:
   clan-must-look-chest: "<blood>You must look at a barrel to establish or move your clan center.</blood>"
   clan-overlap: "<blood>That location is too close to the territory of clan <warn>{CLAN}</warn>.</blood>"
   territory-expansion-capped: "<warn>⚠ Expansion capped at <white>{RADIUS}m</white> (instead of {DESIRED}m) to avoid overlapping <rust>{CLAN}</rust>.</warn>"
+  territory-absorbed-structure: "<warn>⚠ Your territory absorbed the mini structure <rust>{STRUCTURE}</rust>. It remains protected: you cannot build or break inside it.</warn>"
 
   invite-sent: "<rad>Invitation sent to <warn>{PLAYER}</warn>. Expires in <white>{SECONDS}s</white>.</rad>"
   invite-received: "<rad>You received an invitation to join clan <rust><bold>{CLAN}</bold></rust>.</rad>"
@@ -411,6 +414,7 @@ en:
   admin-help-structure: "<warn>/rustcraft structure <paste|undo|list|tp|reload></warn> <metal>- Pastes, undoes, lists, teleports, or reloads structures.</metal>"
   admin-help-xp: "<warn>/rustcraft xp <clan> <amount></warn> <metal>- Grants progression XP to a clan.</metal>"
   admin-help-stats: "<warn>/rustcraft stats</warn> <metal>- Shows live diagnostics (clans, mines, locks, RAM).</metal>"
+  admin-help-announce: "<warn>/rustcraft announce <list|id|next|preview|tienda|evento></warn> <metal>- Previews or broadcasts chat announcements and events.</metal>"
   admin-stats-header: "<rust><bold>RustCraft+ v{VERSION}</bold></rust> <metal>· Server Diagnostics</metal>"
   admin-stats-line: "<metal>Clans:</metal> <warn>{CLANS}</warn> <metal>({MEMBERS} members) · Active Wars:</metal> <blood>{WARS}</blood>\n<metal>Padlocks:</metal> <money>{LOCKS}</money> <metal>· Landmines:</metal> <blood>{MINES}</blood> <metal>· Bounties:</metal> <rad>{BOUNTIES}</rad>\n<metal>Structures:</metal> <warn>{STRUCTURES}</warn> <metal>(WE schematics: {SCHEMS}) · RAM:</metal> <white>{RAM_USED}/{RAM_MAX} MB</white>"
   admin-xp-given: "<rad>Granted <warn>+{XP} XP</warn> to clan <rust>{CLAN}</rust>.</rad>"

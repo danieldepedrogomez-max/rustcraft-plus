@@ -31,8 +31,15 @@ public class RustCraftCommand implements CommandExecutor, TabCompleter {
             "c4", "key", "banner", "berserk", "core",
             "syringe", "flare", "landmine", "radar", "hammer", "lock",
             "cleaver", "blade", "crossbow", "flamethrower", "shield",
+            "rocket_launcher", "rocket_ammo",
             "hazmat", "hazmat_chest", "hazmat_legs", "hazmat_boots",
-            "scrap_helmet", "scrap_chest", "scrap_legs", "scrap_boots"
+            "scrap_helmet", "scrap_chest", "scrap_legs", "scrap_boots",
+            "t60_helmet", "t60_chest", "t60_legs", "t60_boots",
+            "vault_visor", "vault_chest", "vault_legs", "vault_boots",
+            "outlaw_hat", "outlaw_chest", "outlaw_legs", "outlaw_boots",
+            "arctic_hood", "arctic_chest", "arctic_legs", "arctic_boots",
+            "roadsign_helmet", "roadsign_chest", "roadsign_legs", "roadsign_boots",
+            "set_hazmat", "set_scrap", "set_t60", "set_vault", "set_outlaw", "set_arctic", "set_roadsign"
     );
 
     private final JavaPlugin plugin;
@@ -77,11 +84,27 @@ public class RustCraftCommand implements CommandExecutor, TabCompleter {
                     if (rcp.getWorldEffectsService() != null) {
                         rcp.getWorldEffectsService().refreshAllHolograms();
                     }
+                    if (rcp.getFloatingTitleService() != null) {
+                        rcp.getFloatingTitleService().reload();
+                    }
                     if (rcp.getHudService() != null) {
                         rcp.getHudService().refreshWarBossBars();
                     }
+                    if (rcp.getAnnouncementService() != null) {
+                        rcp.getAnnouncementService().reload();
+                    }
                 }
                 localizationService.sendMessage(sender, "config-reloaded");
+                return true;
+            }
+
+            if (sub.equals("announce") || sub.equals("anuncio")) {
+                handleAnnounceAdmin(sender, args);
+                return true;
+            }
+
+            if (sub.equals("titles") || sub.equals("title") || sub.equals("titulos") || sub.equals("carteles")) {
+                handleTitlesAdmin(sender, args);
                 return true;
             }
 
@@ -96,6 +119,16 @@ public class RustCraftCommand implements CommandExecutor, TabCompleter {
                     return true;
                 }
                 if (plugin instanceof RustCraftPlugin rcp && rcp.getSpecialItemService() != null) {
+                    List<ItemStack> bundle = rcp.getSpecialItemService().createArmorSetBundle(args[2]);
+                    if (!bundle.isEmpty()) {
+                        for (ItemStack piece : bundle) {
+                            if (piece != null) target.getInventory().addItem(piece);
+                        }
+                        localizationService.sendMessage(sender, "special-item-given",
+                                "{ITEM}", args[2].toUpperCase(Locale.ROOT) + " (4/4)",
+                                "{PLAYER}", target.getName());
+                        return true;
+                    }
                     Clan targetClan = rcp.getClanService().getClanByPlayer(target.getUniqueId());
                     String clanName = targetClan != null ? targetClan.getName() : "Clan";
                     ItemStack specialItem = rcp.getSpecialItemService().createByType(args[2], clanName);
@@ -134,8 +167,115 @@ public class RustCraftCommand implements CommandExecutor, TabCompleter {
         localizationService.sendRawMessage(sender, "admin-help-structure");
         localizationService.sendRawMessage(sender, "admin-help-xp");
         localizationService.sendRawMessage(sender, "admin-help-stats");
+        localizationService.sendRawMessage(sender, "admin-help-announce");
+        sender.sendMessage(localizationService.parse(
+                " <warn>/rc titles <status|reload|clear|toggle <global|spawn|monuments|small>></warn> <metal>— Títulos 3D flotantes</metal>"));
         localizationService.sendComponent(sender, localizationService.parse(Theme.separator()));
         return true;
+    }
+
+    private void handleTitlesAdmin(CommandSender sender, String[] args) {
+        if (!(plugin instanceof RustCraftPlugin rcp) || rcp.getFloatingTitleService() == null) return;
+        var svc = rcp.getFloatingTitleService();
+        String action = args.length >= 2 ? args[1].toLowerCase(Locale.ROOT) : "status";
+        switch (action) {
+            case "reload" -> {
+                svc.reload();
+                svc.refreshAllLoaded();
+                sender.sendMessage(localizationService.parse(
+                        "<rust><bold>PIPIRODMC</bold></rust> <metal>▸</metal> <rad>Títulos flotantes recargados desde floating-titles.yml</rad> "
+                                + "<gray>(Spawn: " + svc.getActiveSpawnCount() + "/" + svc.getConfiguredSpawnCount()
+                                + " · Estructuras cargadas: " + svc.getActiveStructureCount() + ")</gray>"));
+            }
+            case "clear" -> {
+                svc.clearAll();
+                sender.sendMessage(localizationService.parse(
+                        "<rust><bold>PIPIRODMC</bold></rust> <metal>▸</metal> <warn>Todos los títulos flotantes eliminados temporalmente (volverán en el siguiente ciclo o con /rc titles reload).</warn>"));
+            }
+            case "toggle" -> {
+                if (args.length < 3) {
+                    sender.sendMessage(localizationService.parse("<warn>Uso: /rc titles toggle <global|spawn|monuments|small></warn>"));
+                    return;
+                }
+                String sec = args[2].toLowerCase(Locale.ROOT);
+                if (!List.of("global", "all", "spawn", "outpost", "monuments", "monumentos", "small", "pequenas", "structures").contains(sec)) {
+                    sender.sendMessage(localizationService.parse("<blood>Sección inválida: " + sec + ". Usa: global, spawn, monuments o small.</blood>"));
+                    return;
+                }
+                boolean state = svc.toggleSection(sec);
+                sender.sendMessage(localizationService.parse(
+                        "<rust><bold>PIPIRODMC</bold></rust> <metal>▸ Títulos [" + sec + "]:</metal> "
+                                + (state ? "<rad><bold>ACTIVADOS</bold></rad>" : "<blood><bold>DESACTIVADOS</bold></blood>")));
+            }
+            default -> {
+                sender.sendMessage(localizationService.parse(
+                        "<rust><bold>PIPIRODMC</bold></rust> <metal>▸ Títulos Flotantes 3D:</metal> "
+                                + (svc.isEnabled() ? "<rad>ON</rad>" : "<blood>OFF</blood>")
+                                + " <gray>| Spawn:</gray> " + (svc.isSpawnEnabled() ? "<rad>ON</rad>" : "<blood>OFF</blood>")
+                                + " <gray>(" + svc.getActiveSpawnCount() + "/" + svc.getConfiguredSpawnCount() + ")</gray>"
+                                + " <gray>| Monumentos:</gray> " + (svc.isMonumentsEnabled() ? "<rad>ON</rad>" : "<blood>OFF</blood>")
+                                + " <gray>| Pequeñas:</gray> " + (svc.isSmallEnabled() ? "<rad>ON</rad>" : "<blood>OFF</blood>")
+                                + " <gray>(Estructuras activas: " + svc.getActiveStructureCount() + ")</gray>"));
+                sender.sendMessage(localizationService.parse(
+                        "<metal>Uso:</metal> <warn>/rc titles <status|reload|clear|toggle <global|spawn|monuments|small>></warn>"));
+            }
+        }
+    }
+
+    private void handleAnnounceAdmin(CommandSender sender, String[] args) {
+        if (!(plugin instanceof RustCraftPlugin rcp) || rcp.getAnnouncementService() == null) return;
+        var svc = rcp.getAnnouncementService();
+        if (args.length < 2 || args[1].equalsIgnoreCase("list")) {
+            List<String> ids = svc.getAnnouncementIds();
+            sender.sendMessage(localizationService.parse(
+                    "<rust><bold>PIPIRODMC</bold></rust> <metal>▸ Anuncios (" + svc.getActiveCount() + "/" + ids.size() + " activos):</metal> <warn>"
+                            + String.join(", ", ids) + ", welcome</warn>"));
+            sender.sendMessage(localizationService.parse(
+                    "<metal>Uso:</metal> <warn>/rc announce <id|next|preview <id>|tienda <jugador> <producto>|evento <título> | <texto>></warn>"));
+            return;
+        }
+        String action = args[1].toLowerCase(Locale.ROOT);
+        switch (action) {
+            case "next" -> {
+                if (!svc.broadcastNext()) {
+                    sender.sendMessage(localizationService.parse("<blood>No hay anuncios periódicos activos en announcements.yml.</blood>"));
+                }
+            }
+            case "preview" -> {
+                if (args.length < 3) {
+                    sender.sendMessage(localizationService.parse("<warn>Uso: /rc announce preview <id|welcome></warn>"));
+                    return;
+                }
+                if (!svc.previewById(sender, args[2])) {
+                    sender.sendMessage(localizationService.parse("<blood>Anuncio no encontrado: " + args[2] + "</blood>"));
+                }
+            }
+            case "tienda", "store" -> {
+                if (args.length < 4) {
+                    sender.sendMessage(localizationService.parse("<warn>Uso: /rc announce tienda <jugador> <producto...></warn>"));
+                    return;
+                }
+                String playerName = args[2];
+                String product = String.join(" ", Arrays.copyOfRange(args, 3, args.length));
+                svc.broadcastStorePurchase(playerName, product);
+            }
+            case "evento", "event" -> {
+                if (args.length < 3) {
+                    sender.sendMessage(localizationService.parse("<warn>Uso: /rc announce evento <título> | <mensaje...></warn>"));
+                    return;
+                }
+                String joined = String.join(" ", Arrays.copyOfRange(args, 2, args.length));
+                int pipe = joined.indexOf('|');
+                String title = pipe > 0 ? joined.substring(0, pipe).trim() : "EVENTO DEL SERVIDOR";
+                String msg = pipe > 0 ? joined.substring(pipe + 1).trim() : joined.trim();
+                svc.broadcastCustomEvent(title, msg);
+            }
+            default -> {
+                if (!svc.broadcastById(action)) {
+                    sender.sendMessage(localizationService.parse("<blood>Anuncio no encontrado: " + action + ". Usa /rc announce list</blood>"));
+                }
+            }
+        }
     }
 
     private void handleStructureAdmin(CommandSender sender, String[] args) {
@@ -534,12 +674,26 @@ public class RustCraftCommand implements CommandExecutor, TabCompleter {
             return Collections.emptyList();
         }
         if (args.length == 1) {
-            return List.of("reload", "give", "structure", "xp", "stats").stream()
+            return List.of("reload", "give", "structure", "xp", "stats", "announce", "titles").stream()
                     .filter(s -> s.startsWith(args[0].toLowerCase(Locale.ROOT)))
                     .toList();
         }
         String sub = args[0].toLowerCase(Locale.ROOT);
         if (args.length == 2) {
+            if (sub.equals("titles") || sub.equals("title") || sub.equals("titulos") || sub.equals("carteles")) {
+                return List.of("status", "reload", "clear", "toggle").stream()
+                        .filter(s -> s.startsWith(args[1].toLowerCase(Locale.ROOT)))
+                        .toList();
+            }
+            if (sub.equals("announce") || sub.equals("anuncio")) {
+                List<String> opts = new ArrayList<>(List.of("list", "next", "preview", "tienda", "evento", "welcome"));
+                if (plugin instanceof RustCraftPlugin rcp && rcp.getAnnouncementService() != null) {
+                    opts.addAll(rcp.getAnnouncementService().getAnnouncementIds());
+                }
+                return opts.stream()
+                        .filter(s -> s.toLowerCase(Locale.ROOT).startsWith(args[1].toLowerCase(Locale.ROOT)))
+                        .toList();
+            }
             if (sub.equals("give")) {
                 return Bukkit.getOnlinePlayers().stream()
                         .map(Player::getName)
@@ -559,6 +713,27 @@ public class RustCraftCommand implements CommandExecutor, TabCompleter {
             }
         }
         if (args.length == 3) {
+            if ((sub.equals("titles") || sub.equals("title") || sub.equals("titulos") || sub.equals("carteles"))
+                    && args[1].equalsIgnoreCase("toggle")) {
+                return List.of("global", "spawn", "monuments", "small").stream()
+                        .filter(s -> s.startsWith(args[2].toLowerCase(Locale.ROOT)))
+                        .toList();
+            }
+            if ((sub.equals("announce") || sub.equals("anuncio")) && args[1].equalsIgnoreCase("preview")
+                    && plugin instanceof RustCraftPlugin rcp && rcp.getAnnouncementService() != null) {
+                List<String> ids = new ArrayList<>(rcp.getAnnouncementService().getAnnouncementIds());
+                ids.add("welcome");
+                return ids.stream()
+                        .filter(s -> s.toLowerCase(Locale.ROOT).startsWith(args[2].toLowerCase(Locale.ROOT)))
+                        .toList();
+            }
+            if ((sub.equals("announce") || sub.equals("anuncio"))
+                    && (args[1].equalsIgnoreCase("tienda") || args[1].equalsIgnoreCase("store"))) {
+                return Bukkit.getOnlinePlayers().stream()
+                        .map(Player::getName)
+                        .filter(n -> n.toLowerCase(Locale.ROOT).startsWith(args[2].toLowerCase(Locale.ROOT)))
+                        .toList();
+            }
             if (sub.equals("give")) {
                 return SPECIAL_ITEMS.stream()
                         .filter(s -> s.startsWith(args[2].toLowerCase(Locale.ROOT)))

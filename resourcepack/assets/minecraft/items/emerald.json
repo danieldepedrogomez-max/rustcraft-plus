@@ -1,0 +1,31 @@
+{
+  "model": {
+    "type": "minecraft:range_dispatch",
+    "property": "minecraft:custom_model_data",
+    "fallback": { "type": "minecraft:model", "model": "minecraft:item/emerald" },
+    "entries": [
+      {
+        "threshold": 9107.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "rustcraft:item/gui_icon_trade"
+        }
+      },
+      {
+        "threshold": 9108.0,
+        "model": { "type": "minecraft:model", "model": "minecraft:item/emerald" }
+      },
+      {
+        "threshold": 9145.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "rustcraft:item/ui_clan_market"
+        }
+      },
+      {
+        "threshold": 9146.0,
+        "model": { "type": "minecraft:model", "model": "minecraft:item/emerald" }
+      }
+    ]
+  }
+}

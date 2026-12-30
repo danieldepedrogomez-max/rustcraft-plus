@@ -120,8 +120,8 @@ public class AirdropService {
                     "{Z}", String.valueOf(dropZ),
                     "{SECONDS}", String.valueOf(rem)));
 
-            // Orange/red flare smoke column rising into the sky
-            if (configService.isUiParticlesEnabled()) {
+            // Orange/red flare smoke column rising into the sky (skip if chunk unloaded)
+            if (configService.isUiParticlesEnabled() && world.isChunkLoaded(dropX >> 4, dropZ >> 4)) {
                 Particle.DustOptions flareDust = new Particle.DustOptions(Color.fromRGB(0xF25C2A), 2.0f);
                 for (int dy = 0; dy < 16; dy += 2) {
                     world.spawnParticle(Particle.DUST, dropLoc.getX(), dropLoc.getY() + dy, dropLoc.getZ(), 3, 0.25, 0.3, 0.25, 0, flareDust);
@@ -133,49 +133,103 @@ public class AirdropService {
         return true;
     }
 
+    public void syncBossBarsForPlayer(Player player) {
+        if (player == null || !player.isOnline()) return;
+        for (BossBar bar : activeBars) {
+            player.showBossBar(bar);
+        }
+    }
+
+    private Block findSafeDropBlock(World world, int x, int baseY, int z) {
+        int maxY = world.getMaxHeight() - 2;
+        int minY = world.getMinHeight() + 1;
+        int[][] offsets = {
+                {0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1},
+                {1, 1}, {-1, -1}, {1, -1}, {-1, 1}
+        };
+        for (int[] off : offsets) {
+            int tx = x + off[0];
+            int tz = z + off[1];
+            int startY = (off[0] == 0 && off[1] == 0) ? baseY : Math.max(minY, Math.min(maxY, world.getHighestBlockYAt(tx, tz) + 1));
+            for (int dy = 0; dy <= 3; dy++) {
+                int ty = startY + dy;
+                if (ty < minY || ty > maxY) continue;
+                Block candidate = world.getBlockAt(tx, ty, tz);
+                if (candidate.getType().isAir() || candidate.isReplaceable()) {
+                    return candidate;
+                }
+            }
+        }
+        return null;
+    }
+
+    private List<ItemStack> buildAirdropLoot() {
+        List<ItemStack> loot = new ArrayList<>();
+        loot.add(new ItemStack(Material.DIAMOND, 2 + random.nextInt(4)));
+        loot.add(new ItemStack(Material.IRON_INGOT, 8 + random.nextInt(12)));
+        loot.add(new ItemStack(Material.TNT, 2 + random.nextInt(3)));
+        loot.add(new ItemStack(Material.GOLDEN_APPLE, 2 + random.nextInt(3)));
+        if (specialItemService != null) {
+            String[] drops = {"c4", "syringe", "radar", "landmine", "lock", "key", "banner", "berserk", "core",
+                    "flamethrower", "hazmat", "crossbow", "cleaver", "rocket_launcher", "rocket_ammo",
+                    "t60_helmet", "t60_chest", "t60_legs", "t60_boots",
+                    "arctic_hood", "arctic_chest", "arctic_legs", "arctic_boots",
+                    "outlaw_hat", "outlaw_chest", "roadsign_helmet", "roadsign_chest"};
+            String chosen = drops[random.nextInt(drops.length)];
+            ItemStack special = specialItemService.createByType(chosen, "Airdrop");
+            if (special != null) {
+                loot.add(special);
+            }
+        }
+        return loot;
+    }
+
     private void spawnSupplyCrate(Location dropLoc) {
         World world = dropLoc.getWorld();
         if (world == null) return;
         int x = dropLoc.getBlockX();
         int z = dropLoc.getBlockZ();
-        int y = Math.min(world.getMaxHeight() - 2, world.getHighestBlockYAt(x, z) + 1);
-        Block block = world.getBlockAt(x, y, z);
-        if (!block.getType().isAir() && !block.isReplaceable()) {
-            return;
+        if (!world.isChunkLoaded(x >> 4, z >> 4)) {
+            world.loadChunk(x >> 4, z >> 4);
         }
-        block.setType(Material.BARREL);
+        int baseY = Math.max(world.getMinHeight() + 1, Math.min(world.getMaxHeight() - 2, world.getHighestBlockYAt(x, z) + 1));
+        Block block = findSafeDropBlock(world, x, baseY, z);
+        List<ItemStack> loot = buildAirdropLoot();
+        Location actualLoc;
 
-        if (block.getState() instanceof Container container) {
-            Inventory inv = container.getInventory();
-            inv.clear();
-            putEmpty(inv, new ItemStack(Material.DIAMOND, 2 + random.nextInt(4)));
-            putEmpty(inv, new ItemStack(Material.IRON_INGOT, 8 + random.nextInt(12)));
-            putEmpty(inv, new ItemStack(Material.TNT, 2 + random.nextInt(3)));
-            putEmpty(inv, new ItemStack(Material.GOLDEN_APPLE, 2 + random.nextInt(3)));
-            if (specialItemService != null) {
-                String[] drops = {"c4", "syringe", "radar", "landmine", "lock", "key", "banner", "berserk", "core", "flamethrower", "hazmat", "crossbow", "cleaver"};
-                String chosen = drops[random.nextInt(drops.length)];
-                ItemStack special = specialItemService.createByType(chosen, "Airdrop");
-                if (special != null) {
-                    putEmpty(inv, special);
+        if (block != null) {
+            block.setType(Material.BARREL);
+            actualLoc = block.getLocation().add(0.5, 0.5, 0.5);
+            if (block.getState() instanceof Container container) {
+                Inventory inv = container.getInventory();
+                inv.clear();
+                for (ItemStack item : loot) {
+                    putEmpty(inv, item);
                 }
+            }
+        } else {
+            // Fallback so an airdrop is never silently lost even in obstructed terrain
+            actualLoc = new Location(world, x + 0.5, baseY, z + 0.5);
+            plugin.getLogger().warning("Airdrop fallback drop used at " + x + ", " + baseY + ", " + z + " (no replaceable block found).");
+            for (ItemStack item : loot) {
+                world.dropItemNaturally(actualLoc, item);
             }
         }
 
         if (configService.isUiParticlesEnabled()) {
-            world.spawnParticle(Particle.EXPLOSION, dropLoc, 2, 0.5, 0.5, 0.5, 0.05);
-            world.spawnParticle(Particle.END_ROD, dropLoc.clone().add(0, 1, 0), 30, 0.8, 1.5, 0.8, 0.05);
+            world.spawnParticle(Particle.EXPLOSION, actualLoc, 2, 0.5, 0.5, 0.5, 0.05);
+            world.spawnParticle(Particle.END_ROD, actualLoc.clone().add(0, 1, 0), 30, 0.8, 1.5, 0.8, 0.05);
         }
         if (hudService != null) {
-            hudService.playSoundAt(dropLoc, "level-up", 0.9f);
+            hudService.playSoundAt(actualLoc, "level-up", 0.9f);
         }
         for (Player p : Bukkit.getOnlinePlayers()) {
             localizationService.sendMessage(p, "airdrop-landed",
-                    "{X}", String.valueOf(dropLoc.getBlockX()),
-                    "{Y}", String.valueOf(dropLoc.getBlockY()),
-                    "{Z}", String.valueOf(dropLoc.getBlockZ()));
+                    "{X}", String.valueOf(actualLoc.getBlockX()),
+                    "{Y}", String.valueOf(actualLoc.getBlockY()),
+                    "{Z}", String.valueOf(actualLoc.getBlockZ()));
         }
-        if (blockVisualService != null) {
+        if (block != null && blockVisualService != null) {
             blockVisualService.spawnTemporaryMilitaryCrate(block.getLocation(), 180);
         }
     }

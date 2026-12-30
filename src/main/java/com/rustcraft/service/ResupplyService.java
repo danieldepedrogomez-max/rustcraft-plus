@@ -377,6 +377,9 @@ public class ResupplyService {
 
     public Map<String, Integer> getDynamicCostPerCycle(Clan clan, BaseUpkeepCalculator.BaseFootprint footprint) {
         double discount = progressionService != null ? progressionService.getUpkeepDiscount(clan) : 0.0;
+        if (clan != null && com.rustcraft.hook.RustCraftExpansion.getClanRank(clanService, clan.getId()) == 1) {
+            discount = Math.min(0.75, discount + 0.10);
+        }
         return BaseUpkeepCalculator.calculateCostPerCycle(baseRequiredItems, footprint, discount);
     }
 

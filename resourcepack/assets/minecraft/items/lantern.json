@@ -1,0 +1,20 @@
+{
+  "model": {
+    "type": "minecraft:range_dispatch",
+    "property": "minecraft:custom_model_data",
+    "fallback": { "type": "minecraft:model", "model": "minecraft:item/lantern" },
+    "entries": [
+      {
+        "threshold": 9112.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "rustcraft:item/gui_icon_lobby"
+        }
+      },
+      {
+        "threshold": 9113.0,
+        "model": { "type": "minecraft:model", "model": "minecraft:item/lantern" }
+      }
+    ]
+  }
+}

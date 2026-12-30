@@ -11,7 +11,7 @@
         "threshold": 1008.0,
         "model": {
           "type": "minecraft:model",
-          "model": "rustcraft:item/landmine"
+          "model": "rustcraft:item/landmine_3d"
         }
       },
       {

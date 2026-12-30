@@ -1,0 +1,178 @@
+# ==============================================================================
+# RustCraft+ — Títulos Flotantes 3D (TextDisplay nativos de Paper)
+# Estilo carteles gigantes de lobby/monumentos + cuenta atrás de refill en vivo
+# Recargable en caliente con: /rc titles reload  (o /rc reload)
+# ==============================================================================
+
+# Interruptor global de todos los títulos flotantes
+enabled: true
+
+# Frecuencia de actualización de textos y temporizadores de refill (en segundos)
+refresh-interval-seconds: 5
+
+# Formato del texto de estado de loot (soporta MiniMessage)
+status-format:
+  loot-ready: "<color:#4ADE80>✔ PvP activo</color> <gray>·</gray> <color:#4ADE80>⏳ Refill: Listo</color>"
+  loot-active-with-timer: "<color:#4ADE80>✔ PvP activo</color> <gray>·</gray> <color:#FACC15>⏳ Refill en {TIME}</color>"
+  refill-countdown: "<color:#4ADE80>✔ PvP activo</color> <gray>·</gray> <color:#FACC15>⏳ Refill en {TIME}</color>"
+
+# ==============================================================================
+# 1. TÍTULOS DEL SPAWN (OUTPOST)
+# Coordenadas reales alineadas con Citizens/saves.yml y DecentHolograms (world).
+# Spawn: (0.5, 68.0, 32.5)
+# Puedes añadir, mover o desactivar cada cartel y recargar con /rc titles reload.
+# ==============================================================================
+spawn:
+  enabled: true
+  entries:
+    outpost_main:
+      enabled: true
+      world: "world"
+      x: 0.5
+      y: 104.0
+      z: 32.5
+      title: "<gradient:#F59E0B:#EF4444><bold>OUTPOST</bold></gradient>"
+      subtitle: ""
+      title-scale: 18.0
+      subtitle-scale: 3.2
+      view-range: 5.0
+      billboard: "VERTICAL"
+
+    outpost_jobs:
+      enabled: true
+      world: "world"
+      x: 26.0
+      y: 79.0
+      z: 12.5
+      title: "<color:#4ADE80><bold>TRABAJOS</bold></color>"
+      subtitle: ""
+      title-scale: 5.5
+      subtitle-scale: 1.8
+      view-range: 2.0
+      billboard: "VERTICAL"
+
+    outpost_market:
+      enabled: true
+      world: "world"
+      x: 23.0
+      y: 79.0
+      z: 52.0
+      title: "<color:#FACC15><bold>MERCADO</bold></color>"
+      subtitle: ""
+      title-scale: 5.5
+      subtitle-scale: 1.8
+      view-range: 2.0
+      billboard: "VERTICAL"
+
+    outpost_clans:
+      enabled: true
+      world: "world"
+      x: 1.5
+      y: 78.5
+      z: 12.5
+      title: "<color:#F97316><bold>CLANES</bold></color>"
+      subtitle: ""
+      title-scale: 5.5
+      subtitle-scale: 1.8
+      view-range: 2.0
+      billboard: "VERTICAL"
+
+    outpost_kits:
+      enabled: true
+      world: "world"
+      x: -17.5
+      y: 79.0
+      z: 11.5
+      title: "<color:#38BDF8><bold>KITS Y CAJAS</bold></color>"
+      subtitle: ""
+      title-scale: 5.2
+      subtitle-scale: 1.8
+      view-range: 2.0
+      billboard: "VERTICAL"
+
+    outpost_rtp:
+      enabled: true
+      world: "world"
+      x: -14.5
+      y: 79.0
+      z: 48.3
+      title: "<color:#EF4444><bold>EL YERMO</bold></color>"
+      subtitle: ""
+      title-scale: 5.5
+      subtitle-scale: 1.8
+      view-range: 2.0
+      billboard: "VERTICAL"
+
+    outpost_tops:
+      enabled: true
+      world: "world"
+      x: 27.5
+      y: 78.5
+      z: 30.5
+      title: "<color:#F59E0B><bold>RANKINGS</bold></color>"
+      subtitle: ""
+      title-scale: 4.5
+      subtitle-scale: 1.5
+      view-range: 1.8
+      billboard: "VERTICAL"
+
+# ==============================================================================
+# 2. MONUMENTOS (Bloque 2 — 5 monumentos únicos, visibles desde lejos)
+# ==============================================================================
+monuments:
+  enabled: true
+  title-scale: 12.0
+  subtitle-scale: 5.0
+  height-above-max-y: 14.0
+  view-range: 5.0
+  billboard: "VERTICAL"
+  show-flavor-subtitle: false
+  styles:
+    military_base:
+      title: "<color:#EF4444><bold>BASE MILITAR</bold></color>"
+      subtitle: "<color:#E5E7EB>Zona de alto riesgo · Loot Élite</color>"
+    hospital:
+      title: "<color:#38BDF8><bold>HOSPITAL</bold></color>"
+      subtitle: "<color:#E5E7EB>Suministros médicos y químicos</color>"
+      pvp-enabled: false
+    abandoned_mine:
+      title: "<color:#F59E0B><bold>MINA ABANDONADA</bold></color>"
+      subtitle: "<color:#E5E7EB>Galerías subterráneas · Loot Militar</color>"
+    ruined_city:
+      title: "<color:#F97316><bold>CIUDAD EN RUINAS</bold></color>"
+      subtitle: "<color:#E5E7EB>Metrópolis saqueada · Alto PvP</color>"
+    underground_bunker:
+      title: "<color:#A855F7><bold>BÚNKER SUBTERRÁNEO</bold></color>"
+      subtitle: "<color:#E5E7EB>Instalación sellada · Loot Élite</color>"
+
+# ==============================================================================
+# 3. ESTRUCTURAS PEQUEÑAS (Bloque 1 — generadas por el mapa)
+# Más discretas y con menor view-range para no saturar el horizonte.
+# ==============================================================================
+small-structures:
+  enabled: true
+  title-scale: 3.5
+  subtitle-scale: 1.3
+  height-above-max-y: 5.5
+  view-range: 1.5
+  billboard: "VERTICAL"
+  show-flavor-subtitle: false
+  styles:
+    gas_station:
+      title: "<color:#FACC15><bold>GASOLINERA</bold></color>"
+      subtitle: "<color:#D1D5DB>Estación saqueada</color>"
+    convoy_truck:
+      title: "<color:#F97316><bold>CAMIÓN DE CONVOY</bold></color>"
+      subtitle: "<color:#D1D5DB>Transporte emboscado</color>"
+    crashed_heli:
+      title: "<color:#EF4444><bold>HELI ESTRELLADO</bold></color>"
+      subtitle: "<color:#D1D5DB>Restos militares</color>"
+    abandoned_camp:
+      title: "<color:#4ADE80><bold>CAMPAMENTO</bold></color>"
+      subtitle: "<color:#D1D5DB>Refugio abandonado</color>"
+    watchtower:
+      title: "<color:#38BDF8><bold>TORRE DE VIGILANCIA</bold></color>"
+      subtitle: "<color:#D1D5DB>Puesto avanzado</color>"
+    supply_depot:
+      title: "<color:#A3E635><bold>DEPÓSITO</bold></color>"
+      subtitle: "<color:#D1D5DB>Almacén de suministros</color>"

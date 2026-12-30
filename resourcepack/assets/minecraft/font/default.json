@@ -40,6 +40,76 @@
       "ascent": 28,
       "height": 168,
       "chars": ["\uE204"]
+    },
+    {
+      "type": "bitmap",
+      "file": "rustcraft:font/trophy_gold.png",
+      "ascent": 8,
+      "height": 10,
+      "chars": ["\uE210"]
+    },
+    {
+      "type": "bitmap",
+      "file": "rustcraft:font/trophy_silver.png",
+      "ascent": 8,
+      "height": 10,
+      "chars": ["\uE211"]
+    },
+    {
+      "type": "bitmap",
+      "file": "rustcraft:font/trophy_bronze.png",
+      "ascent": 8,
+      "height": 10,
+      "chars": ["\uE212"]
+    },
+    {
+      "type": "bitmap",
+      "file": "rustcraft:font/trophy_trio.png",
+      "ascent": 9,
+      "height": 12,
+      "chars": ["\uE213"]
+    },
+    {
+      "type": "bitmap",
+      "file": "rustcraft:font/chat_bell.png",
+      "ascent": 8,
+      "height": 9,
+      "chars": ["\uE214"]
+    },
+    {
+      "type": "bitmap",
+      "file": "rustcraft:font/chat_key.png",
+      "ascent": 8,
+      "height": 9,
+      "chars": ["\uE215"]
+    },
+    {
+      "type": "bitmap",
+      "file": "rustcraft:font/chat_alert.png",
+      "ascent": 8,
+      "height": 9,
+      "chars": ["\uE216"]
+    },
+    {
+      "type": "bitmap",
+      "file": "rustcraft:font/chat_check.png",
+      "ascent": 8,
+      "height": 9,
+      "chars": ["\uE217"]
+    },
+    {
+      "type": "bitmap",
+      "file": "rustcraft:font/chat_coin.png",
+      "ascent": 8,
+      "height": 9,
+      "chars": ["\uE218"]
+    },
+    {
+      "type": "bitmap",
+      "file": "rustcraft:font/chat_star.png",
+      "ascent": 8,
+      "height": 9,
+      "chars": ["\uE219"]
     }
   ]
 }

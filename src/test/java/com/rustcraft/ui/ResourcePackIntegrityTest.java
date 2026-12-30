@@ -133,6 +133,23 @@ class ResourcePackIntegrityTest {
         assertThat(soundCount).isEqualTo(6);
     }
 
+    @Test
+    void customArmorEquipmentAndLayersExistAndAreValid() throws IOException {
+        for (String setName : List.of("hazmat", "scrap", "power_t60", "vault_suit", "outlaw", "arctic_suit", "roadsign")) {
+            Path eqJson = ASSETS_RC.resolve("equipment").resolve(setName + ".json");
+            assertThat(eqJson).as("Equipment JSON for %s", setName).exists();
+            String content = Files.readString(eqJson, StandardCharsets.UTF_8);
+            assertBalancedJson(eqJson, content);
+            assertThat(content).contains("\"rustcraft:" + setName + "\"");
+
+            for (String layer : List.of("humanoid", "humanoid_leggings")) {
+                Path png = ASSETS_RC.resolve("textures/entity/equipment").resolve(layer).resolve(setName + ".png");
+                assertThat(png).as("Armor layer %s/%s.png", layer, setName).exists();
+                assertPngHeader(png);
+            }
+        }
+    }
+
     private void assertPngHeader(Path png) throws IOException {
         byte[] bytes = Files.readAllBytes(png);
         assertThat(bytes.length).isGreaterThan(24);

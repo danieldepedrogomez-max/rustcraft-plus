@@ -1,0 +1,20 @@
+{
+  "model": {
+    "type": "minecraft:range_dispatch",
+    "property": "minecraft:custom_model_data",
+    "fallback": { "type": "minecraft:model", "model": "minecraft:item/oak_door" },
+    "entries": [
+      {
+        "threshold": 9132.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "rustcraft:item/ui_nav_home"
+        }
+      },
+      {
+        "threshold": 9133.0,
+        "model": { "type": "minecraft:model", "model": "minecraft:item/oak_door" }
+      }
+    ]
+  }
+}

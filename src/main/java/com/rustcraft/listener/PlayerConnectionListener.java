@@ -1,6 +1,7 @@
 package com.rustcraft.listener;
 
 import com.rustcraft.domain.model.Clan;
+import com.rustcraft.service.AirdropService;
 import com.rustcraft.service.ClanManagementService;
 import com.rustcraft.service.ClanService;
 import com.rustcraft.service.StructureService;
@@ -22,6 +23,7 @@ public class PlayerConnectionListener implements Listener {
     private final WorldEffectsService worldEffectsService;
     private final StructureService structureService;
     private final ClanManagementService managementService;
+    private AirdropService airdropService;
 
     public PlayerConnectionListener(ClanService clanService, HudService hudService,
                                     WorldEffectsService worldEffectsService, StructureService structureService,
@@ -33,12 +35,19 @@ public class PlayerConnectionListener implements Listener {
         this.managementService = managementService;
     }
 
+    public void setAirdropService(AirdropService airdropService) {
+        this.airdropService = airdropService;
+    }
+
     @EventHandler(priority = EventPriority.MONITOR)
     public void onPlayerJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
         clanService.updateMemberActivity(player.getUniqueId(), player.getName());
         if (hudService != null) {
             hudService.refreshWarBossBars();
+        }
+        if (airdropService != null) {
+            airdropService.syncBossBarsForPlayer(player);
         }
         if (managementService != null) {
             Clan clan = clanService.getClanByPlayer(player.getUniqueId());

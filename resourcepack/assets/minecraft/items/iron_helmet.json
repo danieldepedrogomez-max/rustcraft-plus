@@ -1,19 +1,33 @@
 {
-    "model":  {
-                  "entries":  [
-                                  {
-                                      "model":  {
-                                                    "model":  "rustcraft:item/scrap_helmet",
-                                                    "type":  "minecraft:model"
-                                                },
-                                      "threshold":  1021
-                                  }
-                              ],
-                  "property":  "minecraft:custom_model_data",
-                  "fallback":  {
-                                   "model":  "minecraft:item/iron_helmet",
-                                   "type":  "minecraft:model"
-                               },
-                  "type":  "minecraft:range_dispatch"
-              }
+    "model": {
+        "type": "minecraft:range_dispatch",
+        "property": "minecraft:custom_model_data",
+        "entries": [
+            {
+                "threshold": 1021,
+                "model": {
+                    "type": "minecraft:model",
+                    "model": "rustcraft:item/scrap_helmet"
+                }
+            },
+            {
+                "threshold": 1033,
+                "model": {
+                    "type": "minecraft:model",
+                    "model": "rustcraft:item/outlaw_hat"
+                }
+            },
+            {
+                "threshold": 1041,
+                "model": {
+                    "type": "minecraft:model",
+                    "model": "rustcraft:item/roadsign_helmet"
+                }
+            }
+        ],
+        "fallback": {
+            "type": "minecraft:model",
+            "model": "minecraft:item/iron_helmet"
+        }
+    }
 }

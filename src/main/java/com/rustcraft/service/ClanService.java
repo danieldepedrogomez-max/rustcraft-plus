@@ -200,6 +200,40 @@ public class ClanService {
         return new RadiusCapResult(target, null);
     }
 
+    /**
+     * Notifies clan members when a territory expansion newly absorbs one or more SMALL structures.
+     * Small structures remain protected (cannot break/build inside) even inside clan territory.
+     */
+    public void notifyAbsorbedSmallStructures(Clan clan, int previousRadius, int newRadius) {
+        if (clan == null || newRadius <= previousRadius) return;
+        Territory t = clan.getTerritory();
+        if (t == null) return;
+        if (!(plugin instanceof com.rustcraft.RustCraftPlugin rcp) || rcp.getStructureService() == null) return;
+
+        int cx = t.getCenterX();
+        int cz = t.getCenterZ();
+        int oldMinX = cx - previousRadius, oldMaxX = cx + previousRadius;
+        int oldMinZ = cz - previousRadius, oldMaxZ = cz + previousRadius;
+        int newMinX = cx - newRadius, newMaxX = cx + newRadius;
+        int newMinZ = cz - newRadius, newMaxZ = cz + newRadius;
+
+        for (com.rustcraft.domain.model.StructureInstance inst : rcp.getStructureService().getStructureInstances()) {
+            if (inst.category() != com.rustcraft.domain.model.StructureCategory.SMALL) continue;
+            if (!inst.world().equalsIgnoreCase(t.getWorld())) continue;
+
+            boolean overlapsNew = inst.maxX() >= newMinX && inst.minX() <= newMaxX
+                    && inst.maxZ() >= newMinZ && inst.minZ() <= newMaxZ;
+            boolean overlappedOld = inst.maxX() >= oldMinX && inst.minX() <= oldMaxX
+                    && inst.maxZ() >= oldMinZ && inst.minZ() <= oldMaxZ;
+
+            if (overlapsNew && !overlappedOld) {
+                com.rustcraft.domain.model.StructureType st = com.rustcraft.domain.model.StructureType.parse(inst.type());
+                String display = st != null ? st.getDisplayName() : inst.type();
+                broadcastToClan(clan, "territory-absorbed-structure", "{STRUCTURE}", display);
+            }
+        }
+    }
+
     public void initialize() {
         clansById.clear();
         clanIdByName.clear();
@@ -674,6 +708,26 @@ public class ClanService {
         int cy = newChestLoc.getBlockY();
         int cz = newChestLoc.getBlockZ();
         int minDistance = configService.getMinDistanceBetweenClans();
+
+        if (newChestLoc.getWorld().getEnvironment() == World.Environment.NORMAL) {
+            int minSpawnDist = Math.max(0, plugin.getConfig().getInt("territory.min-distance-from-spawn", 150));
+            org.bukkit.Location spawn = newChestLoc.getWorld().getSpawnLocation();
+            if (!com.rustcraft.domain.service.StructureDistributionValidator.isOutsideSpawnExclusion(
+                    cx, cz, spawn.getBlockX(), spawn.getBlockZ(), minSpawnDist)) {
+                actor.sendMessage(localizationService.parse(
+                        "<#E85D04><bold>PIPIRODMC</bold></#E85D04> <#64748B>»</#64748B> <#EF4444>No puedes mover el clan dentro ni cerca de la Zona Segura del Spawn (mínimo <#FACC15>"
+                                + minSpawnDist + " bloques</#FACC15>)."));
+                return false;
+            }
+            if (plugin instanceof com.rustcraft.RustCraftPlugin rcp
+                    && rcp.getStructureService() != null
+                    && (rcp.getStructureService().isInsideMonument(newChestLoc, territory.getRadius() + 16)
+                    || rcp.getStructureService().isInsideProtectedStructure(newChestLoc, territory.getRadius() + 4))) {
+                actor.sendMessage(localizationService.parse(
+                        "<#E85D04><bold>PIPIRODMC</bold></#E85D04> <#64748B>»</#64748B> <#EF4444>No puedes mover el clan dentro ni pegado a una Estructura o Monumento protegido."));
+                return false;
+            }
+        }
 
         for (Clan other : clansById.values()) {
             if (other.getId().equals(clan.getId())) continue;

@@ -1,0 +1,14 @@
+{
+    "layers": {
+        "humanoid": [
+            {
+                "texture": "rustcraft:power_t60"
+            }
+        ],
+        "humanoid_leggings": [
+            {
+                "texture": "rustcraft:power_t60"
+            }
+        ]
+    }
+}

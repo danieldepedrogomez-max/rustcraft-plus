@@ -1,0 +1,20 @@
+{
+  "model": {
+    "type": "minecraft:range_dispatch",
+    "property": "minecraft:custom_model_data",
+    "fallback": { "type": "minecraft:model", "model": "minecraft:item/iron_pickaxe" },
+    "entries": [
+      {
+        "threshold": 9103.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "rustcraft:item/gui_icon_jobs"
+        }
+      },
+      {
+        "threshold": 9104.0,
+        "model": { "type": "minecraft:model", "model": "minecraft:item/iron_pickaxe" }
+      }
+    ]
+  }
+}

@@ -1,19 +1,33 @@
 {
-    "model":  {
-                  "entries":  [
-                                  {
-                                      "model":  {
-                                                    "model":  "rustcraft:item/scrap_boots",
-                                                    "type":  "minecraft:model"
-                                                },
-                                      "threshold":  1024
-                                  }
-                              ],
-                  "property":  "minecraft:custom_model_data",
-                  "fallback":  {
-                                   "model":  "minecraft:item/iron_boots",
-                                   "type":  "minecraft:model"
-                               },
-                  "type":  "minecraft:range_dispatch"
-              }
+    "model": {
+        "type": "minecraft:range_dispatch",
+        "property": "minecraft:custom_model_data",
+        "entries": [
+            {
+                "threshold": 1024,
+                "model": {
+                    "type": "minecraft:model",
+                    "model": "rustcraft:item/scrap_boots"
+                }
+            },
+            {
+                "threshold": 1036,
+                "model": {
+                    "type": "minecraft:model",
+                    "model": "rustcraft:item/outlaw_boots"
+                }
+            },
+            {
+                "threshold": 1044,
+                "model": {
+                    "type": "minecraft:model",
+                    "model": "rustcraft:item/roadsign_boots"
+                }
+            }
+        ],
+        "fallback": {
+            "type": "minecraft:model",
+            "model": "minecraft:item/iron_boots"
+        }
+    }
 }

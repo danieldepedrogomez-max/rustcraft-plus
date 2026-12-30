@@ -183,6 +183,9 @@ public class ClanProgressionService {
                     "{DESIRED}", String.valueOf(desired),
                     "{CLAN}", cap.blockingClanName());
         }
+        if (applied > previous) {
+            clanService.notifyAbsorbedSmallStructures(clan, previous, applied);
+        }
         if (applied != previous && worldEffectsService != null) {
             worldEffectsService.updateHologram(clan);
         }

@@ -407,10 +407,22 @@ public class WarService {
     private void updateTerritoryRadius(Clan clan) {
         Territory t = clan.getTerritory();
         if (t != null) {
-            int newRadius = configService.getRadiusForLevel(clan.getLevel());
-            t.setRadius(newRadius);
+            int previous = t.getRadius();
+            int desired = configService.getRadiusForLevel(clan.getLevel());
+            ClanService.RadiusCapResult cap = clanService.capExpansionRadius(clan, desired);
+            int applied = cap.allowedRadius();
+            t.setRadius(applied);
             clanService.refreshTerritoryIndex(clan);
             repository.saveTerritory(t);
+            if (cap.wasCapped() && applied < desired) {
+                clanService.broadcastToClan(clan, "territory-expansion-capped",
+                        "{RADIUS}", String.valueOf(applied),
+                        "{DESIRED}", String.valueOf(desired),
+                        "{CLAN}", cap.blockingClanName());
+            }
+            if (applied > previous) {
+                clanService.notifyAbsorbedSmallStructures(clan, previous, applied);
+            }
         }
     }
 

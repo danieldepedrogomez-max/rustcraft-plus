@@ -11,7 +11,7 @@
         "threshold": 1001.0,
         "model": {
           "type": "minecraft:model",
-          "model": "rustcraft:item/c4_explosive"
+          "model": "rustcraft:item/c4_planted"
         }
       },
       {

@@ -20,6 +20,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.world.ChunkLoadEvent;
+import org.bukkit.event.world.ChunkUnloadEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.components.CustomModelDataComponent;
@@ -55,7 +56,7 @@ public class BlockVisualService implements Listener {
     private final Map<Location, ItemDisplay> lootCrateDisplays = new ConcurrentHashMap<>();
     private final Map<String, ItemDisplay> lockDisplays = new ConcurrentHashMap<>();
     private final Map<UUID, ItemDisplay> landmineDisplays = new ConcurrentHashMap<>();
-    private final Set<ItemDisplay> activeC4Displays = ConcurrentHashMap.newKeySet();
+    private final Map<TNTPrimed, ItemDisplay> activeC4Displays = new ConcurrentHashMap<>();
     private final Set<ItemDisplay> tempAirdropDisplays = ConcurrentHashMap.newKeySet();
     private LockService lockService;
     private com.rustcraft.service.LandmineService landmineService;
@@ -97,7 +98,7 @@ public class BlockVisualService implements Listener {
             if (d != null && d.isValid()) d.remove();
         }
         landmineDisplays.clear();
-        for (ItemDisplay d : activeC4Displays) {
+        for (ItemDisplay d : activeC4Displays.values()) {
             if (d != null && d.isValid()) d.remove();
         }
         activeC4Displays.clear();
@@ -178,7 +179,7 @@ public class BlockVisualService implements Listener {
         World world = Bukkit.getWorld(lock.world());
         if (world == null || !world.isChunkLoaded(Math.floorDiv(lock.x(), 16), Math.floorDiv(lock.z(), 16))) return;
 
-        Location loc = new Location(world, lock.x() + 0.5, lock.y() + 1.08, lock.z() + 0.5);
+        Location loc = new Location(world, lock.x() + 0.5, lock.y() + 1.18, lock.z() + 0.5);
         ItemDisplay existing = lockDisplays.get(lock.key());
         if (existing == null || !existing.isValid()) {
             ItemDisplay created = spawnPerPlayerBlockDisplay(world, loc, CustomModelIds.PADLOCK_3D, 0.45f);
@@ -195,8 +196,10 @@ public class BlockVisualService implements Listener {
 
     public void spawnLandmineVisual(UUID mineId, Location loc) {
         if (mineId == null || loc == null || loc.getWorld() == null || !configService.isRpCustomBlockModels()) return;
-        Location ground = loc.clone().add(0, 0.04, 0);
-        ItemDisplay d = spawnPerPlayerBlockDisplay(loc.getWorld(), ground, CustomModelIds.LANDMINE_3D, 0.55f);
+        // FIXED ItemDisplay centers model Y=8 at entity origin; model base is Y=0 so offset = 0.5 * scale (+0.005 anti-zfight)
+        float scale = 0.65f;
+        Location ground = loc.clone().add(0, (0.5 * scale) + 0.005, 0);
+        ItemDisplay d = spawnPerPlayerBlockDisplay(loc.getWorld(), ground, CustomModelIds.LANDMINE_3D, scale);
         landmineDisplays.put(mineId, d);
     }
 
@@ -207,13 +210,35 @@ public class BlockVisualService implements Listener {
 
     public void spawnTemporaryMilitaryCrate(Location blockLoc, int durationSeconds) {
         if (blockLoc == null || blockLoc.getWorld() == null || !configService.isRpCustomBlockModels()) return;
-        Location center = blockLoc.clone().add(0.5, 0.5, 0.5);
-        ItemDisplay display = spawnPerPlayerBlockDisplay(blockLoc.getWorld(), center, CustomModelIds.LOOT_CRATE_MILITARY, 1.002f);
+        World world = blockLoc.getWorld();
+        int bx = blockLoc.getBlockX();
+        int by = blockLoc.getBlockY();
+        int bz = blockLoc.getBlockZ();
+        Location center = new Location(world, bx + 0.5, by + 0.5, bz + 0.5);
+        ItemDisplay display = spawnPerPlayerBlockDisplay(world, center, CustomModelIds.LOOT_CRATE_MILITARY, 1.002f);
         tempAirdropDisplays.add(display);
-        Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            tempAirdropDisplays.remove(display);
-            if (display.isValid()) display.remove();
-        }, durationSeconds * 20L);
+
+        final int[] remainingSeconds = {durationSeconds};
+        Bukkit.getScheduler().runTaskTimer(plugin, task -> {
+            remainingSeconds[0]--;
+            boolean expired = remainingSeconds[0] <= 0 || !display.isValid();
+            boolean crateGone = false;
+            if (!expired && world.isChunkLoaded(bx >> 4, bz >> 4)) {
+                Block block = world.getBlockAt(bx, by, bz);
+                if (block.getType() != Material.BARREL) {
+                    crateGone = true;
+                } else if (block.getState() instanceof org.bukkit.block.Container container && container.getInventory().isEmpty()) {
+                    crateGone = true;
+                }
+            }
+            if (expired || crateGone) {
+                tempAirdropDisplays.remove(display);
+                if (display.isValid()) display.remove();
+                task.cancel();
+            } else {
+                syncDisplayVisibility(display);
+            }
+        }, 20L, 20L);
     }
 
     public void updateClanChestVisual(Clan clan) {
@@ -274,6 +299,7 @@ public class BlockVisualService implements Listener {
 
     private void tickLootCrateVisuals() {
         if (structureService == null) return;
+        structureService.tickExpiredSmallCycles();
         long now = System.currentTimeMillis();
 
         List<Player> rpPlayers = new ArrayList<>();
@@ -293,6 +319,10 @@ public class BlockVisualService implements Listener {
             Location blockLoc = entry.getKey();
             StructureService.LootChestState state = entry.getValue();
             if (blockLoc == null || blockLoc.getWorld() == null) continue;
+            if (!blockLoc.getWorld().isChunkLoaded(blockLoc.getBlockX() >> 4, blockLoc.getBlockZ() >> 4)) {
+                removeLootDisplay(blockLoc);
+                continue;
+            }
 
             // Hide 3D crate overlay while chest is looted so players immediately see it's empty
             boolean ready = !state.looted || now >= state.nextRefillTime;
@@ -354,22 +384,39 @@ public class BlockVisualService implements Listener {
     public void attachC4Model(TNTPrimed tnt) {
         if (tnt == null || !tnt.isValid() || !configService.isRpCustomBlockModels()) return;
         World world = tnt.getWorld();
-        Location startLoc = tnt.getLocation().clone().add(0, 0.5, 0);
+        float scale = 0.85f;
+        double yOffset = 0.5 * scale; // c4_planted base sits flush at Y=0 -> rests cleanly on block surface
+        Location startLoc = tnt.getLocation().clone().add(0, yOffset, 0);
 
-        ItemDisplay display = spawnPerPlayerBlockDisplay(world, startLoc, CustomModelIds.C4_PLANTED, 1.05f);
-        activeC4Displays.add(display);
+        ItemDisplay display = spawnPerPlayerBlockDisplay(world, startLoc, CustomModelIds.C4_PLANTED, scale);
+        activeC4Displays.put(tnt, display);
+        syncC4Visibility(tnt, display);
 
         Bukkit.getScheduler().runTaskTimer(plugin, task -> {
             if (!tnt.isValid() || tnt.isDead() || tnt.getFuseTicks() <= 0) {
-                activeC4Displays.remove(display);
+                activeC4Displays.remove(tnt);
                 if (display.isValid()) display.remove();
                 task.cancel();
                 return;
             }
             if (display.isValid()) {
-                display.teleport(tnt.getLocation().clone().add(0, 0.5, 0));
+                display.teleport(tnt.getLocation().clone().add(0, yOffset, 0));
+                syncC4Visibility(tnt, display);
             }
-        }, 0L, 5L);
+        }, 0L, 2L);
+    }
+
+    private void syncC4Visibility(TNTPrimed tnt, ItemDisplay display) {
+        if (tnt == null || !tnt.isValid() || display == null || !display.isValid() || resourcePackService == null) return;
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            if (resourcePackService.useCustomBlockModels(p.getUniqueId())) {
+                p.hideEntity(plugin, tnt);
+                p.showEntity(plugin, display);
+            } else {
+                p.showEntity(plugin, tnt);
+                p.hideEntity(plugin, display);
+            }
+        }
     }
 
     /**
@@ -402,10 +449,16 @@ public class BlockVisualService implements Listener {
                 else player.hideEntity(plugin, d);
             }
         }
-        for (ItemDisplay d : activeC4Displays) {
+        for (Map.Entry<TNTPrimed, ItemDisplay> e : activeC4Displays.entrySet()) {
+            TNTPrimed tnt = e.getKey();
+            ItemDisplay d = e.getValue();
             if (d != null && d.isValid()) {
                 if (show) player.showEntity(plugin, d);
                 else player.hideEntity(plugin, d);
+            }
+            if (tnt != null && tnt.isValid()) {
+                if (show) player.hideEntity(plugin, tnt);
+                else player.showEntity(plugin, tnt);
             }
         }
         if (show) {
@@ -503,6 +556,111 @@ public class BlockVisualService implements Listener {
                     && Math.floorDiv(t.getCenterX(), 16) == cx
                     && Math.floorDiv(t.getCenterZ(), 16) == cz) {
                 updateClanChestVisual(clan);
+            }
+        }
+        // Immediately restore 3D visuals for rehydrated loot crates in this chunk
+        if (structureService != null) {
+            long now = System.currentTimeMillis();
+            for (Map.Entry<Location, StructureService.LootChestState> entry : structureService.getTrackedLootChests().entrySet()) {
+                Location blockLoc = entry.getKey();
+                StructureService.LootChestState state = entry.getValue();
+                if (blockLoc == null || blockLoc.getWorld() == null) continue;
+                if (!blockLoc.getWorld().getName().equalsIgnoreCase(worldName)) continue;
+                if ((blockLoc.getBlockX() >> 4) != cx || (blockLoc.getBlockZ() >> 4) != cz) continue;
+                boolean ready = !state.looted || now >= state.nextRefillTime;
+                if (!ready) {
+                    removeLootDisplay(blockLoc);
+                    continue;
+                }
+                Location center = blockLoc.clone().add(0.5, 0.5, 0.5);
+                boolean anyNearby = false;
+                for (Player p : Bukkit.getOnlinePlayers()) {
+                    if (resourcePackService.useCustomBlockModels(p.getUniqueId())
+                            && p.getWorld().equals(blockLoc.getWorld())
+                            && p.getLocation().distanceSquared(center) <= LOOT_RENDER_DIST_SQ) {
+                        anyNearby = true;
+                        break;
+                    }
+                }
+                if (!anyNearby) continue;
+                int cmd = switch (state.tier) {
+                    case COMMON -> CustomModelIds.LOOT_CRATE_COMMON;
+                    case MEDICAL -> CustomModelIds.LOOT_CRATE_MEDICAL;
+                    case MILITARY -> CustomModelIds.LOOT_CRATE_MILITARY;
+                    case ELITE -> CustomModelIds.LOOT_CRATE_ELITE;
+                };
+                ItemDisplay existing = lootCrateDisplays.get(blockLoc);
+                if (existing == null || !existing.isValid()) {
+                    ItemDisplay created = spawnPerPlayerBlockDisplay(blockLoc.getWorld(), center, cmd, 1.002f);
+                    lootCrateDisplays.put(blockLoc, created);
+                } else {
+                    existing.setBrightness(sampleSurroundingBrightness(blockLoc.getWorld(),
+                            blockLoc.getBlockX(), blockLoc.getBlockY(), blockLoc.getBlockZ()));
+                    syncDisplayVisibility(existing);
+                }
+            }
+        }
+        // Restore lock & landmine visuals inside the newly loaded chunk
+        if (lockService != null) {
+            for (ContainerLock lock : lockService.getAllLocks()) {
+                if (lock.world().equalsIgnoreCase(worldName)
+                        && Math.floorDiv(lock.x(), 16) == cx
+                        && Math.floorDiv(lock.z(), 16) == cz) {
+                    updateLockVisual(lock);
+                }
+            }
+        }
+        if (landmineService != null) {
+            for (com.rustcraft.service.LandmineService.PlacedMine mine : landmineService.getActiveMines()) {
+                Location mLoc = mine.location();
+                if (mLoc.getWorld() != null && mLoc.getWorld().getName().equalsIgnoreCase(worldName)
+                        && (mLoc.getBlockX() >> 4) == cx && (mLoc.getBlockZ() >> 4) == cz) {
+                    ItemDisplay existing = landmineDisplays.get(mine.id());
+                    if (existing == null || !existing.isValid()) {
+                        spawnLandmineVisual(mine.id(), mLoc);
+                    } else {
+                        syncDisplayVisibility(existing);
+                    }
+                }
+            }
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onChunkUnload(ChunkUnloadEvent event) {
+        String worldName = event.getWorld().getName();
+        int cx = event.getChunk().getX();
+        int cz = event.getChunk().getZ();
+
+        for (Location loc : new ArrayList<>(lootCrateDisplays.keySet())) {
+            if (loc.getWorld() != null && loc.getWorld().getName().equalsIgnoreCase(worldName)
+                    && (loc.getBlockX() >> 4) == cx && (loc.getBlockZ() >> 4) == cz) {
+                removeLootDisplay(loc);
+            }
+        }
+        for (Map.Entry<UUID, ItemDisplay> e : new ArrayList<>(clanChestDisplays.entrySet())) {
+            ItemDisplay d = e.getValue();
+            if (d != null && d.getWorld().getName().equalsIgnoreCase(worldName)
+                    && (d.getLocation().getBlockX() >> 4) == cx && (d.getLocation().getBlockZ() >> 4) == cz) {
+                clanChestDisplays.remove(e.getKey());
+                clanChestModelState.remove(e.getKey());
+                if (d.isValid()) d.remove();
+            }
+        }
+        for (Map.Entry<String, ItemDisplay> e : new ArrayList<>(lockDisplays.entrySet())) {
+            ItemDisplay d = e.getValue();
+            if (d != null && d.getWorld().getName().equalsIgnoreCase(worldName)
+                    && (d.getLocation().getBlockX() >> 4) == cx && (d.getLocation().getBlockZ() >> 4) == cz) {
+                lockDisplays.remove(e.getKey());
+                if (d.isValid()) d.remove();
+            }
+        }
+        for (Map.Entry<UUID, ItemDisplay> e : new ArrayList<>(landmineDisplays.entrySet())) {
+            ItemDisplay d = e.getValue();
+            if (d != null && d.getWorld().getName().equalsIgnoreCase(worldName)
+                    && (d.getLocation().getBlockX() >> 4) == cx && (d.getLocation().getBlockZ() >> 4) == cz) {
+                landmineDisplays.remove(e.getKey());
+                if (d.isValid()) d.remove();
             }
         }
     }

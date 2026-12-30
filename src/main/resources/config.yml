@@ -105,8 +105,9 @@ structures:
   # Protect small structures against breaking, building & explosions (PvP and barrel looting allowed)
   protect-small-structures: true
   # Dynamic rotating loot pool for small structures (barrels stay placed, loot spawns randomly in 1-3 per cycle, max MILITARY)
+  # Refill timer applies to the ENTIRE small structure (1 hour = 3600s)
   small-loot:
-    refill-seconds: 420
+    refill-seconds: 3600
     max-active-crates: 3
     count-weights:
       one: 0.45
@@ -116,6 +117,9 @@ structures:
       common: 0.68
       medical: 0.22
       military: 0.10
+  # Structure-wide refill cycle for unique Block 2 monuments (3 hours = 10800s)
+  monument-loot:
+    refill-seconds: 10800
   # Square world border radius (used to keep structures cleanly inside the playable map)
   world-border-radius: 2500
   # Minimum block distance from world spawn where no structures can generate
@@ -140,11 +144,11 @@ structures:
     ring-1-multiplier: 1.0
     ring-2-multiplier: 1.25
     ring-3-multiplier: 1.50
-  # Respawn cooldowns in seconds per crate tier (COMMON / MEDICAL / MILITARY / ELITE)
-  common-chest-respawn-seconds: 300
-  medical-chest-respawn-seconds: 420
-  advanced-chest-respawn-seconds: 900
-  elite-chest-respawn-seconds: 1500
+  # Respawn cooldowns in seconds per crate tier (COMMON / MEDICAL / MILITARY / ELITE) - 3 hours for monuments
+  common-chest-respawn-seconds: 10800
+  medical-chest-respawn-seconds: 10800
+  advanced-chest-respawn-seconds: 10800
+  elite-chest-respawn-seconds: 10800
   # Require and consume an Advanced Keycard (key) to unlock military & elite structure crates
   advanced-chest-require-key: true
   # Block 1 (Small, <= 20x20, 3 variants each) spawn probabilities per newly generated chunk (0.0 to 1.0)
